@@ -111,7 +111,7 @@ Alle Button-/Toggle-/CheckBox-Templates liegen in `App.xaml`; die Stile verweise
 
 ```
 ┌─────────────────────────────────────────────────────────────────────┐
-│ Topbar 64: Marke + Workspace-Name | [Library | Item Studio | UAsset] | LOCAL │
+│ Topbar 64: Marke + Workspace-Name | [Item Modding | Raw Assets / Cooking] | LOCAL │
 ├───────────────┬───────────────────────────────────┬─────────────────┤
 │ Links         │ Mitte                             │ Rechts          │
 │ Navigation /  │ Inhalt / Viewport /               │ Details /       │
@@ -125,7 +125,8 @@ Alle Button-/Toggle-/CheckBox-Templates liegen in `App.xaml`; die Stile verweise
 - **Item Studio:** `360 | * | 412` — links Item-Quelle (Container-Kurzinfo, SCAN FOLDER/SCAN FILE, „Source details & focus“), lokale Werkzeuge (eingeklappt), Inventar (Suche, Fokus, „Filters & options“, Zusammenfassung, Liste); Mitte Item-Kopf (Titel, Metadaten, Stats-Zeile, DataTable-Zeile, „Export & exchange“), Viewport `360`, Eigenschaften (Suche, Rollenfilter, Liste); rechts EDIT & BUILD (Nächster Schritt, Ansatz A–D, modusspezifische Felder), COMPARE · OLD → NEW, BUILD & DEPLOY, LAST BUILD (nach Build), ACTIVITY LOG (eingeklappt).
 - **UAsset Workbench:** `292 | * | 390` — links Quelle (OPEN/REOPEN, Engine-Version, `.usmap`, Map-Struct-Type-Overrides, Überblick, Dateiaktionen inkl. COPY/PASTE ENTRY, REPLACE REFERENCES, PATCH .USMAP, Property-Typen-Hilfe), Mitte Export-Dropdown + Tabs (`PROPERTIES`, `JSON`, `HEADER`, `NAMES`, `IMPORTS`, `EXPORTS`, `CONTAINER`), Toolbar mit UNDO (Ctrl+Z), REDO (Ctrl+Y), COPY/PASTE ENTRY und HIDE READ-ONLY, Filter/Expand/Collapse/Refresh/+PROPERTY/+ROW/+COLUMN und Baum bzw. Container-Liste, rechts `SELECTED ROW` (Vorschau, Wert-/Zahlenfeld, APPLY VALUE, ADD CHILD, DUPLICATE, DELETE), letzte Operation und Aktivitätslog. Settings-Karte `UASSET WORKBENCH` für Expand-Modus, Expand/Collapse merken und read-only ausblenden.
 - **Viewport:** Modell in der Mitte, Spiel-Karte rechts oben, Steuerleiste (WIREFRAME/GRID/RESET) **oben links**, damit sie nie mit der Karte kollidiert; Bedienhinweise unten mittig.
-- **Topbar:** kein überladener Toolbar; global nur Workspace-Wechsel und „LOCAL FILES ONLY“. Alle Arbeitsaktionen sitzen in den drei Spalten.
+- **Raw Assets / Cooking:** `300 | * | 430` — links Raw-Quellen, Pfad-Settings (eingeklappt), Rohdatei-Liste und gekochte Raw-Bibliothek mit ADD TO ITEM MOD; Mitte Raw-Asset-Editor (Vorschau/Wellenform/Property-Karten, Ersetzen, Speichern); rechts Cooking-Pipeline mit Schrittliste, Progress, Log und RETOC-ENGINE-Karte. Eigene Statusbar.
+- **Topbar:** zwei Haupttabs (**Item Modding** und **Raw Assets / Cooking**). Im Item-Modding-Tab liegt die Unternavigation (**Library | Item Studio | UAsset**) als schwebende Leiste direkt unter der Topbar; sie wird im Raw-Tab und in Settings ausgeblendet. „LOCAL FILES ONLY“ bleibt rechts. Alle Arbeitsaktionen sitzen in den drei Spalten.
 
 ## 7. Zustände, Leerzustände und Feedback
 

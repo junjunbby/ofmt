@@ -30,6 +30,9 @@ public sealed class AppSettings
 
     public string? MappingsPath { get; set; }
 
+    /// <summary>Folder with raw source assets (textures, sounds, meshes) edited in the Raw Assets tab.</summary>
+    public string? RawAssetsFolder { get; set; }
+
     /// <summary>
     /// UAssetGUI-style map struct type overrides for unversioned map properties.
     /// Key = map property name, Value = "KeyStructType:ValueStructType" (one side may stay empty).
@@ -123,6 +126,7 @@ public sealed class AppSettings
         RetocPath = CleanPath(RetocPath);
         RepakPath = CleanPath(RepakPath);
         MappingsPath = CleanPath(MappingsPath);
+        RawAssetsFolder = CleanPath(RawAssetsFolder);
         MapStructTypeOverrides ??= new(StringComparer.Ordinal);
         var cleanedOverrides = new Dictionary<string, string>(StringComparer.Ordinal);
         foreach (var pair in MapStructTypeOverrides)
@@ -169,6 +173,7 @@ public sealed class UiSettings
     public const string WorkspaceLibrary = "Library";
     public const string WorkspaceItemStudio = "ItemStudio";
     public const string WorkspaceUAsset = "UAsset";
+    public const string WorkspaceRawCooking = "RawCooking";
     public const int MinSidebarWidth = 220;
     public const int MaxSidebarWidth = 360;
 
@@ -178,7 +183,7 @@ public sealed class UiSettings
     public static readonly IReadOnlyList<string> Densities = ["Compact", "Normal", "Comfortable"];
     public static readonly IReadOnlyList<string> NumberColors = ["Ice", "Gold", "Mint", "Rose", "White"];
     public static readonly IReadOnlyList<string> LightingProfiles = ["Studio", "Soft", "Contrast"];
-    public static readonly IReadOnlyList<string> Workspaces = [WorkspaceLibrary, WorkspaceItemStudio, WorkspaceUAsset];
+    public static readonly IReadOnlyList<string> Workspaces = [WorkspaceLibrary, WorkspaceItemStudio, WorkspaceUAsset, WorkspaceRawCooking];
     public const string UAssetExpandDefault = "Default";
     public const string UAssetExpandAll = "All";
     public const string UAssetExpandCollapsed = "Collapsed";

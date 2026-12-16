@@ -100,6 +100,15 @@ Starte die App (z. B. `src\OnyxStudio.App\bin\Release\net10.0-windows10.0.19041.
 6. **`.usmap`-Werkzeuge:** **COMPARE .USMAP…** mit zwei Mappings (oder zweimal derselben Datei: keine Unterschiede) testen; **CHECK .USMAP AGAINST ASSET** mit passenden und unpassenden Mappings prüfen (klare Meldung, kein Absturz).
 7. **Robustheit:** Eine abgeschnittene Kopie einer `.uasset` öffnen; **OPEN ASSET** muss eine klare Meldung zeigen (Datei zu klein/Header unplausibel) und darf nicht abstürzen.
 
+### E2. Raw Assets / Cooking, Editor, Einsetzen und retoc
+
+1. Tab **RAW ASSETS / COOKING** öffnen; die Topbar zeigt genau zwei Haupttabs (**Item Modding**, **Raw Assets / Cooking**), Item Studio zeigt darunter die Unternavigation Library/Item Studio/UAsset.
+2. **RAW ASSETS FOLDER** auf einen Ordner mit einer PNG, einer WAV und einer OBJ/FBX setzen, **LOAD FOLDER** drücken.
+3. Textur wählen: Vorschau muss erscheinen; Breite/Höhe/Kompression/Filter/Mip ändern, **SAVE RAW ASSET** → Datei und `.onyxraw.json` im Ordner prüfen. Sound wählen: Wellenform/Dauer sichtbar, **PLAY/STOP** testen, Looping setzen, speichern. Mesh wählen: OBJ-Statistik prüfen, Import-Scale setzen, speichern.
+4. Pfade zu Unreal Editor, `.uproject` und ggf. Blender eintragen und **SAVE PATHS** drücken. **COOK RAW ASSETS** starten: Schritte müssen nacheinander auf RUNNING/SUCCEEDED wechseln, Logzeilen erscheinen, unten links ein Eintrag unter **COOKED RAW LIBRARY**; einmal mit **CANCEL** abbrechen und prüfen, dass der Schritt CANCELED zeigt.
+5. **ADD TO ITEM MOD** drücken: Die App muss zu Item Studio wechseln und unter **COOKED RAW ASSETS (MERGE INTO THIS ITEM MOD)** das Asset mit klarer Statusmeldung listen. Ein Item bauen: Staging enthält `FortniteGame/Content/OnyxCooked/...`; `manifest.json` enthält `insertedRawAssets`; das `.pak` lässt sich mit `items pak-list` prüfen.
+6. **RETOC ENGINE** im Raw-Tab: einen Ordner mit `FortniteGame/Content/...` als Input, Ausgabeordner wählen, **PACK** (Classic) → `.pak` entsteht; **UNPACK** auf diese `.pak` → Dateien stimmen überein. Ohne `retoc.exe`: IoStore-PACK/TO ZEN muss die klare Meldung mit Download-Link zeigen; Classic-PACK/UNPACK muss weiter funktionieren.
+
 ### E. Optional: Item Studio und Cook
 
 1. **ITEM STUDIO** öffnen, **SCAN FOLDER** auf einen Fixture- oder Exportordner, ein Item auswählen, eine Eigenschaft ändern, **ADD CHANGE**, Compare prüfen.

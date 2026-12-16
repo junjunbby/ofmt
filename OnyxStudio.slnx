@@ -11,6 +11,7 @@
     <Project Path="src/OnyxStudio.Infrastructure/OnyxStudio.Infrastructure.csproj" />
     <Project Path="src/OnyxStudio.Mesh/OnyxStudio.Mesh.csproj" />
     <Project Path="src/OnyxStudio.Pipeline/OnyxStudio.Pipeline.csproj" />
+    <Project Path="src/OnyxStudio.Runtime/OnyxStudio.Runtime.csproj" />
     <Project Path="src/OnyxStudio.Textures/OnyxStudio.Textures.csproj" />
     <Project Path="src/OnyxStudio.Weapons/OnyxStudio.Weapons.csproj" />
   </Folder>

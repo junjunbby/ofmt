@@ -104,3 +104,21 @@ Grundsatz: **SAVE COPY AS .UASSET** schreibt immer eine neue Datei und überschr
 - Einstellungen: `%LOCALAPPDATA%\OnyxStudio\settings.json`.
 - Cook/Staging: `<CookStagingRoot>\<name>_<Zeitstempel>\Logs\cook.log` und `manifest.json` (Standard `CookStagingRoot`: `%LOCALAPPDATA%\OnyxStudio\cook`).
 - Mod-Builds/Backups: `<WorkspaceRoot>` (Standard `%LOCALAPPDATA%\OnyxStudio\weapon_mods`).
+
+
+---
+
+## Raw Assets / Cooking und retoc
+
+| Meldung / Problem | Was passiert ist | Was tun |
+|---|---|---|
+| `Unreal Editor executable … was not found` im Raw-Tab | Editor-Pfad fehlt oder falsch (Raw-Tab nutzt bewusst keine automatische Fremderkennung) | Links unter „Engine, Blender & path settings“ **UNREAL EDITOR** setzen und **SAVE PATHS** drücken. |
+| `The Unreal project has no Content folder` | `.uproject`-Ordner enthält kein `Content` | Projekt einmal in Unreal öffnen oder Ordner anlegen. |
+| `PSK/PSA files need Blender` / Blender-Konvertierung schlägt fehl | Kein Blender-Pfad oder PSK/PSA-Add-on fehlt | **BLENDER.EXE** setzen; PSK/PSA-Add-on in Blender installieren oder Mesh vorher als FBX exportieren. |
+| Import-Schritt schlägt fehl (`Unreal Python import failed`) | Python-Plugin nicht aktiv, Enum-Wert unbekannt oder Datei nicht importierbar | Im `.uproject` **Python Editor Script Plugin** und **Editor Scripting Utilities** aktivieren; `Prepared/../Logs/import.log` lesen. |
+| `Cooking finished, but no cooked .uasset was found for …` | Import landete nicht unter `/Game/OnyxCooked/...` oder Cook hat das Asset nicht erfasst | Import-Skript und Cook-Log prüfen; Pfad im generierten Skript und Projekt-Content kontrollieren. |
+| `Raw asset … has no cooked files … Re-cook it` | Gekochtes Asset wurde aus `<Staging>/RawAssetLibrary` gelöscht | In **Raw Assets / Cooking** neu kochen, dann in Item Studio **REFRESH RAW LIBRARY**. |
+| `Saving resizes/rewrites` schlägt fehl (`Width must be a whole number`) | Ungültige Zahl im Editorfeld | Ganzzahl bzw. Dezimalzahl mit Punkt eingeben (z. B. `1.5`). |
+| Wellenform fehlt bei Sound | Nur PCM-WAV wird analysiert | WAV verwenden; andere Formate lassen sich trotzdem abspielen/ersetzen. |
+| Vorschau/Abspielen zeigt nichts | Datei wurde verschoben oder Format wird vom Windows-Media-Stack nicht unterstützt | Datei erneut laden; Format prüfen (WAV/MP3/OGG). |
+| IoStore oder `to-zen`/`to-legacy` meldet `retoc was not found` | `retoc.exe` nicht gefunden; Classic-`.pak` ist nativ | **RETOC.EXE** setzen oder installieren (`https://github.com/trumank/retoc/releases`); für Classic-`.pak` **PACK/UNPACK** ohne retoc nutzen. |

@@ -26,6 +26,7 @@
     <ProjectReference Include="..\..\src\OnyxStudio.Infrastructure\OnyxStudio.Infrastructure.csproj" />
     <ProjectReference Include="..\..\src\OnyxStudio.Pipeline\OnyxStudio.Pipeline.csproj" />
     <ProjectReference Include="..\..\src\OnyxStudio.Weapons\OnyxStudio.Weapons.csproj" />
+    <ProjectReference Include="..\..\src\OnyxStudio.Runtime\OnyxStudio.Runtime.csproj" />
     <ProjectReference Include="..\..\src\OnyxStudio.AppLogic\OnyxStudio.AppLogic.csproj" />
     <ProjectReference Include="..\..\tools\OnyxStudio.WeaponFixtureGenerator\OnyxStudio.WeaponFixtureGenerator.csproj" />
   </ItemGroup>

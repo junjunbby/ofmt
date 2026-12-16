@@ -7,6 +7,7 @@ using OnyxStudio.App.Controls;
 using OnyxStudio.App.Services;
 using OnyxStudio.App.Theme;
 using OnyxStudio.App.ViewModels;
+using OnyxStudio.AppLogic;
 using OnyxStudio.Weapons.Models;
 using OnyxStudio.Weapons.Services;
 using OnyxStudio.Assets;
@@ -16,8 +17,10 @@ using OnyxStudio.Infrastructure.Logging;
 using OnyxStudio.Infrastructure.Settings;
 using OnyxStudio.Infrastructure.Unreal;
 using OnyxStudio.Pipeline;
+using OnyxStudio.Runtime.Cooking;
 using Windows.ApplicationModel.DataTransfer;
 using Windows.Graphics;
+using Windows.Media.Core;
 using Windows.Storage;
 using Windows.Storage.Pickers;
 using WinRT.Interop;
@@ -46,6 +49,7 @@ public sealed partial class MainWindow : Window
     private bool _settingsOpen;
     private string? _appliedMappingsPath;
     private string _currentWorkspace = UiSettings.WorkspaceLibrary;
+    private string _currentItemWorkspace = UiSettings.WorkspaceLibrary;
     private bool _syncingFilters;
     private bool _smokeTest;
     private string? _smokeResultPath;
@@ -66,6 +70,12 @@ public sealed partial class MainWindow : Window
         _itemViewport = new ViewportHost(ItemViewportWebView, "item");
         WeaponViewModel = new WeaponModdingViewModel(_itemViewport, _settings);
         UAssetViewModel = new UAssetWorkbenchViewModel();
+        RawCookingViewModel = new RawCookingViewModel(_settings);
+        RawCookingViewModel.AddToItemModRequested = asset =>
+        {
+            WeaponViewModel.AddCookedRawAsset(asset);
+            _ = ShowItemStudioAsync();
+        };
         UAssetViewModel.SetMapOverrides(_settings.MapStructTypeOverrides);
         UAssetViewModel.Configure(_settings.Ui);
         _appliedMappingsPath = _settings.MappingsPath;
@@ -136,6 +146,8 @@ public sealed partial class MainWindow : Window
     public WeaponModdingViewModel WeaponViewModel { get; }
 
     public UAssetWorkbenchViewModel UAssetViewModel { get; }
+
+    public RawCookingViewModel RawCookingViewModel { get; }
 
     public PathSettingsViewModel PathsViewModel { get; }
 
@@ -346,13 +358,18 @@ public sealed partial class MainWindow : Window
         BrowserWorkspace.Visibility = Visibility.Collapsed;
         WeaponOverlay.Visibility = Visibility.Collapsed;
         UAssetOverlay.Visibility = Visibility.Collapsed;
+        RawCookingOverlay.Visibility = Visibility.Collapsed;
+        ItemSubNav.Visibility = Visibility.Collapsed;
         SettingsOverlay.Visibility = Visibility.Visible;
         BrowserStatusBar.Visibility = Visibility.Collapsed;
         ItemStatusBar.Visibility = Visibility.Collapsed;
         UAssetStatusBar.Visibility = Visibility.Collapsed;
+        RawStatusBar.Visibility = Visibility.Collapsed;
         LibraryToggle.IsChecked = false;
         WeaponsToggle.IsChecked = false;
         AssetToggle.IsChecked = false;
+        ItemModdingToggle.IsChecked = false;
+        RawCookingToggle.IsChecked = false;
         SettingsToggle.IsChecked = true;
         ModeLabel.Text = "SETTINGS";
         Title = "Onyx Studio — Settings";
@@ -380,6 +397,8 @@ public sealed partial class MainWindow : Window
         if (pathsSaved)
         {
             WeaponViewModel.ApplySettings();
+            RawCookingViewModel.LoadSettings();
+            RawCookingViewModel.LoadCookedLibrary();
             var newMappings = _settings.MappingsPath ?? string.Empty;
             if (string.IsNullOrWhiteSpace(UAssetViewModel.MappingsPath) ||
                 string.Equals(UAssetViewModel.MappingsPath, _appliedMappingsPath ?? string.Empty, StringComparison.OrdinalIgnoreCase))
@@ -540,6 +559,310 @@ public sealed partial class MainWindow : Window
         }
     }
 
+    private async void ItemModdingToggle_Click(object sender, RoutedEventArgs e)
+    {
+        if (ItemModdingToggle.IsChecked != true)
+        {
+            ItemModdingToggle.IsChecked = !_settingsOpen;
+            return;
+        }
+
+        if (!await ConfirmLeaveSettingsAsync())
+        {
+            ItemModdingToggle.IsChecked = false;
+            RawCookingToggle.IsChecked = false;
+            return;
+        }
+
+        await RestoreItemWorkspaceAsync();
+    }
+
+    private async void RawCookingToggle_Click(object sender, RoutedEventArgs e)
+    {
+        if (RawCookingToggle.IsChecked != true)
+        {
+            if (WorkspaceTabs.TabForWorkspace(_currentWorkspace) == MainTab.RawCooking && !_settingsOpen)
+            {
+                RawCookingToggle.IsChecked = true;
+                return;
+            }
+
+            await RestoreItemWorkspaceAsync();
+            return;
+        }
+
+        if (!await ConfirmLeaveSettingsAsync())
+        {
+            ItemModdingToggle.IsChecked = false;
+            RawCookingToggle.IsChecked = false;
+            return;
+        }
+
+        await ShowRawCookingWorkspaceAsync();
+    }
+
+    private async Task RestoreItemWorkspaceAsync()
+    {
+        switch ((_currentItemWorkspace ?? string.Empty).Trim().ToLowerInvariant())
+        {
+            case "itemstudio":
+                await ShowItemStudioAsync();
+                break;
+            case "uasset":
+                await ShowAssetWorkspaceAsync();
+                break;
+            default:
+                ShowBrowserWorkspace();
+                break;
+        }
+    }
+
+    private async Task ShowRawCookingWorkspaceAsync()
+    {
+        HideSettingsOverlay();
+        ItemModdingToggle.IsChecked = false;
+        RawCookingToggle.IsChecked = true;
+        LibraryToggle.IsChecked = false;
+        WeaponsToggle.IsChecked = false;
+        AssetToggle.IsChecked = false;
+        BrowserWorkspace.Visibility = Visibility.Collapsed;
+        WeaponOverlay.Visibility = Visibility.Collapsed;
+        UAssetOverlay.Visibility = Visibility.Collapsed;
+        ItemSubNav.Visibility = Visibility.Collapsed;
+        RawCookingOverlay.Visibility = Visibility.Visible;
+        BrowserStatusBar.Visibility = Visibility.Collapsed;
+        ItemStatusBar.Visibility = Visibility.Collapsed;
+        UAssetStatusBar.Visibility = Visibility.Collapsed;
+        RawStatusBar.Visibility = Visibility.Visible;
+        ModeLabel.Text = "RAW ASSETS · COOKING";
+        Title = "Onyx Studio — Raw Assets / Cooking";
+        RecordWorkspace(UiSettings.WorkspaceRawCooking);
+        RawCookingViewModel.LoadCookedLibrary();
+        if (RawCookingViewModel.RawAssets.Count == 0 && !string.IsNullOrWhiteSpace(RawCookingViewModel.RawAssetsFolder) &&
+            Directory.Exists(RawCookingViewModel.RawAssetsFolder))
+        {
+            await RawCookingViewModel.LoadRawAssetsAsync();
+        }
+    }
+
+    private async Task<string?> PickSingleFileAsync(params string[] extensions)
+    {
+        try
+        {
+            var picker = new FileOpenPicker();
+            foreach (var extension in extensions.Length == 0 ? ["*"] : extensions)
+            {
+                picker.FileTypeFilter.Add(extension);
+            }
+
+            InitializeWithWindow.Initialize(picker, WindowNative.GetWindowHandle(this));
+            var file = await picker.PickSingleFileAsync();
+            return file?.Path;
+        }
+        catch (Exception exception)
+        {
+            _logger.Error("Raw asset file picker failed.", exception);
+            RawCookingViewModel.Log($"File picker failed: {exception.Message}", LogLevel.Error);
+            return null;
+        }
+    }
+
+    private async void RawBrowsePath_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not Button { Tag: string key })
+        {
+            return;
+        }
+
+        string? selected;
+        switch (key)
+        {
+            case "RawAssetsFolder":
+                selected = await PickFolderAsync();
+                if (selected is not null) RawCookingViewModel.RawAssetsFolder = selected;
+                break;
+            case "StagingRoot":
+                selected = await PickFolderAsync();
+                if (selected is not null) RawCookingViewModel.StagingRoot = selected;
+                break;
+            case "PaksFolder":
+                selected = await PickFolderAsync();
+                if (selected is not null) RawCookingViewModel.PaksFolder = selected;
+                break;
+            case "RetocOutput":
+                selected = await PickFolderAsync();
+                if (selected is not null) RawCookingViewModel.RetocOutputPath = selected;
+                break;
+            case "RetocInput":
+                selected = await PickSingleFileAsync(".pak", ".utoc");
+                if (selected is not null) RawCookingViewModel.RetocInputPath = selected;
+                break;
+            case "EditorPath":
+                selected = await PickSingleFileAsync(".exe");
+                if (selected is not null) RawCookingViewModel.EditorPath = selected;
+                break;
+            case "BlenderPath":
+                selected = await PickSingleFileAsync(".exe");
+                if (selected is not null) RawCookingViewModel.BlenderPath = selected;
+                break;
+            case "RetocPath":
+                selected = await PickSingleFileAsync(".exe");
+                if (selected is not null) RawCookingViewModel.RetocPath = selected;
+                break;
+            case "ProjectPath":
+                selected = await PickSingleFileAsync(".uproject");
+                if (selected is not null) RawCookingViewModel.ProjectPath = selected;
+                break;
+        }
+
+        if (selected is not null)
+        {
+            RawCookingViewModel.SavePathsToSettings();
+        }
+    }
+
+    private async void RawLoadAssets_Click(object sender, RoutedEventArgs e) =>
+        await RawCookingViewModel.LoadRawAssetsAsync();
+
+    private async void RawAddFiles_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            var picker = new FileOpenPicker();
+            foreach (var extension in new[] { ".png", ".tga", ".jpg", ".jpeg", ".bmp", ".wav", ".ogg", ".mp3", ".flac", ".fbx", ".obj", ".psk", ".psa", ".glb", ".gltf" })
+            {
+                picker.FileTypeFilter.Add(extension);
+            }
+
+            InitializeWithWindow.Initialize(picker, WindowNative.GetWindowHandle(this));
+            var files = await picker.PickMultipleFilesAsync();
+            if (files.Count > 0)
+            {
+                await RawCookingViewModel.AddRawAssetFilesAsync(files.Select(file => file.Path));
+            }
+        }
+        catch (Exception exception)
+        {
+            _logger.Error("Raw asset add-files picker failed.", exception);
+            RawCookingViewModel.Log($"File picker failed: {exception.Message}", LogLevel.Error);
+        }
+    }
+
+    private void RawRefreshLibrary_Click(object sender, RoutedEventArgs e)
+    {
+        RawCookingViewModel.LoadCookedLibrary();
+        WeaponViewModel.ReloadCookedRawAssets();
+        RawCookingViewModel.Log("Cooked raw library refreshed.");
+    }
+
+    private void RawAddToItemMod_Click(object sender, RoutedEventArgs e) =>
+        RawCookingViewModel.AddSelectedToItemMod();
+
+    private async void RawChooseReplacement_Click(object sender, RoutedEventArgs e)
+    {
+        string[] extensions = RawCookingViewModel.SelectedRawAsset?.Kind switch
+        {
+            RawAssetKind.Texture => [".png", ".tga", ".jpg", ".jpeg", ".bmp"],
+            RawAssetKind.Sound => [".wav", ".ogg", ".mp3", ".flac"],
+            RawAssetKind.Mesh => [".fbx", ".obj", ".psk", ".psa", ".glb", ".gltf"],
+            _ => [],
+        };
+        var selected = await PickSingleFileAsync(extensions);
+        if (selected is not null)
+        {
+            RawCookingViewModel.SetPendingReplacement(selected);
+        }
+    }
+
+    private async void RawSaveAsset_Click(object sender, RoutedEventArgs e) =>
+        await RawCookingViewModel.SaveRawAssetEditsAsync();
+
+    private void RawPlaySound_Click(object sender, RoutedEventArgs e)
+    {
+        var path = RawCookingViewModel.SelectedRawFilePath;
+        if (string.IsNullOrWhiteSpace(path) || !File.Exists(path))
+        {
+            RawCookingViewModel.Log("Select a sound asset first.", LogLevel.Warning);
+            return;
+        }
+
+        try
+        {
+            RawSoundPlayer.Source = MediaSource.CreateFromUri(new Uri(Path.GetFullPath(path)));
+            RawSoundPlayer.MediaPlayer?.Play();
+        }
+        catch (Exception exception)
+        {
+            RawCookingViewModel.Log($"Playback failed: {exception.Message}", LogLevel.Error);
+        }
+    }
+
+    private void RawStopSound_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            RawSoundPlayer.MediaPlayer?.Pause();
+        }
+        catch (Exception exception)
+        {
+            RawCookingViewModel.Log($"Stop failed: {exception.Message}", LogLevel.Warning);
+        }
+    }
+
+    private void RawSavePaths_Click(object sender, RoutedEventArgs e)
+    {
+        if (RawCookingViewModel.SavePathsToSettings())
+        {
+            WeaponViewModel.ApplySettings();
+            RawCookingViewModel.Log("Raw Assets / Cooking paths saved to settings.json.", LogLevel.Success);
+        }
+        else
+        {
+            RawCookingViewModel.Log("ERROR: Could not save paths to settings.json.", LogLevel.Error);
+        }
+    }
+
+    private async void RawCook_Click(object sender, RoutedEventArgs e)
+    {
+        await RawCookingViewModel.StartCookAsync();
+        WeaponViewModel.ReloadCookedRawAssets();
+    }
+
+    private void RawCancelCook_Click(object sender, RoutedEventArgs e) =>
+        RawCookingViewModel.CancelCook();
+
+    private void RawRefreshRetoc_Click(object sender, RoutedEventArgs e) =>
+        RawCookingViewModel.RefreshRetocSummary();
+
+    private async void RawRetocPack_Click(object sender, RoutedEventArgs e) =>
+        await RawCookingViewModel.RunRetocPackAsync();
+
+    private async void RawRetocUnpack_Click(object sender, RoutedEventArgs e) =>
+        await RawCookingViewModel.RunRetocUnpackAsync();
+
+    private async void RawRetocToLegacy_Click(object sender, RoutedEventArgs e) =>
+        await RawCookingViewModel.RunRetocToLegacyAsync();
+
+    private async void RawRetocToZen_Click(object sender, RoutedEventArgs e) =>
+        await RawCookingViewModel.RunRetocToZenAsync();
+
+    private void WeaponsInsertRawAsset_Click(object sender, RoutedEventArgs e) =>
+        WeaponViewModel.InsertSelectedRawAsset();
+
+    private void WeaponsRefreshRawLibrary_Click(object sender, RoutedEventArgs e)
+    {
+        WeaponViewModel.ReloadCookedRawAssets();
+        WeaponViewModel.Log($"Raw library refreshed: {WeaponViewModel.CookedRawAssets.Count} cooked asset(s) available.");
+    }
+
+    private void WeaponsRemoveRawAsset_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is Button { Tag: RawCookedAsset asset })
+        {
+            WeaponViewModel.RemoveCookedRawAsset(asset);
+        }
+    }
+
     private async void LibraryToggle_Click(object sender, RoutedEventArgs e)
     {
         if (!await ConfirmLeaveSettingsAsync())
@@ -573,14 +896,20 @@ public sealed partial class MainWindow : Window
         BrowserWorkspace.Visibility = Visibility.Visible;
         WeaponOverlay.Visibility = Visibility.Collapsed;
         UAssetOverlay.Visibility = Visibility.Collapsed;
+        RawCookingOverlay.Visibility = Visibility.Collapsed;
+        ItemSubNav.Visibility = Visibility.Visible;
+        ItemModdingToggle.IsChecked = true;
+        RawCookingToggle.IsChecked = false;
         BrowserStatusBar.Visibility = Visibility.Visible;
         ItemStatusBar.Visibility = Visibility.Collapsed;
         UAssetStatusBar.Visibility = Visibility.Collapsed;
+        RawStatusBar.Visibility = Visibility.Collapsed;
         LibraryToggle.IsChecked = true;
         WeaponsToggle.IsChecked = false;
         AssetToggle.IsChecked = false;
-        ModeLabel.Text = "ASSET LIBRARY";
+        ModeLabel.Text = "ITEM MODDING · LIBRARY";
         Title = "Onyx Studio — Asset Library";
+        _currentItemWorkspace = UiSettings.WorkspaceLibrary;
         RecordWorkspace(UiSettings.WorkspaceLibrary);
     }
 
@@ -593,6 +922,9 @@ public sealed partial class MainWindow : Window
                 break;
             case "uasset":
                 await ShowAssetWorkspaceAsync();
+                break;
+            case "rawcooking":
+                await ShowRawCookingWorkspaceAsync();
                 break;
             default:
                 ShowBrowserWorkspace();
@@ -645,15 +977,21 @@ public sealed partial class MainWindow : Window
         LibraryToggle.IsChecked = false;
         WeaponsToggle.IsChecked = false;
         AssetToggle.IsChecked = true;
+        ItemModdingToggle.IsChecked = true;
+        RawCookingToggle.IsChecked = false;
         BrowserWorkspace.Visibility = Visibility.Collapsed;
         WeaponOverlay.Visibility = Visibility.Collapsed;
         UAssetOverlay.Visibility = Visibility.Visible;
+        RawCookingOverlay.Visibility = Visibility.Collapsed;
+        ItemSubNav.Visibility = Visibility.Visible;
         BrowserStatusBar.Visibility = Visibility.Collapsed;
         ItemStatusBar.Visibility = Visibility.Collapsed;
         UAssetStatusBar.Visibility = Visibility.Visible;
-        ModeLabel.Text = "UASSET WORKBENCH";
+        RawStatusBar.Visibility = Visibility.Collapsed;
+        ModeLabel.Text = "ITEM MODDING · UASSET WORKBENCH";
         Title = "Onyx Studio — UAsset Workbench";
         SelectAssetTab("TREE");
+        _currentItemWorkspace = UiSettings.WorkspaceUAsset;
         RecordWorkspace(UiSettings.WorkspaceUAsset);
         if (!string.IsNullOrWhiteSpace(path))
         {
@@ -685,15 +1023,21 @@ public sealed partial class MainWindow : Window
         LibraryToggle.IsChecked = false;
         WeaponsToggle.IsChecked = true;
         AssetToggle.IsChecked = false;
+        ItemModdingToggle.IsChecked = true;
+        RawCookingToggle.IsChecked = false;
 
         BrowserWorkspace.Visibility = Visibility.Collapsed;
         WeaponOverlay.Visibility = Visibility.Visible;
         UAssetOverlay.Visibility = Visibility.Collapsed;
+        RawCookingOverlay.Visibility = Visibility.Collapsed;
+        ItemSubNav.Visibility = Visibility.Visible;
         BrowserStatusBar.Visibility = Visibility.Collapsed;
         ItemStatusBar.Visibility = Visibility.Visible;
         UAssetStatusBar.Visibility = Visibility.Collapsed;
-        ModeLabel.Text = "ITEM STUDIO";
+        RawStatusBar.Visibility = Visibility.Collapsed;
+        ModeLabel.Text = "ITEM MODDING · ITEM STUDIO";
         Title = "Onyx Studio — Item Studio";
+        _currentItemWorkspace = UiSettings.WorkspaceItemStudio;
         RecordWorkspace(UiSettings.WorkspaceItemStudio);
         if (!_itemToolsLoaded || WeaponViewModel.Tools.Count == 0)
         {

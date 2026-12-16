@@ -36,6 +36,8 @@ try
         "items" => await OnyxStudio.Cli.ItemCommands.RunAsync(args.Skip(1).ToArray()),
         "item" => await OnyxStudio.Cli.ItemCommands.RunAsync(args.Skip(1).ToArray()),
         "asset" or "assets" or "uasset" => OnyxStudio.Cli.AssetCommands.Run(args.Skip(1).ToArray()),
+        "raw" or "cooking" => await OnyxStudio.Cli.RawCommands.RunAsync(args.Skip(1).ToArray()),
+        "retoc" => OnyxStudio.Cli.RetocCommands.Run(args.Skip(1).ToArray()),
         "selftest" or "self-test" => OnyxStudio.Cli.SelfTestCommands.Run(args.Skip(1).ToArray()),
         _ => Unknown(args[0]),
     };
@@ -295,7 +297,8 @@ void PrintHelp()
 
         items <command> [options]
             Phase 5 item studio: items help for tools, scan, properties, export-json,
-            import-json, viewport, build, export-model, pak*, retoc*, open-uassetgui, fmodel.
+            import-json, viewport, build, export-model, pak*, retoc <info|pack|unpack|to-zen|to-legacy>,
+            raw <info|list|cook|library>, open-uassetgui, fmodel.
 
         asset <command> [options]
             UAsset workbench (UAssetGUI counterpart): asset help for header, tree, set,

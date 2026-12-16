@@ -7,6 +7,7 @@
     xmlns:vm="using:OnyxStudio.App.ViewModels"
     xmlns:ui="using:OnyxStudio.App.Controls"
     xmlns:models="using:OnyxStudio.Weapons.Models"
+    xmlns:cooking="using:OnyxStudio.Runtime.Cooking"
     Title="Onyx Studio">
 <!--
     Layout: navigation on the left, content in the middle, details and actions on the right.
@@ -45,22 +46,16 @@
                         BorderBrush="{StaticResource LineBrush}" BorderThickness="1"
                         CornerRadius="12" Padding="3" HorizontalAlignment="Center" VerticalAlignment="Center">
                     <StackPanel Orientation="Horizontal" Spacing="2">
-                        <ToggleButton x:Name="LibraryToggle" Content="Library" IsChecked="True"
-                                      Style="{StaticResource NavTabToggleStyle}"
-                                      AutomationProperties.AutomationId="LibraryToggle"
-                                      AutomationProperties.Name="Asset library workspace"
-                                      Click="LibraryToggle_Click" />
-                        <ToggleButton x:Name="WeaponsToggle" Content="Item Studio"
-                                      Style="{StaticResource NavTabToggleStyle}"
-                                      AutomationProperties.AutomationId="WeaponsToggle"
-                                      AutomationProperties.Name="Toggle item studio"
-                                      Click="WeaponsToggle_Click" />
-                        <ToggleButton x:Name="AssetToggle" Content="UAsset"
-                                      Style="{StaticResource NavTabToggleStyle}"
-                                      MinWidth="100"
-                                      AutomationProperties.AutomationId="AssetToggle"
-                                      AutomationProperties.Name="Toggle UAsset workbench"
-                                      Click="AssetToggle_Click" />
+                        <ToggleButton x:Name="ItemModdingToggle" Content="Item Modding" IsChecked="True"
+                                      Style="{StaticResource NavTabToggleStyle}" MinWidth="126"
+                                      AutomationProperties.AutomationId="ItemModdingToggle"
+                                      AutomationProperties.Name="Item Modding tab"
+                                      Click="ItemModdingToggle_Click" />
+                        <ToggleButton x:Name="RawCookingToggle" Content="Raw Assets / Cooking"
+                                      Style="{StaticResource NavTabToggleStyle}" MinWidth="176"
+                                      AutomationProperties.AutomationId="RawCookingToggle"
+                                      AutomationProperties.Name="Raw Assets and Cooking tab"
+                                      Click="RawCookingToggle_Click" />
                     </StackPanel>
                 </Border>
 
@@ -82,10 +77,36 @@
             </Grid>
         </Grid>
 
+
+        <!-- Item Modding sub-navigation (Library / Item Studio / UAsset) -->
+        <Border x:Name="ItemSubNav" Grid.Row="1" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,6,0,0"
+                Background="{StaticResource SurfaceInsetBrush}" BorderBrush="{StaticResource LineBrush}" BorderThickness="1"
+                CornerRadius="10" Padding="3" Canvas.ZIndex="10">
+            <StackPanel Orientation="Horizontal" Spacing="2">
+                <TextBlock Text="ITEM MODDING" FontSize="8" FontWeight="SemiBold" CharacterSpacing="100"
+                           Foreground="{StaticResource TextTertiaryBrush}" VerticalAlignment="Center" Margin="10,0,6,0" />
+                <ToggleButton x:Name="LibraryToggle" Content="Library" IsChecked="True"
+                              Style="{StaticResource NavTabToggleStyle}" MinWidth="92" MinHeight="30" Padding="12,5" FontSize="11"
+                              AutomationProperties.AutomationId="LibraryToggle"
+                              AutomationProperties.Name="Asset library workspace"
+                              Click="LibraryToggle_Click" />
+                <ToggleButton x:Name="WeaponsToggle" Content="Item Studio"
+                              Style="{StaticResource NavTabToggleStyle}" MinWidth="104" MinHeight="30" Padding="12,5" FontSize="11"
+                              AutomationProperties.AutomationId="WeaponsToggle"
+                              AutomationProperties.Name="Toggle item studio"
+                              Click="WeaponsToggle_Click" />
+                <ToggleButton x:Name="AssetToggle" Content="UAsset"
+                              Style="{StaticResource NavTabToggleStyle}" MinWidth="86" MinHeight="30" Padding="12,5" FontSize="11"
+                              AutomationProperties.AutomationId="AssetToggle"
+                              AutomationProperties.Name="Toggle UAsset workbench"
+                              Click="AssetToggle_Click" />
+            </StackPanel>
+        </Border>
+
         <!-- ============================================================ -->
         <!-- Asset Library workspace                                      -->
         <!-- ============================================================ -->
-        <Grid x:Name="BrowserWorkspace" Grid.Row="1" Margin="24,8,24,16" ColumnSpacing="20">
+        <Grid x:Name="BrowserWorkspace" Grid.Row="1" Margin="24,52,24,16" ColumnSpacing="20">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition x:Name="BrowserSidebarColumn" Width="264" />
                 <ColumnDefinition Width="*" />
@@ -794,7 +815,7 @@
         <!-- ============================================================ -->
         <!-- Item Studio workspace                                        -->
         <!-- ============================================================ -->
-        <Grid x:Name="WeaponOverlay" Grid.Row="1" Margin="24,8,24,16" Visibility="Collapsed"
+        <Grid x:Name="WeaponOverlay" Grid.Row="1" Margin="24,52,24,16" Visibility="Collapsed"
               DataContext="{x:Bind WeaponViewModel, Mode=OneWay}" ColumnSpacing="20">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="360" />
@@ -1406,6 +1427,50 @@
                                          AutomationProperties.AutomationId="WeaponModNameBox" />
                             </StackPanel>
                             <StackPanel Spacing="6">
+                                <TextBlock Text="COOKED RAW ASSETS (MERGE INTO THIS ITEM MOD)" Style="{StaticResource FieldLabelStyle}" />
+                                <Grid ColumnSpacing="6">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <ComboBox ItemsSource="{Binding CookedRawAssets, Mode=OneWay}"
+                                              SelectedItem="{Binding SelectedCookedRawAsset, Mode=TwoWay}"
+                                              DisplayMemberPath="DisplayName"
+                                              Style="{StaticResource InputComboBoxStyle}" FontSize="10" HorizontalAlignment="Stretch"
+                                              x:Name="WeaponCookedRawAssetCombo" AutomationProperties.AutomationId="WeaponCookedRawAssetCombo"
+                                              PlaceholderText="Cook raw assets in the Raw Assets / Cooking tab first" />
+                                    <Button Grid.Column="1" Content="INSERT" Click="WeaponsInsertRawAsset_Click"
+                                            IsEnabled="{Binding CanInsertRawAsset, Mode=OneWay}"
+                                            Style="{StaticResource SecondaryButtonStyle}" Padding="10,8" FontSize="9"
+                                            x:Name="WeaponInsertRawAssetButton" AutomationProperties.AutomationId="WeaponInsertRawAssetButton" />
+                                </Grid>
+                                <Button Content="REFRESH RAW LIBRARY" Click="WeaponsRefreshRawLibrary_Click"
+                                        Style="{StaticResource QuietButtonStyle}" Padding="10,6" FontSize="9"
+                                        x:Name="WeaponRefreshRawLibraryButton" AutomationProperties.AutomationId="WeaponRefreshRawLibraryButton" />
+                                <ItemsControl ItemsSource="{Binding InsertedRawAssets, Mode=OneWay}"
+                                              Visibility="{Binding InsertedRawAssetsVisibility, Mode=OneWay}"
+                                              x:Name="WeaponInsertedRawAssetsList" AutomationProperties.AutomationId="WeaponInsertedRawAssetsList">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate x:DataType="cooking:RawCookedAsset">
+                                            <Grid ColumnSpacing="6" Margin="0,3">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="*" />
+                                                    <ColumnDefinition Width="Auto" />
+                                                </Grid.ColumnDefinitions>
+                                                <StackPanel Spacing="1">
+                                                    <TextBlock Text="{x:Bind DisplayName}" FontSize="10" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                                                    <TextBlock Text="{x:Bind ContentPath}" Style="{StaticResource MutedCaptionStyle}" FontSize="9" TextTrimming="CharacterEllipsis" />
+                                                </StackPanel>
+                                                <Button Grid.Column="1" Content="REMOVE" Click="WeaponsRemoveRawAsset_Click" Tag="{Binding}"
+                                                        Style="{StaticResource QuietButtonStyle}" Padding="8,5" FontSize="8" />
+                                            </Grid>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                                <TextBlock Text="{Binding InsertedRawAssetsSummary, Mode=OneWay}" Style="{StaticResource MutedCaptionStyle}"
+                                           TextWrapping="Wrap" x:Name="WeaponInsertedRawAssetsSummary" AutomationProperties.AutomationId="WeaponInsertedRawAssetsSummary" />
+                            </StackPanel>
+                            <StackPanel Spacing="6">
                                 <TextBlock Text="CONTAINER" Style="{StaticResource FieldLabelStyle}" />
                                 <ComboBox SelectedIndex="{Binding ContainerIndex, Mode=TwoWay}"
                                           Style="{StaticResource InputComboBoxStyle}" FontSize="11"
@@ -1571,7 +1636,7 @@
         <!-- ============================================================ -->
         <!-- UAsset workbench workspace                                   -->
         <!-- ============================================================ -->
-        <Grid x:Name="UAssetOverlay" Grid.Row="1" Margin="24,8,24,16" Visibility="Collapsed"
+        <Grid x:Name="UAssetOverlay" Grid.Row="1" Margin="24,52,24,16" Visibility="Collapsed"
               DataContext="{x:Bind UAssetViewModel, Mode=OneWay}" ColumnSpacing="20">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="292" />
@@ -2251,6 +2316,429 @@
         </Grid>
 
         <!-- ============================================================ -->
+        <!-- Raw Assets / Cooking workspace (Tab 2)                       -->
+        <!-- ============================================================ -->
+        <Grid x:Name="RawCookingOverlay" Grid.Row="1" Margin="24,8,24,16" Visibility="Collapsed"
+              DataContext="{x:Bind RawCookingViewModel, Mode=OneWay}" ColumnSpacing="18">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="300" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="430" />
+            </Grid.ColumnDefinitions>
+
+            <!-- Left: paths, raw files, cooked library -->
+            <ScrollViewer Grid.Column="0" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                <StackPanel Spacing="12">
+                    <Border Style="{StaticResource CardStyle}" Padding="16,14">
+                        <StackPanel Spacing="9">
+                            <TextBlock Text="RAW SOURCES" Style="{StaticResource SectionLabelStyle}" Margin="0" />
+                            <TextBlock Text="{Binding RawAssetsSummary, Mode=OneWay}" Style="{StaticResource MutedCaptionStyle}" TextWrapping="Wrap" />
+                            <TextBlock Text="RAW ASSETS FOLDER" Style="{StaticResource FieldLabelStyle}" />
+                            <Grid ColumnSpacing="6">
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                                <TextBox Text="{Binding RawAssetsFolder, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource InputTextBoxStyle}"
+                                         FontSize="10" x:Name="RawAssetsFolderBox" AutomationProperties.AutomationId="RawAssetsFolderBox" />
+                                <Button Grid.Column="1" Content="…" Tag="RawAssetsFolder" Click="RawBrowsePath_Click" Style="{StaticResource SecondaryButtonStyle}" Padding="9,6" MinWidth="36" />
+                            </Grid>
+                            <Grid ColumnSpacing="8">
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                                <Button Content="LOAD FOLDER" Click="RawLoadAssets_Click" Style="{StaticResource SecondaryButtonStyle}" Padding="8,8" FontSize="9"
+                                        AutomationProperties.AutomationId="RawLoadAssetsButton" />
+                                <Button Grid.Column="1" Content="ADD FILES" Click="RawAddFiles_Click" Style="{StaticResource PrimaryButtonStyle}" Padding="8,8" FontSize="9"
+                                        AutomationProperties.AutomationId="RawAddFilesButton" />
+                            </Grid>
+                        </StackPanel>
+                    </Border>
+
+                    <Border Style="{StaticResource CardStyle}" Padding="14,12">
+                        <StackPanel Spacing="8">
+                            <TextBlock Text="RAW ASSET FILES" Style="{StaticResource SectionLabelStyle}" Margin="0" />
+                            <ListView x:Name="RawAssetList" ItemsSource="{Binding RawAssets, Mode=OneWay}"
+                                      SelectedItem="{Binding SelectedRawAsset, Mode=TwoWay}" MaxHeight="210"
+                                      SelectionMode="Single" AutomationProperties.AutomationId="RawAssetList">
+                                <ListView.ItemTemplate>
+                                    <DataTemplate x:DataType="cooking:RawAssetDocument">
+                                        <StackPanel Spacing="1" Margin="0,3">
+                                            <TextBlock Text="{x:Bind AssetName}" FontSize="11" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                                            <TextBlock Text="{x:Bind SizeText}" Style="{StaticResource MutedCaptionStyle}" TextTrimming="CharacterEllipsis" />
+                                        </StackPanel>
+                                    </DataTemplate>
+                                </ListView.ItemTemplate>
+                            </ListView>
+                        </StackPanel>
+                    </Border>
+
+                    <Border Style="{StaticResource CardStyle}" Padding="14,12">
+                        <StackPanel Spacing="8">
+                            <TextBlock Text="COOKED RAW LIBRARY" Style="{StaticResource SectionLabelStyle}" Margin="0" />
+                            <ListView x:Name="RawCookedLibraryList" ItemsSource="{Binding CookedAssets, Mode=OneWay}"
+                                      SelectedItem="{Binding SelectedCookedAsset, Mode=TwoWay}" MaxHeight="170"
+                                      SelectionMode="Single" AutomationProperties.AutomationId="RawCookedLibraryList">
+                                <ListView.ItemTemplate>
+                                    <DataTemplate x:DataType="cooking:RawCookedAsset">
+                                        <StackPanel Spacing="1" Margin="0,3">
+                                            <TextBlock Text="{x:Bind AssetName}" FontSize="11" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                                            <TextBlock Text="{x:Bind ContentRelativeBase}" Style="{StaticResource MutedCaptionStyle}" FontSize="9" TextTrimming="CharacterEllipsis" />
+                                        </StackPanel>
+                                    </DataTemplate>
+                                </ListView.ItemTemplate>
+                            </ListView>
+                            <Grid ColumnSpacing="8">
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                                <Button Content="REFRESH" Click="RawRefreshLibrary_Click" Style="{StaticResource QuietButtonStyle}" Padding="9,7" FontSize="9" />
+                                <Button Grid.Column="1" Content="ADD TO ITEM MOD" Click="RawAddToItemMod_Click" IsEnabled="{Binding CanAddToItemMod, Mode=OneWay}"
+                                        Style="{StaticResource PrimaryButtonStyle}" Padding="8,7" FontSize="9" HorizontalAlignment="Stretch"
+                                        x:Name="RawAddToItemModButton" AutomationProperties.AutomationId="RawAddToItemModButton"
+                                        ToolTipService.ToolTip="Adds the selected cooked raw asset to the Item Modding merge list and switches to Item Studio." />
+                            </Grid>
+                        </StackPanel>
+                    </Border>
+
+                    <Border Style="{StaticResource CardStyle}" Padding="14,12">
+                        <Expander Style="{StaticResource CleanExpanderStyle}" IsExpanded="False">
+                            <Expander.Header>
+                                <TextBlock Text="Engine, Blender &amp; path settings" Style="{StaticResource CaptionStyle}" Margin="0,2" />
+                            </Expander.Header>
+                            <StackPanel Spacing="8" Margin="0,10,0,0">
+                                <TextBlock Text="UNREAL EDITOR (UNREALEDITOR-CMD.EXE)" Style="{StaticResource FieldLabelStyle}" />
+                                <Grid ColumnSpacing="6"><Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                                    <TextBox Text="{Binding EditorPath, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource InputTextBoxStyle}" FontSize="10" x:Name="RawEditorPathBox" AutomationProperties.AutomationId="RawEditorPathBox" />
+                                    <Button Grid.Column="1" Content="…" Tag="EditorPath" Click="RawBrowsePath_Click" Style="{StaticResource SecondaryButtonStyle}" Padding="9,6" MinWidth="36" />
+                                </Grid>
+                                <TextBlock Text="UNREAL PROJECT (.UPROJECT)" Style="{StaticResource FieldLabelStyle}" />
+                                <Grid ColumnSpacing="6"><Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                                    <TextBox Text="{Binding ProjectPath, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource InputTextBoxStyle}" FontSize="10" x:Name="RawProjectPathBox" AutomationProperties.AutomationId="RawProjectPathBox" />
+                                    <Button Grid.Column="1" Content="…" Tag="ProjectPath" Click="RawBrowsePath_Click" Style="{StaticResource SecondaryButtonStyle}" Padding="9,6" MinWidth="36" />
+                                </Grid>
+                                <TextBlock Text="BLENDER.EXE (OPTIONAL, FOR PSK/PSA)" Style="{StaticResource FieldLabelStyle}" />
+                                <Grid ColumnSpacing="6"><Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                                    <TextBox Text="{Binding BlenderPath, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource InputTextBoxStyle}" FontSize="10" x:Name="RawBlenderPathBox" AutomationProperties.AutomationId="RawBlenderPathBox" />
+                                    <Button Grid.Column="1" Content="…" Tag="BlenderPath" Click="RawBrowsePath_Click" Style="{StaticResource SecondaryButtonStyle}" Padding="9,6" MinWidth="36" />
+                                </Grid>
+                                <TextBlock Text="COOK / STAGING FOLDER" Style="{StaticResource FieldLabelStyle}" />
+                                <Grid ColumnSpacing="6"><Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                                    <TextBox Text="{Binding StagingRoot, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource InputTextBoxStyle}" FontSize="10" AutomationProperties.AutomationId="RawStagingBox" />
+                                    <Button Grid.Column="1" Content="…" Tag="StagingRoot" Click="RawBrowsePath_Click" Style="{StaticResource SecondaryButtonStyle}" Padding="9,6" MinWidth="36" />
+                                </Grid>
+                                <TextBlock Text="PAKS FOLDER (DEPLOY TARGET)" Style="{StaticResource FieldLabelStyle}" />
+                                <Grid ColumnSpacing="6"><Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                                    <TextBox Text="{Binding PaksFolder, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource InputTextBoxStyle}" FontSize="10" AutomationProperties.AutomationId="RawPaksBox" />
+                                    <Button Grid.Column="1" Content="…" Tag="PaksFolder" Click="RawBrowsePath_Click" Style="{StaticResource SecondaryButtonStyle}" Padding="9,6" MinWidth="36" />
+                                </Grid>
+                                <TextBlock Text="RETOC.EXE (OPTIONAL, FOR IOSTORE / LEGACY ↔ ZEN)" Style="{StaticResource FieldLabelStyle}" />
+                                <Grid ColumnSpacing="6"><Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                                    <TextBox Text="{Binding RetocPath, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource InputTextBoxStyle}" FontSize="10" AutomationProperties.AutomationId="RawRetocPathBox" />
+                                    <Button Grid.Column="1" Content="…" Tag="RetocPath" Click="RawBrowsePath_Click" Style="{StaticResource SecondaryButtonStyle}" Padding="9,6" MinWidth="36" />
+                                </Grid>
+                                <Button Content="SAVE PATHS" Click="RawSavePaths_Click" Style="{StaticResource SecondaryButtonStyle}" Padding="10,7" FontSize="9" />
+                            </StackPanel>
+                        </Expander>
+                    </Border>
+                </StackPanel>
+            </ScrollViewer>
+
+            <!-- Center: raw asset editor -->
+            <ScrollViewer Grid.Column="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                <StackPanel Spacing="12">
+                    <Border Style="{StaticResource CardStyle}" Padding="18,14">
+                        <StackPanel Spacing="6">
+                            <Grid>
+                                <TextBlock Text="RAW ASSET EDITOR" Style="{StaticResource SectionLabelStyle}" Margin="0" />
+                                <TextBlock Text="{Binding SelectedKindLabel, Mode=OneWay}" Style="{StaticResource MutedCaptionStyle}" HorizontalAlignment="Right" />
+                            </Grid>
+                            <TextBlock Text="{Binding SelectedTitle, Mode=OneWay}" Style="{StaticResource ItemTitleStyle}" FontSize="20" TextTrimming="CharacterEllipsis" />
+                            <TextBlock Text="{Binding SelectedSizeText, Mode=OneWay}" Style="{StaticResource CaptionStyle}" />
+                            <TextBlock Text="{Binding SelectedPath, Mode=OneWay}" Style="{StaticResource MutedCaptionStyle}" FontSize="9" TextWrapping="Wrap" MaxLines="2" />
+                            <TextBlock Text="{Binding SelectedContentPath, Mode=OneWay}" FontFamily="{StaticResource MonoFontFamily}" FontSize="10" Foreground="{StaticResource TextSecondaryBrush}" />
+                            <TextBlock Text="{Binding RawStatusText, Mode=OneWay}" Foreground="{Binding RawStatusBrush, Mode=OneWay}" FontSize="11" TextWrapping="Wrap" AutomationProperties.AutomationId="RawEditorStatusText" />
+                        </StackPanel>
+                    </Border>
+
+                    <Border Style="{StaticResource CardStyle}" Padding="16,14" Visibility="{Binding NoRawAssetVisibility, Mode=OneWay}">
+                        <StackPanel Spacing="8">
+                            <TextBlock Text="No raw asset selected" Style="{StaticResource EmptyTitleStyle}" FontSize="15" />
+                            <TextBlock Text="Use LOAD FOLDER or ADD FILES on the left. Supported raw sources: PNG/TGA/JPG textures, WAV/OGG/MP3 sounds, FBX/OBJ/PSK/PSA meshes. Each file gets a .onyxraw.json sidecar for Unreal import settings." Style="{StaticResource EmptyBodyStyle}" FontSize="11" />
+                        </StackPanel>
+                    </Border>
+
+                    <StackPanel Spacing="12" Visibility="{Binding EditorVisibility, Mode=OneWay}">
+                        <Border Style="{StaticResource CardStyle}" Padding="16,14" Visibility="{Binding TextureEditorVisibility, Mode=OneWay}">
+                            <StackPanel Spacing="10">
+                                <TextBlock Text="TEXTURE PREVIEW" Style="{StaticResource SectionLabelStyle}" Margin="0" />
+                                <Border Background="{StaticResource SurfaceInsetBrush}" BorderBrush="{StaticResource LineBrush}" BorderThickness="1"
+                                        CornerRadius="12" Height="250" HorizontalAlignment="Stretch">
+                                    <Image x:Name="RawTexturePreview" Source="{Binding PreviewImage, Mode=OneWay}" Stretch="Uniform" Margin="10" AutomationProperties.AutomationId="RawTexturePreview" />
+                                </Border>
+                            </StackPanel>
+                        </Border>
+
+                        <Border Style="{StaticResource CardStyle}" Padding="16,14" Visibility="{Binding SoundEditorVisibility, Mode=OneWay}">
+                            <StackPanel Spacing="10">
+                                <Grid>
+                                    <TextBlock Text="SOUND WAVEFORM" Style="{StaticResource SectionLabelStyle}" Margin="0" />
+                                    <TextBlock Text="{Binding DurationText, Mode=OneWay}" Style="{StaticResource MutedCaptionStyle}" HorizontalAlignment="Right" />
+                                </Grid>
+                                <TextBlock Text="{Binding WaveformText, Mode=OneWay}" FontFamily="{StaticResource MonoFontFamily}" FontSize="18"
+                                           Foreground="{StaticResource TextPrimaryBrush}" TextWrapping="Wrap" x:Name="RawWaveformText" AutomationProperties.AutomationId="RawWaveformText" />
+                                <MediaPlayerElement x:Name="RawSoundPlayer" AreTransportControlsEnabled="True" Height="54" AutomationProperties.AutomationId="RawSoundPlayer" />
+                                <StackPanel Orientation="Horizontal" Spacing="8">
+                                    <Button x:Name="RawPlaySoundButton" Content="PLAY" Click="RawPlaySound_Click" Style="{StaticResource PrimaryButtonStyle}" Padding="14,8" FontSize="10" AutomationProperties.AutomationId="RawPlaySoundButton" />
+                                    <Button x:Name="RawStopSoundButton" Content="STOP" Click="RawStopSound_Click" Style="{StaticResource SecondaryButtonStyle}" Padding="14,8" FontSize="10" AutomationProperties.AutomationId="RawStopSoundButton" />
+                                </StackPanel>
+                            </StackPanel>
+                        </Border>
+
+                        <Border Style="{StaticResource CardStyle}" Padding="16,14" Visibility="{Binding TextureEditorVisibility, Mode=OneWay}">
+                            <StackPanel Spacing="10">
+                                <TextBlock Text="TEXTURE PROPERTIES (UNREAL IMPORT SETTINGS)" Style="{StaticResource SectionLabelStyle}" Margin="0" />
+                                <Grid ColumnSpacing="10" RowSpacing="8">
+                                    <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                                    <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
+                                    <StackPanel Spacing="4">
+                                        <TextBlock Text="WIDTH" Style="{StaticResource FieldLabelStyle}" />
+                                        <TextBox Text="{Binding TextureWidthText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource InputTextBoxStyle}" FontSize="11" x:Name="RawTextureWidthBox" AutomationProperties.AutomationId="RawTextureWidthBox" />
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="1" Spacing="4">
+                                        <TextBlock Text="HEIGHT" Style="{StaticResource FieldLabelStyle}" />
+                                        <TextBox Text="{Binding TextureHeightText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource InputTextBoxStyle}" FontSize="11" AutomationProperties.AutomationId="RawTextureHeightBox" />
+                                    </StackPanel>
+                                    <StackPanel Grid.Row="1" Spacing="4">
+                                        <TextBlock Text="FILE FORMAT" Style="{StaticResource FieldLabelStyle}" />
+                                        <ComboBox ItemsSource="{Binding TextureFormatOptions, Mode=OneWay}" SelectedItem="{Binding SelectedTextureFormat, Mode=TwoWay}" Style="{StaticResource InputComboBoxStyle}" FontSize="11" HorizontalAlignment="Stretch" />
+                                    </StackPanel>
+                                    <StackPanel Grid.Row="1" Grid.Column="1" Spacing="4">
+                                        <TextBlock Text="COMPRESSION" Style="{StaticResource FieldLabelStyle}" />
+                                        <ComboBox ItemsSource="{Binding TextureCompressionOptions, Mode=OneWay}" SelectedItem="{Binding SelectedTextureCompression, Mode=TwoWay}" Style="{StaticResource InputComboBoxStyle}" FontSize="11" HorizontalAlignment="Stretch" x:Name="RawTextureCompressionCombo" AutomationProperties.AutomationId="RawTextureCompressionCombo" />
+                                    </StackPanel>
+                                </Grid>
+                                <Grid ColumnSpacing="10">
+                                    <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                                    <StackPanel Spacing="4">
+                                        <TextBlock Text="FILTER" Style="{StaticResource FieldLabelStyle}" />
+                                        <ComboBox ItemsSource="{Binding TextureFilterOptions, Mode=OneWay}" SelectedItem="{Binding SelectedTextureFilter, Mode=TwoWay}" Style="{StaticResource InputComboBoxStyle}" FontSize="11" HorizontalAlignment="Stretch" />
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="1" Spacing="4">
+                                        <TextBlock Text="MIP GEN SETTINGS" Style="{StaticResource FieldLabelStyle}" />
+                                        <ComboBox ItemsSource="{Binding TextureMipGenOptions, Mode=OneWay}" SelectedItem="{Binding SelectedMipGen, Mode=TwoWay}" Style="{StaticResource InputComboBoxStyle}" FontSize="11" HorizontalAlignment="Stretch" x:Name="RawTextureMipCombo" AutomationProperties.AutomationId="RawTextureMipCombo" />
+                                    </StackPanel>
+                                </Grid>
+                                <Grid ColumnSpacing="10">
+                                    <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                                    <StackPanel Spacing="4">
+                                        <TextBlock Text="TEXTURE GROUP" Style="{StaticResource FieldLabelStyle}" />
+                                        <ComboBox ItemsSource="{Binding TextureGroupOptions, Mode=OneWay}" SelectedItem="{Binding SelectedTextureGroup, Mode=TwoWay}" Style="{StaticResource InputComboBoxStyle}" FontSize="11" HorizontalAlignment="Stretch" />
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="1" Spacing="4">
+                                        <TextBlock Text="LOD BIAS" Style="{StaticResource FieldLabelStyle}" />
+                                        <TextBox Text="{Binding LodBiasText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource InputTextBoxStyle}" FontSize="11" />
+                                    </StackPanel>
+                                </Grid>
+                                <StackPanel Orientation="Horizontal" Spacing="18">
+                                    <CheckBox Content="sRGB" IsChecked="{Binding Srgb, Mode=TwoWay}" Style="{StaticResource CheckBoxStyle}" />
+                                    <CheckBox Content="Never stream" IsChecked="{Binding NeverStream, Mode=TwoWay}" Style="{StaticResource CheckBoxStyle}" />
+                                </StackPanel>
+                                <TextBlock Text="Saving resizes/rewrites the image (PNG/TGA/JPG) and stores the Unreal import settings in the .onyxraw.json sidecar used by the cooking import script." Style="{StaticResource MutedCaptionStyle}" TextWrapping="Wrap" />
+                            </StackPanel>
+                        </Border>
+
+                        <Border Style="{StaticResource CardStyle}" Padding="16,14" Visibility="{Binding SoundEditorVisibility, Mode=OneWay}">
+                            <StackPanel Spacing="10">
+                                <TextBlock Text="SOUND PROPERTIES" Style="{StaticResource SectionLabelStyle}" Margin="0" />
+                                <Grid ColumnSpacing="10">
+                                    <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                                    <StackPanel Spacing="4">
+                                        <TextBlock Text="VOLUME" Style="{StaticResource FieldLabelStyle}" />
+                                        <TextBox Text="{Binding VolumeText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource InputTextBoxStyle}" FontSize="11" x:Name="RawSoundVolumeBox" AutomationProperties.AutomationId="RawSoundVolumeBox" />
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="1" Spacing="4">
+                                        <TextBlock Text="PITCH" Style="{StaticResource FieldLabelStyle}" />
+                                        <TextBox Text="{Binding PitchText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource InputTextBoxStyle}" FontSize="11" />
+                                    </StackPanel>
+                                </Grid>
+                                <Grid ColumnSpacing="10">
+                                    <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                                    <StackPanel Spacing="4">
+                                        <TextBlock Text="COMPRESSION" Style="{StaticResource FieldLabelStyle}" />
+                                        <ComboBox ItemsSource="{Binding SoundCompressionOptions, Mode=OneWay}" SelectedItem="{Binding SelectedSoundCompression, Mode=TwoWay}" Style="{StaticResource InputComboBoxStyle}" FontSize="11" HorizontalAlignment="Stretch" />
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="1" Spacing="4">
+                                        <TextBlock Text="LOADING BEHAVIOR" Style="{StaticResource FieldLabelStyle}" />
+                                        <ComboBox ItemsSource="{Binding SoundLoadingOptions, Mode=OneWay}" SelectedItem="{Binding SelectedLoadingBehavior, Mode=TwoWay}" Style="{StaticResource InputComboBoxStyle}" FontSize="11" HorizontalAlignment="Stretch" />
+                                    </StackPanel>
+                                </Grid>
+                                <StackPanel Orientation="Horizontal" Spacing="18">
+                                    <CheckBox Content="Looping" IsChecked="{Binding Looping, Mode=TwoWay}" Style="{StaticResource CheckBoxStyle}" />
+                                    <CheckBox Content="Streaming" IsChecked="{Binding Streaming, Mode=TwoWay}" Style="{StaticResource CheckBoxStyle}" />
+                                </StackPanel>
+                                <TextBlock Text="CHOOSE REPLACEMENT… swaps the sound file on SAVE (the old file is kept as .onyxraw.bak)." Style="{StaticResource MutedCaptionStyle}" TextWrapping="Wrap" />
+                            </StackPanel>
+                        </Border>
+
+                        <Border Style="{StaticResource CardStyle}" Padding="16,14" Visibility="{Binding MeshEditorVisibility, Mode=OneWay}">
+                            <StackPanel Spacing="10">
+                                <TextBlock Text="MESH PROPERTIES" Style="{StaticResource SectionLabelStyle}" Margin="0" />
+                                <TextBlock Text="{Binding MeshStatsText, Mode=OneWay}" Style="{StaticResource CaptionStyle}" TextWrapping="Wrap" AutomationProperties.AutomationId="RawMeshStatsText" />
+                                <Grid ColumnSpacing="10">
+                                    <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                                    <StackPanel Spacing="4">
+                                        <TextBlock Text="IMPORT SCALE" Style="{StaticResource FieldLabelStyle}" />
+                                        <TextBox Text="{Binding ImportScaleText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource InputTextBoxStyle}" FontSize="11" />
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="1" Spacing="4">
+                                        <TextBlock Text="LOD COUNT" Style="{StaticResource FieldLabelStyle}" />
+                                        <TextBox Text="{Binding LodCountText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource InputTextBoxStyle}" FontSize="11" />
+                                    </StackPanel>
+                                </Grid>
+                                <StackPanel Spacing="4">
+                                    <TextBlock Text="COLLISION" Style="{StaticResource FieldLabelStyle}" />
+                                    <ComboBox ItemsSource="{Binding MeshCollisionOptions, Mode=OneWay}" SelectedItem="{Binding SelectedCollision, Mode=TwoWay}" Style="{StaticResource InputComboBoxStyle}" FontSize="11" HorizontalAlignment="Stretch" />
+                                </StackPanel>
+                                <StackPanel Orientation="Horizontal" Spacing="18">
+                                    <CheckBox Content="Combine meshes" IsChecked="{Binding CombineMeshes, Mode=TwoWay}" Style="{StaticResource CheckBoxStyle}" />
+                                    <CheckBox Content="Import materials" IsChecked="{Binding ImportMaterials, Mode=TwoWay}" Style="{StaticResource CheckBoxStyle}" />
+                                    <CheckBox Content="Lightmap UVs" IsChecked="{Binding GenerateLightmapUvs, Mode=TwoWay}" Style="{StaticResource CheckBoxStyle}" />
+                                </StackPanel>
+                                <TextBlock Text="FBX/OBJ/GLB import directly. PSK/PSA are converted to FBX by Blender during cooking (needs the Blender PSK/PSA add-on, like UFMT)." Style="{StaticResource MutedCaptionStyle}" TextWrapping="Wrap" />
+                            </StackPanel>
+                        </Border>
+
+                        <Border Style="{StaticResource CardStyle}" Padding="16,14" Visibility="{Binding OtherEditorVisibility, Mode=OneWay}">
+                            <StackPanel Spacing="6">
+                                <TextBlock Text="GENERIC RAW FILE" Style="{StaticResource SectionLabelStyle}" Margin="0" />
+                                <TextBlock Text="This file type has no type-specific editor. It can be replaced with CHOOSE REPLACEMENT…; unsupported types are skipped by the Unreal import script with a clear message." Style="{StaticResource MutedCaptionStyle}" TextWrapping="Wrap" />
+                            </StackPanel>
+                        </Border>
+
+                        <Border Style="{StaticResource CardStyle}" Padding="16,14">
+                            <StackPanel Spacing="9">
+                                <TextBlock Text="{Binding ReplacementStatus, Mode=OneWay}" Style="{StaticResource MutedCaptionStyle}" TextWrapping="Wrap" AutomationProperties.AutomationId="RawReplacementStatusText" />
+                                <Grid ColumnSpacing="8">
+                                    <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                                    <Button x:Name="RawChooseReplacementButton" Content="CHOOSE REPLACEMENT…" Click="RawChooseReplacement_Click" Style="{StaticResource SecondaryButtonStyle}"
+                                            Padding="10,9" FontSize="10" AutomationProperties.AutomationId="RawChooseReplacementButton" />
+                                    <Button x:Name="RawSaveAssetButton" Grid.Column="1" Content="SAVE RAW ASSET" Click="RawSaveAsset_Click" Style="{StaticResource PrimaryButtonStyle}"
+                                            Padding="10,9" FontSize="10" AutomationProperties.AutomationId="RawSaveAssetButton" />
+                                </Grid>
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+                </StackPanel>
+            </ScrollViewer>
+
+            <!-- Right: cooking pipeline + retoc -->
+            <ScrollViewer Grid.Column="2" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                <StackPanel Spacing="12">
+                    <Border Style="{StaticResource CardStyle}" Padding="16,14">
+                        <StackPanel Spacing="10">
+                            <TextBlock Text="COOKING PIPELINE (UFMT-STYLE)" Style="{StaticResource SectionLabelStyle}" Margin="0" />
+                            <TextBlock Text="{Binding CookContainerSummary, Mode=OneWay}" Style="{StaticResource MutedCaptionStyle}" TextWrapping="Wrap" />
+                            <Grid ColumnSpacing="8">
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="150" /></Grid.ColumnDefinitions>
+                                <StackPanel Spacing="4">
+                                    <TextBlock Text="MOD / PACKAGE NAME" Style="{StaticResource FieldLabelStyle}" />
+                                    <TextBox Text="{Binding CookModName, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource InputTextBoxStyle}" FontSize="11" AutomationProperties.AutomationId="RawCookModNameBox" />
+                                </StackPanel>
+                                <StackPanel Grid.Column="1" Spacing="4">
+                                    <TextBlock Text="CONTAINER" Style="{StaticResource FieldLabelStyle}" />
+                                    <ComboBox SelectedIndex="{Binding CookContainerIndex, Mode=TwoWay}" Style="{StaticResource InputComboBoxStyle}" FontSize="10" HorizontalAlignment="Stretch" AutomationProperties.AutomationId="RawCookContainerCombo">
+                                        <ComboBoxItem Content="Classic .pak" />
+                                        <ComboBoxItem Content="IoStore via retoc" />
+                                    </ComboBox>
+                                </StackPanel>
+                            </Grid>
+                            <CheckBox Content="Deploy package to Paks folder after cooking" IsChecked="{Binding DeployAfterCook, Mode=TwoWay}" Style="{StaticResource CheckBoxStyle}" />
+                            <Grid ColumnSpacing="8">
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                                <Button x:Name="RawCookButton" Content="{Binding CookButtonLabel, Mode=OneWay}" Click="RawCook_Click" IsEnabled="{Binding CanCook, Mode=OneWay}"
+                                        Style="{StaticResource PrimaryButtonStyle}" Padding="12,10" FontSize="10" AutomationProperties.AutomationId="RawCookButton" />
+                                <Button x:Name="RawCancelCookButton" Grid.Column="1" Content="CANCEL" Click="RawCancelCook_Click" Visibility="{Binding CookingVisibility, Mode=OneWay}"
+                                        Style="{StaticResource QuietButtonStyle}" Padding="12,10" FontSize="10" AutomationProperties.AutomationId="RawCancelCookButton" />
+                            </Grid>
+                            <ProgressBar x:Name="RawCookProgress" Height="4" Maximum="100" Value="{Binding CookProgressValue, Mode=OneWay}"
+                                         Foreground="{StaticResource AccentBrush}" Background="{StaticResource ProgressTrackBrush}" />
+                            <TextBlock x:Name="RawCookStatusText" Text="{Binding CookStatusText, Mode=OneWay}" Foreground="{Binding CookStatusBrush, Mode=OneWay}"
+                                       FontSize="11" TextWrapping="Wrap" AutomationProperties.AutomationId="RawCookStatusText" />
+                            <ItemsControl x:Name="RawCookStepsList" ItemsSource="{Binding CookSteps, Mode=OneWay}" AutomationProperties.AutomationId="RawCookStepsList">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate x:DataType="vm:CookStepRow">
+                                        <Grid ColumnSpacing="8" Margin="0,3">
+                                            <Grid.ColumnDefinitions><ColumnDefinition Width="86" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                                            <TextBlock Text="{x:Bind State, Mode=OneWay}" Foreground="{x:Bind Brush, Mode=OneWay}" FontSize="9" FontWeight="SemiBold" VerticalAlignment="Top" />
+                                            <StackPanel Grid.Column="1" Spacing="1">
+                                                <TextBlock Text="{x:Bind Title}" FontSize="11" FontWeight="SemiBold" />
+                                                <TextBlock Text="{x:Bind Detail, Mode=OneWay}" Style="{StaticResource MutedCaptionStyle}" FontSize="9" TextWrapping="Wrap" />
+                                            </StackPanel>
+                                        </Grid>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                            <TextBlock Text="Cook output stays in the staging folder and is registered in the cooked raw library on the left. Nothing is copied into the game until you deploy or build an item mod." Style="{StaticResource MutedCaptionStyle}" FontSize="9" TextWrapping="Wrap" />
+                        </StackPanel>
+                    </Border>
+
+                    <Border Style="{StaticResource CardStyle}" Padding="16,14">
+                        <StackPanel Spacing="9">
+                            <Grid>
+                                <TextBlock Text="RETOC ENGINE" Style="{StaticResource SectionLabelStyle}" Margin="0" />
+                                <Button Content="REFRESH" Click="RawRefreshRetoc_Click" Style="{StaticResource QuietButtonStyle}" Padding="8,4" FontSize="9" HorizontalAlignment="Right" />
+                            </Grid>
+                            <TextBlock Text="{Binding RetocModeSummary, Mode=OneWay}" Style="{StaticResource MutedCaptionStyle}" TextWrapping="Wrap" AutomationProperties.AutomationId="RawRetocModeSummary" />
+                            <TextBlock Text="INPUT (STAGING FOLDER, .PAK, .UTOC OR PAKS FOLDER)" Style="{StaticResource FieldLabelStyle}" />
+                            <Grid ColumnSpacing="6"><Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                                <TextBox Text="{Binding RetocInputPath, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource InputTextBoxStyle}" FontSize="10" x:Name="RawRetocInputBox" AutomationProperties.AutomationId="RawRetocInputBox" />
+                                <Button Grid.Column="1" Content="…" Tag="RetocInput" Click="RawBrowsePath_Click" Style="{StaticResource SecondaryButtonStyle}" Padding="9,6" MinWidth="36" />
+                            </Grid>
+                            <TextBlock Text="OUTPUT (FOLDER OR .UTOC PATH)" Style="{StaticResource FieldLabelStyle}" />
+                            <Grid ColumnSpacing="6"><Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                                <TextBox Text="{Binding RetocOutputPath, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource InputTextBoxStyle}" FontSize="10" x:Name="RawRetocOutputBox" AutomationProperties.AutomationId="RawRetocOutputBox" />
+                                <Button Grid.Column="1" Content="…" Tag="RetocOutput" Click="RawBrowsePath_Click" Style="{StaticResource SecondaryButtonStyle}" Padding="9,6" MinWidth="36" />
+                            </Grid>
+                            <Grid ColumnSpacing="8">
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                                <StackPanel Spacing="4">
+                                    <TextBlock Text="PAK NAME" Style="{StaticResource FieldLabelStyle}" />
+                                    <TextBox Text="{Binding RetocPakName, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource InputTextBoxStyle}" FontSize="10" AutomationProperties.AutomationId="RawRetocPakNameBox" />
+                                </StackPanel>
+                                <StackPanel Grid.Column="1" Spacing="4">
+                                    <TextBlock Text="VERSION" Style="{StaticResource FieldLabelStyle}" />
+                                    <TextBox Text="{Binding RetocVersion, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource InputTextBoxStyle}" FontSize="10" AutomationProperties.AutomationId="RawRetocVersionBox" />
+                                </StackPanel>
+                            </Grid>
+                            <ComboBox SelectedIndex="{Binding RetocContainerIndex, Mode=TwoWay}" Style="{StaticResource InputComboBoxStyle}" FontSize="10" HorizontalAlignment="Stretch">
+                                <ComboBoxItem Content="Classic .pak (native, no retoc needed)" />
+                                <ComboBoxItem Content="IoStore .utoc/.ucas (retoc engine)" />
+                            </ComboBox>
+                            <Grid ColumnSpacing="8" RowSpacing="8">
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                                <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
+                                <Button Content="PACK" Click="RawRetocPack_Click" IsEnabled="{Binding CanRunRetoc, Mode=OneWay}" Style="{StaticResource SecondaryButtonStyle}" Padding="8,8" FontSize="9" x:Name="RawRetocPackButton" AutomationProperties.AutomationId="RawRetocPackButton" />
+                                <Button Grid.Column="1" Content="UNPACK" Click="RawRetocUnpack_Click" IsEnabled="{Binding CanRunRetoc, Mode=OneWay}" Style="{StaticResource SecondaryButtonStyle}" Padding="8,8" FontSize="9" x:Name="RawRetocUnpackButton" AutomationProperties.AutomationId="RawRetocUnpackButton" />
+                                <Button Grid.Row="1" Content="TO LEGACY" Click="RawRetocToLegacy_Click" IsEnabled="{Binding CanRunRetoc, Mode=OneWay}" Style="{StaticResource SecondaryButtonStyle}" Padding="8,8" FontSize="9" x:Name="RawRetocToLegacyButton" AutomationProperties.AutomationId="RawRetocToLegacyButton" />
+                                <Button Grid.Row="1" Grid.Column="1" Content="TO ZEN" Click="RawRetocToZen_Click" IsEnabled="{Binding CanRunRetoc, Mode=OneWay}" Style="{StaticResource SecondaryButtonStyle}" Padding="8,8" FontSize="9" x:Name="RawRetocToZenButton" AutomationProperties.AutomationId="RawRetocToZenButton" />
+                            </Grid>
+                            <TextBlock Text="{Binding RetocStatusText, Mode=OneWay}" Style="{StaticResource MutedCaptionStyle}" TextWrapping="Wrap" x:Name="RawRetocStatusText" AutomationProperties.AutomationId="RawRetocStatusText" />
+                        </StackPanel>
+                    </Border>
+
+                    <Border Style="{StaticResource CardStyle}" Padding="14,12">
+                        <StackPanel Spacing="6">
+                            <TextBlock Text="LOG" Style="{StaticResource SectionLabelStyle}" Margin="0" />
+                            <ScrollViewer MaxHeight="220" VerticalScrollBarVisibility="Auto">
+                                <ItemsControl x:Name="RawCookLogList" ItemsSource="{Binding RawLogs, Mode=OneWay}" AutomationProperties.AutomationId="RawCookLogList">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate x:DataType="vm:LogEntry">
+                                            <TextBlock Text="{x:Bind Message}" Foreground="{x:Bind Brush}" FontFamily="{StaticResource MonoFontFamily}" FontSize="10" TextWrapping="Wrap" Margin="0,2" />
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </ScrollViewer>
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+            </ScrollViewer>
+        </Grid>
+
+        <!-- ============================================================ -->
         <!-- UI settings workspace (window appearance only)               -->
         <!-- ============================================================ -->
         <ScrollViewer x:Name="SettingsOverlay" Grid.Row="1" Margin="24,8,24,16" Visibility="Collapsed"
@@ -2606,6 +3094,28 @@
                        VerticalAlignment="Center" Margin="16,0,0,0" TextTrimming="CharacterEllipsis" />
             <ui:NumberText Grid.Column="2" Text="{Binding CountsSummary, Mode=OneWay}" Tone="ReadOnly" TextSize="10"
                            TextAlignment="Right" VerticalAlignment="Center" Margin="12,0,0,0" />
+        </Grid>
+
+        <Grid x:Name="RawStatusBar" Grid.Row="2" Padding="24,0" Visibility="Collapsed"
+              Background="{StaticResource WindowBackgroundBrush}"
+              BorderBrush="{StaticResource LineBrush}" BorderThickness="0,1,0,0"
+              DataContext="{x:Bind RawCookingViewModel, Mode=OneWay}">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="140" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                <Ellipse Width="6" Height="6" Fill="{Binding RawStatusBrush, Mode=OneWay}" />
+                <TextBlock Text="RAW ASSETS / COOKING" FontSize="9" FontWeight="SemiBold" CharacterSpacing="80" />
+            </StackPanel>
+            <ProgressBar Grid.Column="1" Width="120" Height="3" Maximum="100" Value="{Binding CookProgressValue, Mode=OneWay}"
+                         Foreground="{StaticResource AccentBrush}" Background="{StaticResource ProgressTrackBrush}" VerticalAlignment="Center" />
+            <TextBlock Grid.Column="2" Text="{Binding CookStatusText, Mode=OneWay}" Style="{StaticResource MutedCaptionStyle}"
+                       VerticalAlignment="Center" Margin="12,0,0,0" TextTrimming="CharacterEllipsis" />
+            <TextBlock Grid.Column="3" Text="LOCAL FILES ONLY · ONYX STUDIO · 0.5.0" FontSize="9"
+                       CharacterSpacing="80" Foreground="{StaticResource TextTertiaryBrush}" VerticalAlignment="Center" />
         </Grid>
     </Grid>
 </Window>

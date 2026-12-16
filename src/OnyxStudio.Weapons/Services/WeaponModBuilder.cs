@@ -322,6 +322,8 @@ public sealed class WeaponModBuilder
                 "loading on a real Fortnite 14.60 build is still unverified.");
         }
 
+        StageRawAssets(request.RawAssets, stagingDirectory, verification, warnings, changes);
+
         string? pakPath = null;
         string? utocPath = null;
         string? ucasPath = null;
@@ -407,6 +409,23 @@ public sealed class WeaponModBuilder
                 ? new { weapon = editedWeaponManifest, dataTable = editedTableManifest }
                 : null,
             isolatedForTest = false,
+            insertedRawAssets = request.RawAssets.Count == 0
+                ? null
+                : request.RawAssets.Select(raw => new
+                {
+                    raw.Id,
+                    raw.AssetName,
+                    raw.Kind,
+                    raw.ContentPath,
+                    raw.LibraryRoot,
+                    files = raw.Files.Select(file => new
+                    {
+                        path = file,
+                        sha256 = File.Exists(Path.Combine(raw.LibraryRoot, file.Replace('/', Path.DirectorySeparatorChar)))
+                            ? PakPackService.ComputeSha256(Path.Combine(raw.LibraryRoot, file.Replace('/', Path.DirectorySeparatorChar)))
+                            : null,
+                    }).ToList(),
+                }).ToList(),
             changes,
             backups,
             stagedFiles = allStagedFiles.Select(path => new
@@ -466,6 +485,87 @@ public sealed class WeaponModBuilder
             warnings,
             verification,
             request.ContainerOutput);
+    }
+
+    private static void StageRawAssets(
+        IReadOnlyList<RawAssetInsertion> rawAssets,
+        string stagingDirectory,
+        List<string> verification,
+        List<string> warnings,
+        List<WeaponChange> changes)
+    {
+        if (rawAssets is null || rawAssets.Count == 0)
+        {
+            return;
+        }
+
+        var seenContent = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var raw in rawAssets)
+        {
+            if (string.IsNullOrWhiteSpace(raw.ContentPath) || string.IsNullOrWhiteSpace(raw.LibraryRoot) || raw.Files.Count == 0)
+            {
+                throw new InvalidOperationException($"Inserted raw asset '{raw.AssetName}' has no content path or cooked files. Nothing was written.");
+            }
+
+            if (!seenContent.Add(raw.ContentPath))
+            {
+                throw new InvalidOperationException($"Raw asset '{raw.ContentPath}' is inserted more than once.");
+            }
+
+            var libraryRoot = Path.GetFullPath(raw.LibraryRoot);
+            if (!Directory.Exists(libraryRoot))
+            {
+                throw new DirectoryNotFoundException(
+                    $"Cooked raw asset '{raw.AssetName}' is no longer in the raw library ({libraryRoot}). Re-cook it in Raw Assets / Cooking. Nothing was written.");
+            }
+
+            var staged = new List<string>();
+            foreach (var relative in raw.Files)
+            {
+                var normalized = relative.Replace('\\', '/').TrimStart('/');
+                if (normalized.Length == 0 || normalized.Contains(':') || normalized.Split('/').Any(part => part is ".." or "."))
+                {
+                    throw new InvalidOperationException($"Refusing unsafe raw asset file path '{relative}' for '{raw.AssetName}'.");
+                }
+
+                var source = Path.GetFullPath(Path.Combine(libraryRoot, normalized.Replace('/', Path.DirectorySeparatorChar)));
+                var rootWithSeparator = libraryRoot.TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar;
+                if (!source.StartsWith(rootWithSeparator, StringComparison.OrdinalIgnoreCase))
+                {
+                    throw new InvalidOperationException($"Raw asset file escapes its library folder: '{relative}'.");
+                }
+
+                if (!File.Exists(source))
+                {
+                    throw new FileNotFoundException(
+                        $"Cooked file for raw asset '{raw.AssetName}' is missing: {source}. Re-cook the asset. Nothing was written.", source);
+                }
+
+                var destination = GetStagePath(stagingDirectory, normalized);
+                Directory.CreateDirectory(Path.GetDirectoryName(destination)!);
+                File.Copy(source, destination, overwrite: true);
+                staged.Add(normalized);
+            }
+
+            if (!staged.Any(path => path.EndsWith(".uasset", StringComparison.OrdinalIgnoreCase)))
+            {
+                throw new InvalidOperationException($"Raw asset '{raw.AssetName}' has no cooked .uasset file. Nothing was written.");
+            }
+
+            verification.Add(
+                $"Cooked raw asset merged: '{raw.AssetName}' ({raw.Kind}) → FortniteGame/Content/{staged[0]} ({staged.Count} cooked file(s), package '{raw.ContentPath}').");
+            warnings.Add(
+                $"Inserted raw asset '{raw.AssetName}' is staged under {raw.ContentPath}. It is packed into this mod package, but the item's references are not rewritten automatically — reference it in an edited item/table or custom asset.");
+            changes.Add(new WeaponChange(
+                "RawAsset",
+                raw.AssetName,
+                $"Raw asset {raw.Kind}",
+                "not in mod",
+                raw.ContentPath,
+                "not in mod",
+                $"{raw.ContentPath} ({staged.Count} file(s))",
+                $"Merged from raw library: {raw.LibraryRoot}"));
+        }
     }
 
     public static string NormalizeModName(string? requested, string fallback)

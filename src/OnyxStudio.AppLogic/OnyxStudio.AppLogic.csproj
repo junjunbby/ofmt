@@ -9,6 +9,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\OnyxStudio.Weapons\OnyxStudio.Weapons.csproj" />
+    <ProjectReference Include="..\OnyxStudio.Runtime\OnyxStudio.Runtime.csproj" />
   </ItemGroup>
 
 </Project>

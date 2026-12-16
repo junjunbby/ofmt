@@ -148,6 +148,7 @@ public sealed class PathSettingsViewModel : ObservableObject
             Add("RetocPath", "RETOC.EXE", "Needed for IoStore output (.utoc/.ucas). Empty = auto-detect.", PathFieldKind.File, [".exe"], File.Exists, settings.RetocPath),
             Add("RepakPath", "REPAK.EXE", "Optional independent check for classic .pak files. Empty = auto-detect.", PathFieldKind.File, [".exe"], File.Exists, settings.RepakPath),
             Add("MappingsPath", "MAPPINGS (.USMAP, OPTIONAL)", "Default mappings file for the UAsset Workbench. Empty = choose per asset.", PathFieldKind.File, [".usmap"], File.Exists, settings.MappingsPath),
+            Add("RawAssetsFolder", "RAW ASSETS FOLDER", "Source folder for textures, sounds and meshes edited and cooked in the Raw Assets / Cooking tab. Empty = %LOCALAPPDATA%\\OnyxStudio\\cook\\RawAssets.", PathFieldKind.Folder, [], Directory.Exists, settings.RawAssetsFolder),
         ];
         foreach (var field in Fields)
         {
@@ -357,6 +358,7 @@ public sealed class PathSettingsViewModel : ObservableObject
         "RetocPath" => _settings.RetocPath,
         "RepakPath" => _settings.RepakPath,
         "MappingsPath" => _settings.MappingsPath,
+        "RawAssetsFolder" => _settings.RawAssetsFolder,
         _ => null,
     };
 
@@ -377,6 +379,7 @@ public sealed class PathSettingsViewModel : ObservableObject
             case "RetocPath": _settings.RetocPath = value; break;
             case "RepakPath": _settings.RepakPath = value; break;
             case "MappingsPath": _settings.MappingsPath = value; break;
+            case "RawAssetsFolder": _settings.RawAssetsFolder = value; break;
         }
     }
 

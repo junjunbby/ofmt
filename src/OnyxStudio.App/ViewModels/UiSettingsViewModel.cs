@@ -34,7 +34,7 @@ public sealed class UiSettingsViewModel : ObservableObject
     public IReadOnlyList<string> DensityOptions => UiSettings.Densities;
     public IReadOnlyList<string> NumberColorOptions => UiSettings.NumberColors;
     public IReadOnlyList<string> LightingOptions => UiSettings.LightingProfiles;
-    public IReadOnlyList<string> WorkspaceOptions { get; } = ["Library", "Item Studio", "UAsset"];
+    public IReadOnlyList<string> WorkspaceOptions { get; } = ["Library", "Item Studio", "UAsset", "Raw Assets / Cooking"];
     public IReadOnlyList<string> UAssetExpandOptions { get; } = UiSettings.UAssetExpandModes;
     public string SettingsPathText => AppSettings.ResolvePath(null);
 
@@ -350,6 +350,7 @@ public sealed class UiSettingsViewModel : ObservableObject
     {
         UiSettings.WorkspaceItemStudio => "Item Studio",
         UiSettings.WorkspaceUAsset => "UAsset",
+        UiSettings.WorkspaceRawCooking => "Raw Assets / Cooking",
         _ => "Library",
     };
 
@@ -357,6 +358,7 @@ public sealed class UiSettingsViewModel : ObservableObject
     {
         "item studio" or "itemstudio" => UiSettings.WorkspaceItemStudio,
         "uasset" => UiSettings.WorkspaceUAsset,
+        "raw assets / cooking" or "rawcooking" or "raw" or "cooking" => UiSettings.WorkspaceRawCooking,
         _ => UiSettings.WorkspaceLibrary,
     };
 

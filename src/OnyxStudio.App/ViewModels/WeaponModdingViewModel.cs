@@ -6,6 +6,7 @@ using OnyxStudio.App.Theme;
 using OnyxStudio.Core.Models;
 using OnyxStudio.Infrastructure.Settings;
 using OnyxStudio.Pipeline;
+using OnyxStudio.Runtime.Cooking;
 using OnyxStudio.Weapons.Models;
 using OnyxStudio.Weapons.Services;
 
@@ -141,6 +142,7 @@ public sealed class WeaponModdingViewModel : ObservableObject
             _paksFolderPath = _settings.PaksFolder!;
         }
 
+        ReloadCookedRawAssets();
         Log("Item Studio ready. Onyx Studio works only on local files you provide and never overwrites originals.");
         Log("Focus: weapons and gameplay items (weapons, ammo, consumables, traps, utility, generic ItemDefinitions) use the full workflow. Cosmetics stay readable in the model; unsupported items stay read-only.");
     }
@@ -162,6 +164,12 @@ public sealed class WeaponModdingViewModel : ObservableObject
     public ObservableCollection<WeaponChange> PendingChanges { get; } = [];
 
     public ObservableCollection<WeaponChange> DiffEntries { get; } = [];
+
+    /// <summary>Cooked raw assets from the Raw Assets / Cooking library (staging root in Settings).</summary>
+    public ObservableCollection<RawCookedAsset> CookedRawAssets { get; } = [];
+
+    /// <summary>Cooked raw assets merged into the next item mod build.</summary>
+    public ObservableCollection<RawCookedAsset> InsertedRawAssets { get; } = [];
 
     public ObservableCollection<string> RarityOptions { get; } = [AllRarities];
 
@@ -1366,7 +1374,101 @@ public sealed class WeaponModdingViewModel : ObservableObject
         BuildFolderPath = _settings.GameBuildPath ?? string.Empty;
         PaksFolderPath = _settings.PaksFolder ?? string.Empty;
         _reader.MappingsPath = MappingsPath;
+        ReloadCookedRawAssets();
         _ = RefreshToolsAsync();
+    }
+
+    private RawCookedAsset? _selectedCookedRawAsset;
+
+    public RawCookedAsset? SelectedCookedRawAsset
+    {
+        get => _selectedCookedRawAsset;
+        set
+        {
+            if (Set(ref _selectedCookedRawAsset, value))
+            {
+                Raise(nameof(CanInsertRawAsset));
+            }
+        }
+    }
+
+    public bool CanInsertRawAsset => SelectedCookedRawAsset is { IsValid: true };
+
+    public Visibility InsertedRawAssetsVisibility => InsertedRawAssets.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+
+    public string InsertedRawAssetsSummary => InsertedRawAssets.Count == 0
+        ? "No cooked raw asset inserted yet. Cook assets in the Raw Assets / Cooking tab, then insert them here."
+        : $"{InsertedRawAssets.Count} cooked raw asset(s) will be merged into the next package: " +
+          string.Join(", ", InsertedRawAssets.Select(asset => $"{asset.AssetName} [{asset.Kind}]"));
+
+    public void ReloadCookedRawAssets()
+    {
+        var previous = SelectedCookedRawAsset?.Id;
+        CookedRawAssets.Clear();
+        foreach (var asset in RawCookedLibraryStore.Load(_settings.CookStagingRoot))
+        {
+            CookedRawAssets.Add(asset);
+        }
+
+        SelectedCookedRawAsset = CookedRawAssets.FirstOrDefault(asset => asset.Id == previous) ?? CookedRawAssets.FirstOrDefault();
+        Raise(nameof(CanInsertRawAsset));
+    }
+
+    public void InsertSelectedRawAsset()
+    {
+        if (SelectedCookedRawAsset is null)
+        {
+            SetStatus("No cooked raw asset selected. Cook assets in Raw Assets / Cooking first, then press REFRESH RAW LIBRARY.", error: true);
+            return;
+        }
+
+        AddCookedRawAsset(SelectedCookedRawAsset);
+    }
+
+    public void AddCookedRawAsset(RawCookedAsset asset)
+    {
+        if (asset is null)
+        {
+            return;
+        }
+
+        if (!asset.IsValid)
+        {
+            var message = $"Raw asset '{asset.AssetName}' has missing cooked files in {asset.LibraryRoot}. Re-cook it in Raw Assets / Cooking.";
+            SetStatus(message, error: true);
+            Log($"ERROR: {message}");
+            return;
+        }
+
+        if (InsertedRawAssets.Any(item => string.Equals(item.Id, asset.Id, StringComparison.OrdinalIgnoreCase)))
+        {
+            SetStatus($"Raw asset '{asset.AssetName}' is already in the merge list for this item mod.");
+            Log($"RAW ASSET already inserted: {asset.AssetName}");
+            return;
+        }
+
+        InsertedRawAssets.Add(asset);
+        Raise(nameof(InsertedRawAssetsVisibility));
+        Raise(nameof(InsertedRawAssetsSummary));
+        InvalidateBuildResult();
+        var message = $"Added raw asset '{asset.AssetName}' ({asset.Kind}, {asset.ContentPath}) to the item mod. It will be packed into the next package when you press BUILD.";
+        SetStatus(message, success: true);
+        Log($"RAW ASSET INSERTED: {asset.AssetName} · {asset.Kind} · {asset.ContentPath} · {asset.Files.Count} file(s)");
+    }
+
+    public void RemoveCookedRawAsset(RawCookedAsset asset)
+    {
+        if (asset is null || !InsertedRawAssets.Remove(asset))
+        {
+            return;
+        }
+
+        Raise(nameof(InsertedRawAssetsVisibility));
+        Raise(nameof(InsertedRawAssetsSummary));
+        InvalidateBuildResult();
+        var message = $"Removed raw asset '{asset.AssetName}' from the item mod merge list.";
+        SetStatus(message);
+        Log($"RAW ASSET REMOVED: {asset.AssetName}");
     }
 
     public IReadOnlyList<string> GetSelectedHandleNames()
@@ -1937,6 +2039,15 @@ public sealed class WeaponModdingViewModel : ObservableObject
             BuildFolderPath = string.IsNullOrWhiteSpace(BuildFolderPath) ? null : BuildFolderPath,
             RepakPath = _settings.RepakPath,
             RetocPath = _settings.RetocPath,
+            RawAssets = InsertedRawAssets.Select(asset => new RawAssetInsertion
+            {
+                Id = asset.Id,
+                AssetName = asset.AssetName,
+                Kind = asset.Kind,
+                ContentPath = asset.ContentPath,
+                LibraryRoot = asset.LibraryRoot,
+                Files = asset.Files.ToList(),
+            }).ToList(),
         };
 
         IsBusy = true;

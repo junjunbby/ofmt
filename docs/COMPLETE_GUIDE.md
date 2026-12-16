@@ -98,7 +98,7 @@ Beim ersten Start legt Onyx Studio `%LOCALAPPDATA%\OnyxStudio\` an. Altdaten aus
 
 ## 4. Alle Pfade in den Einstellungen setzen
 
-Öffne in der App oben rechts **SETTINGS**. Der Bereich **PATHS & TOOLS** enthält alle 13 Pfade. Jedes Feld hat:
+Öffne in der App oben rechts **SETTINGS**. Der Bereich **PATHS & TOOLS** enthält alle 14 Pfade (neu: **RAW ASSETS FOLDER** für Rohquellen). Jedes Feld hat:
 
 - eine **BROWSE…**-Schaltfläche (Datei- oder Ordnerauswahl),
 - eine Statusanzeige (**File found**, **Folder found**, **File not found**, **Folder not found** oder **Not set · auto-detect / optional**),
@@ -121,6 +121,7 @@ Leere Felder bedeuten: automatische Erkennung als Vorschlag. Gefüllte Felder ha
 | RETOC.EXE | `RetocPath` | `retoc.exe` | IoStore-Ausgabe |
 | REPAK.EXE | `RepakPath` | `repak.exe` | Optionale Pak-Gegenprüfung |
 | MAPPINGS (.USMAP, OPTIONAL) | `MappingsPath` | Standard-`.usmap` für die UAsset Workbench | Workbench-Mappings |
+| RAW ASSETS FOLDER | `RawAssetsFolder` | Ordner für Rohdateien (Texturen, Sounds, Meshes); leer = `<CookStaging>\RawAssets` | Raw-Assets-Tab |
 
 Zusätzlich merkt sich Onyx Studio den zuletzt geöffneten Workspace immer (`Ui.LastWorkspace`), auch wenn **Remember last open workspace** ausgeschaltet ist. Die Option entscheidet nur, ob dieser Workspace beim Start verwendet wird; sonst gilt der Standard-Workspace.
 
@@ -151,6 +152,10 @@ Das liest `Description`/`ShortDescription` und die Feldnamen aus den Assets und 
 
 ## 6. Models, Sounds und Texturen kochen (wie UFMT)
 
+Onyx Studio hat zwei Haupttabs: **Item Modding** (Library, Item Studio, UAsset Workbench als Unternavigation) und **Raw Assets / Cooking** (Roh-Asset-Editor, Cooking-Pipeline, retoc, gekochte Raw-Bibliothek). Alles Bisherige bleibt im Item-Modding-Tab erreichbar.
+
+Den vollständigen neuen Workflow beschreibt `docs\RAW_ASSETS_AND_RETOC.md`: Texturen/Sounds/Meshes bearbeiten, kochen, mit einem Klick in einen Item-Mod einsetzen und retoc-Container nativ bzw. gebündelt nutzen.
+
 Onyx Studio startet Unreal genau wie das Referenzwerkzeug UFMT über die Kommandozeile:
 
 ```text
@@ -159,7 +164,7 @@ Onyx Studio startet Unreal genau wie das Referenzwerkzeug UFMT über die Kommand
 
 Je nach Engine-Version heißt die Datei `UnrealEditor-Cmd.exe` (UE 5) oder `UE4Editor-Cmd.exe` (UE 4.26). Onyx Studio löst beide Namen auf, wenn du den Engine-Ordner einträgst, und akzeptiert auch die Datei direkt. Die Argumente danach sind identisch.
 
-**Wichtig:** Onyx Studio importiert keine Modelle, Sounds oder Texturen in ein Unreal-Projekt. Dein Unreal-Projekt muss die Assets bereits in seinem `Content`-Ordner haben (in Unreal Editor importiert oder als Projektinhalt vorhanden). Onyx Studio kocht dieses Projekt, stagt das Ergebnis und packt es.
+**Wichtig:** Der bisherige Cook in **Item Studio** kocht das Projekt so, wie es in `Content` vorbereitet ist. Der neue Tab **Raw Assets / Cooking** importiert Rohdateien (Texturen, Sounds, Meshes) vorher über einen generierten Unreal-PythonScriptCommandlet in `/Game/OnyxCooked/...` und kocht danach dasselbe Projekt. Dafür müssen im `.uproject` das **Python Editor Script Plugin** und die **Editor Scripting Utilities** aktiviert sein; PSK/PSA braucht Blender mit PSK/PSA-Add-on.
 
 ### 6.1 Unreal-Projekt vorbereiten
 
@@ -210,6 +215,19 @@ Ablauf und Ergebnisse:
 - `--json <datei>` schreibt das Ergebnis zusätzlich als JSON.
 
 **Grenze:** Ob ein mit deiner UE-4.26-Installation gekochtes Asset in einem echten Fortnite-14.60-Client lädt, ist nicht in dieser Umgebung geprüft. Nutze nur einen lokalen Testbuild und prüfe dort.
+
+### 6.4 Raw Assets / Cooking: Editor, Einsetzen und retoc
+
+1. Tab **RAW ASSETS / COOKING** wählen. Links unter **RAW ASSETS FOLDER** einen Ordner wählen (oder **ADD FILES**) und **LOAD FOLDER** drücken.
+2. Ein Asset in **RAW ASSET FILES** auswählen:
+   - **Textur:** Vorschau, Breite/Höhe, Dateiformat, Kompression (`TC_*`), Filter (`TF_*`), Mip-Generierung, Texture-Gruppe, sRGB, LOD-Bias, Never-Stream; **CHOOSE REPLACEMENT…** und **SAVE RAW ASSET**.
+   - **Sound:** Wellenform, Dauer, PLAY/STOP, Lautstärke, Pitch, Looping, Streaming, Kompression/Ladeverhalten, Ersetzen.
+   - **Mesh:** Statistik, Import-Scale, LOD-Anzahl, Kollision, Combine/Import-Materialien, Lightmap-UVs.
+3. Rechts unter **COOKING PIPELINE (UFMT-STYLE)** Namen und Container wählen und **COOK RAW ASSETS** drücken. Die Schritte Validate → Prepare → Blender (nur PSK/PSA) → Unreal Python Import → Unreal Cook & Package → Collect werden mit Status, Details, Fortschritt und Log angezeigt; **CANCEL** bricht ab.
+4. Nach Erfolg erscheint das Asset links unter **COOKED RAW LIBRARY**. **ADD TO ITEM MOD** wechselt zu Item Studio und trägt es in **COOKED RAW ASSETS (MERGE INTO THIS ITEM MOD)** ein. Alternativ dort **INSERT** drücken. **BUILD PACKAGE** packt das Roh-Asset unter `OnyxCooked/...` mit ins Paket und schreibt es ins Manifest (`insertedRawAssets`). Die Statuszeile meldet die Übernahme; **REMOVE** nimmt es wieder heraus. Die Item-Referenzen selbst müssen im editierten Item, in einer DataTable oder per Custom-Asset auf `/Game/OnyxCooked/...` zeigen.
+5. Rechts unter **RETOC ENGINE**: **PACK** (Classic `.pak` nativ ohne retoc; IoStore über retoc), **UNPACK** (Classic nativ; `.utoc` über retoc `to-legacy` + native Extraktion), **TO LEGACY**, **TO ZEN**; Fortschritt/Meldungen stehen in Status und Log. Fehlt retoc bei IoStore/Zen, nennt die Meldung Download-Link und Classic-`.pak` als native Alternative. Alle Pfade lassen sich links unter „Engine, Blender & path settings“ bearbeiten und mit **SAVE PATHS** speichern.
+
+CLI: `raw info|list|cook|library` und `retoc info|pack|unpack|to-legacy|to-zen` (Details: `docs\RAW_ASSETS_AND_RETOC.md`).
 
 ---
 
@@ -346,6 +364,8 @@ items cook [--project <file.uproject>] [--editor <UnrealEditor-Cmd.exe>] [--stag
            [--timeout <minutes>] [--json <file>] [--dry-run] [--no-iterate] [--platform <name>]
 items pak-info|pak-list|pak-extract|pak-pack|pak-verify ...
 items retoc-info|retoc-list|retoc-verify|retoc-to-legacy|retoc-to-zen ...
+retoc info|pack|unpack|to-legacy|to-zen ...          (gebündelte retoc-Engine mit Fortschritt)
+raw info|list|cook|library ...                       (Raw-Assets-Editor, Cooking-Pipeline, gekochte Bibliothek)
 items open-uassetgui <file.uasset>
 items fmodel [path]
 asset create-table --out <new.uasset> [--name <TableName>] [--row-struct <Struct>] [--first-row <rowName>] [--no-schema] [--single|--split] [--overwrite]
@@ -372,7 +392,10 @@ Alle Pfadoptionen fallen auf die globalen Einstellungen zurück. Fehlt ein Pfad,
 | `no cooked Content folder was found` | Cook endete mit 0, aber kein `Saved/Cooked/.../Content` | Projektname/Plattform prüfen, Log öffnen |
 | `Choose a Paks folder in Settings → PATHS & TOOLS → PAKS FOLDER` | Deploy ohne Paks-Ordner | **PAKS FOLDER** setzen oder `--paks` angeben |
 | `Not saved: path not found for …` | Eingetragener Pfad existiert nicht | Pfad korrigieren oder Feld leeren (Auto-Erkennung) |
-| `retoc was not found` | IoStore gewählt, aber `retoc.exe` fehlt | **RETOC.EXE** setzen oder Classic-Container wählen |
+| `retoc was not found` | IoStore/Zen gewählt, aber `retoc.exe` fehlt | **RETOC.EXE** setzen oder Classic-`.pak` wählen (nativ, ohne retoc) |
+| `Unreal imported no object` / Import-Schritt schlägt fehl | Python-Plugin fehlt oder Quelldatei nicht importierbar | Python Editor Script Plugin + Editor Scripting Utilities im `.uproject` aktivieren; import.log prüfen |
+| `Cooking finished, but no cooked .uasset was found` | Asset landete nicht unter `/Game/OnyxCooked` oder Cook hat es nicht erfasst | Import-Log und Cook-Log prüfen; Projekt-Content und Pfad `/Game/OnyxCooked` kontrollieren |
+| `Raw asset … is no longer in the raw library` | Roh-Asset wurde aus der Bibliothek gelöscht/verschoben | In **Raw Assets / Cooking** neu kochen und in Item Studio erneut einsetzen |
 | DataTable-Link schlägt fehl | Tabelle/Zeile/Handle fehlt oder Originalpfad gewählt | Tabelle und Zeile prüfen; neues Ausgabeziel für die verknüpfte Kopie wählen |
 | Item im Testbuild nicht sichtbar | Paket nicht im Paks-Ordner, falscher Name/Container oder Konflikt | Siehe Abschnitt 9, Schritt 6 |
 
@@ -383,6 +406,7 @@ Alle Pfadoptionen fallen auf die globalen Einstellungen zurück. Fehlt ein Pfad,
 **Geprüft (Linux-Entwicklungsumgebung):**
 
 - Build von CLI und App-Stub (WinUI-Referenzen, XAML-Struktur, Code-Behind-Kompilierung); XAML-XML-Wohlgeformtheit.
+- Neue Runde: `RawCookingAndRetocTests` (15 Tests) für Textur-/Sound-/Mesh-Editor, Import-Skript, Cooking-Schritte mit Fake-Runnern inkl. Blender, Validierung, Abbruch, Raw-Asset-Einsetzen in Staging/Manifest/Pak, fehlende Dateien, native Classic-`.pak`-Retoc-Pfade, IoStore-Fehler ohne retoc, Zwei-Tab-Zuordnung und XAML-/Code-Behind-Verdrahtung.
 - Unit- und Integrationstests für Cooking-Kommandozeile, Fehlerfälle mit injizierbarem Prozess-Runner, Staging/Pak/Deploy mit Fake-Cook-Ausgabe, Pfad-Settings, DataTable-Schema/Anlage/Verknüpfung, Beschreibungs-Extraktion, UI-Settings-Logik, UAsset-Workbench (Editieren, Speichern, DataTables, JSON, neue Typen, Replace all references, Map-Overrides, Zwischenablage, Undo/Redo, Container-Baum, `.usmap`-Patcher, freundliche Fehler, große Tabelle 120×3) und Quell-Asserts für die App-Verdrahtung.
 - Runde-8-Tests: `DataTableToolsTests` (CSV/JSON, Validierung, Spalten/Zeilen), `DiffBatchTests` (Diff, changed-only, Batch-Replace), `UiLogicTests` (Expansion, Undo-Historie, Auswahl/Clipboard-Ziel, Filter, Refresh-Pläne), `HardeningTests` (kaputte/abgeschnittene Assets, Zähler, UTF-8, Tiefe, Pfad-Ausbruch, Fuzz), `PerformanceTests` (1.000/5.000 Zeilen × 13 Spalten), `PropertyTypeCatalogTests`, `RealisticFixtureTests` (Map/Struct/SoftObjectPath/FieldPath/Delegate/RawStruct/StringTableEntry/AssetObject), `UsmapToolsTests` (synthetische Mappings, Vergleich, Asset-Prüfung), `UndoDeltaTests`.
 - CLI-Läufe mit Fixtures: `selftest` (16/16, inkl. CSV/JSON-Import/-Export, Validierung, Diff, Batch-Replace, `.usmap`-Vergleich/-Prüfung und Guard-Fehlerfälle), `items cook --dry-run`, `items descriptions`, `items create-table`, `items link-table`, `items build`, `asset`-Befehle.

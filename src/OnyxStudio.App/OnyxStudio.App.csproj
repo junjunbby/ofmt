@@ -32,6 +32,7 @@
     <ProjectReference Include="..\OnyxStudio.Infrastructure\OnyxStudio.Infrastructure.csproj" />
     <ProjectReference Include="..\OnyxStudio.Pipeline\OnyxStudio.Pipeline.csproj" />
     <ProjectReference Include="..\OnyxStudio.Weapons\OnyxStudio.Weapons.csproj" />
+    <ProjectReference Include="..\OnyxStudio.Runtime\OnyxStudio.Runtime.csproj" />
   </ItemGroup>
 
   <ItemGroup>

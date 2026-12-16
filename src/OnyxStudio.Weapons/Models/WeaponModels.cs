@@ -41,7 +41,9 @@ public sealed record WeaponProperty(
     double? NumericValue = null,
     IReadOnlyList<string>? Options = null)
 {
-    public string AssetRoleLabel => AssetRole == WeaponRoles.Stats ? "Stat table" : "Weapon";
+    public string AssetRoleLabel => AssetRole == WeaponRoles.Stats
+        ? "Stat table"
+        : AssetRole.Equals("RawAsset", StringComparison.OrdinalIgnoreCase) ? "Raw asset" : "Weapon";
 
     public string Description => StudioDescriptions.PropertyDescription(RawName);
 
@@ -274,7 +276,9 @@ public sealed record WeaponChange(
     string NewDisplay,
     string? Note = null)
 {
-    public string AssetRoleLabel => AssetRole == WeaponRoles.Stats ? "Stat table" : "Weapon";
+    public string AssetRoleLabel => AssetRole == WeaponRoles.Stats
+        ? "Stat table"
+        : AssetRole.Equals("RawAsset", StringComparison.OrdinalIgnoreCase) ? "Raw asset" : "Weapon";
 
     public string DisplayLine => $"{Label} ({PropertyName}): {OldDisplay} → {NewDisplay}";
 
@@ -316,6 +320,20 @@ public sealed record WeaponModRequest
     public string? RetocPath { get; init; }
 
     public bool UseSeparateExportFiles { get; init; } = true;
+
+    /// <summary>Cooked raw assets from the Raw Assets / Cooking tab to merge into this item mod.</summary>
+    public IReadOnlyList<RawAssetInsertion> RawAssets { get; init; } = [];
+}
+
+/// <summary>A cooked raw asset package set (from the raw library) inserted into an item mod staging folder.</summary>
+public sealed record RawAssetInsertion
+{
+    public required string Id { get; init; }
+    public required string AssetName { get; init; }
+    public string Kind { get; init; } = "Other";
+    public required string ContentPath { get; init; }
+    public required string LibraryRoot { get; init; }
+    public IReadOnlyList<string> Files { get; init; } = [];
 }
 
 public sealed record WeaponModResult(
