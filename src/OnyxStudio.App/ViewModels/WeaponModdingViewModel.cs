@@ -119,10 +119,13 @@ public sealed class WeaponModdingViewModel : ObservableObject
     private string _cookLogPath = string.Empty;
     private string _cookSummary = string.Empty;
 
+    private string? MappingsPath => string.IsNullOrWhiteSpace(_settings.MappingsPath) ? null : _settings.MappingsPath!.Trim().Trim('"');
+
     public WeaponModdingViewModel(ViewportHost? viewport = null, AppSettings? settings = null)
     {
         _viewport = viewport;
         _settings = settings ?? new AppSettings();
+        _reader.MappingsPath = MappingsPath;
         if (!string.IsNullOrWhiteSpace(_settings.WorkspaceRoot))
         {
             _workspaceRoot = _settings.WorkspaceRoot!;
@@ -1205,7 +1208,7 @@ public sealed class WeaponModdingViewModel : ObservableObject
         SetStatus($"Exporting {target.Id} to JSON …");
         try
         {
-            var result = await Task.Run(() => ItemJsonService.ExportJson(target.FilePath, outputPath));
+            var result = await Task.Run(() => ItemJsonService.ExportJson(target.FilePath, outputPath, mappingsPath: MappingsPath));
             SetStatus($"JSON exported: {result.JsonPath} ({result.Bytes} bytes). Edit it, then import it with IMPORT JSON.");
             Log($"JSON EXPORT: {target.Id} -> {result.JsonPath} ({result.ClassName}, {result.Bytes} bytes)");
             return result.JsonPath;
@@ -1362,6 +1365,7 @@ public sealed class WeaponModdingViewModel : ObservableObject
         WorkspaceRoot = string.IsNullOrWhiteSpace(_settings.WorkspaceRoot) ? DefaultWorkspaceRoot : _settings.WorkspaceRoot!;
         BuildFolderPath = _settings.GameBuildPath ?? string.Empty;
         PaksFolderPath = _settings.PaksFolder ?? string.Empty;
+        _reader.MappingsPath = MappingsPath;
         _ = RefreshToolsAsync();
     }
 
@@ -1374,7 +1378,7 @@ public sealed class WeaponModdingViewModel : ObservableObject
 
         try
         {
-            return UAssetWorkbench.Open(_selectedWeapon.Record.FilePath).BuildExportTree(0)
+            return UAssetWorkbench.Open(_selectedWeapon.Record.FilePath, mappingsPath: MappingsPath).BuildExportTree(0)
                 .Where(node => node.Type == "Struct · DataTableRowHandle")
                 .Select(node => node.Name)
                 .ToList();
@@ -1744,7 +1748,7 @@ public sealed class WeaponModdingViewModel : ObservableObject
         RefreshModePreview();
         try
         {
-            var record = await Task.Run(() => WeaponAssetReader.ReadSingleForValidation(path));
+            var record = await Task.Run(() => WeaponAssetReader.ReadSingleForValidation(path, MappingsPath));
             if (!record.Supported)
             {
                 throw new InvalidOperationException(record.SupportNote ?? "This item kind is not supported.");

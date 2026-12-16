@@ -15,6 +15,9 @@ namespace OnyxStudio.Weapons.Services;
 
 public sealed class WeaponAssetReader
 {
+    /// <summary>Optional .usmap mappings path used when reading Zen-IoStore assets.</summary>
+    public string? MappingsPath { get; set; }
+
     private readonly struct StatReference
     {
         public string? TableName { get; init; }
@@ -215,7 +218,7 @@ public sealed class WeaponAssetReader
                     }
 
                     var localWarnings = new List<string>();
-                    var record = ReadItem(file, scanRoot, lookup, tableCache, localWarnings, warnings, previewIndex, options.ResolveNearbyDataTables, cancellationToken);
+                    var record = ReadItem(file, scanRoot, lookup, tableCache, localWarnings, warnings, previewIndex, options.ResolveNearbyDataTables, MappingsPath, cancellationToken);
                     lock (warnings)
                     {
                         warnings.AddRange(localWarnings);
@@ -314,7 +317,7 @@ public sealed class WeaponAssetReader
         };
     }
 
-    public static WeaponRecord ReadSingleForValidation(string filePath)
+    public static WeaponRecord ReadSingleForValidation(string filePath, string? mappingsPath = null)
     {
         var fullPath = Path.GetFullPath(filePath);
         if (!File.Exists(fullPath))
@@ -338,6 +341,7 @@ public sealed class WeaponAssetReader
             [],
             BuildPreviewLookup(root, CancellationToken.None, out _),
             resolveNearbyDataTables: true,
+            mappingsPath,
             CancellationToken.None);
     }
 
@@ -345,7 +349,7 @@ public sealed class WeaponAssetReader
     /// Reads all rows of a stat DataTable (for example AthenaRangedWeapons) without scanning a whole folder.
     /// Used to diff and verify every row of a UAssetGUI-edited DataTable, not only the target weapon row.
     /// </summary>
-    public static IReadOnlyList<WeaponDataTableRow> ReadDataTableRows(string tablePath)
+    public static IReadOnlyList<WeaponDataTableRow> ReadDataTableRows(string tablePath, string? mappingsPath = null)
     {
         if (string.IsNullOrWhiteSpace(tablePath))
         {
@@ -363,7 +367,7 @@ public sealed class WeaponAssetReader
             throw new InvalidDataException("Expected a .uasset DataTable file.");
         }
 
-        var session = UAssetSession.OpenDataTable(fullPath);
+        var session = UAssetSession.OpenDataTable(fullPath, mappingsPath);
         return session.DataTable.Table.Data
             .Select(row => new WeaponDataTableRow(
                 row.Name.ToString(),
@@ -375,7 +379,7 @@ public sealed class WeaponAssetReader
     /// Reads one row of a stat DataTable (for example AthenaRangedWeapons) without scanning a whole folder.
     /// Used for UAssetGUI-edited DataTable files and their diff preview.
     /// </summary>
-    public static IReadOnlyList<WeaponProperty> ReadDataTableRowProperties(string tablePath, string rowName)
+    public static IReadOnlyList<WeaponProperty> ReadDataTableRowProperties(string tablePath, string rowName, string? mappingsPath = null)
     {
         if (string.IsNullOrWhiteSpace(tablePath))
         {
@@ -398,7 +402,7 @@ public sealed class WeaponAssetReader
             throw new InvalidDataException("Expected a .uasset DataTable file.");
         }
 
-        var session = UAssetSession.OpenDataTable(fullPath);
+        var session = UAssetSession.OpenDataTable(fullPath, mappingsPath);
         var row = session.FindRow(rowName);
         if (row is null)
         {
@@ -427,10 +431,11 @@ public sealed class WeaponAssetReader
         List<string> scanWarnings,
         Dictionary<string, List<string>> previewIndex,
         bool resolveNearbyDataTables,
+        string? mappingsPath,
         CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        var session = UAssetSession.OpenItem(filePath);
+        var session = UAssetSession.OpenItem(filePath, mappingsPath);
         var stem = session.Stem;
         var propertyNames = session.NormalExport.Data.Select(property => property.Name.ToString()).ToList();
         var structHandles = session.NormalExport.Data
@@ -538,7 +543,7 @@ public sealed class WeaponAssetReader
             {
                 statTablePath = tablePath;
                 statTableRelative = GetContentRelativePath(tablePath);
-                var cache = GetOrLoadTable(tablePath, tableCache, warnings, scanWarnings);
+                var cache = GetOrLoadTable(tablePath, tableCache, warnings, scanWarnings, mappingsPath);
                 statTableClass = cache.Session?.ClassName;
                 if (cache.Error is not null)
                 {
@@ -621,7 +626,8 @@ public sealed class WeaponAssetReader
         string tablePath,
         ConcurrentDictionary<string, TableCacheEntry> tableCache,
         List<string> itemWarnings,
-        List<string> scanWarnings)
+        List<string> scanWarnings,
+        string? mappingsPath)
     {
         lock (tableCache)
         {
@@ -632,7 +638,7 @@ public sealed class WeaponAssetReader
 
             try
             {
-                var session = UAssetSession.OpenDataTable(tablePath);
+                var session = UAssetSession.OpenDataTable(tablePath, mappingsPath);
                 var entry = new TableCacheEntry { FilePath = tablePath, Session = session };
                 foreach (var row in session.DataTable.Table.Data)
                 {

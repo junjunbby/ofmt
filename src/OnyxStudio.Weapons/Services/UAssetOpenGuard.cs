@@ -86,12 +86,23 @@ public static class UAssetOpenGuard
         var signature = new byte[4];
         using (var stream = File.OpenRead(fullPath))
         {
-            if (stream.Read(signature, 0, 4) != 4 || BitConverter.ToUInt32(signature, 0) != UAssetMagic)
+            if (stream.Read(signature, 0, 4) == 4 && BitConverter.ToUInt32(signature, 0) == UAssetMagic)
             {
-                throw new InvalidDataException(
-                    $"Could not read '{name}': the file does not start with the UAsset signature. Check the engine version, re-export it from FModel, or keep both .uasset and .uexp together.");
+                return;
             }
         }
+
+        // No legacy signature (C1 83 2A 9E): cooked Zen/IoStore packages from FModel are valid assets too.
+        var zen = ZenPackage.TryRead(fullPath, out var zenError);
+        if (zen is not null)
+        {
+            return;
+        }
+
+        var zenDetail = string.IsNullOrWhiteSpace(zenError) ? string.Empty : $" ({zenError})";
+        throw new InvalidDataException(
+            $"Could not read '{name}': no legacy UAsset signature (C1 83 2A 9E) found, and the file is not a valid Zen-IoStore package{zenDetail}. " +
+            "Check the engine version, re-export it from FModel, or copy the original .uasset again.");
     }
 
     /// <summary>
@@ -109,6 +120,12 @@ public static class UAssetOpenGuard
 
         var name = Path.GetFileName(fullPath);
         var bytes = File.ReadAllBytes(fullPath);
+        if (!ZenPackage.HasLegacySignature(bytes))
+        {
+            // Validated as Zen/IoStore in ValidateAssetFile; there is no legacy header to preflight.
+            return false;
+        }
+
         try
         {
             var p = 4;

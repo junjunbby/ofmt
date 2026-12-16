@@ -169,7 +169,11 @@ public static class AssetCommands
         var exports = workbench.ReadExports();
 
         Console.WriteLine($"Asset: {workbench.SourceAssetPath}");
-        Console.WriteLine($"  layout={(workbench.HasSeparateUexp ? "split (.uasset + .uexp)" : "single or header-only .uasset")}  uexp={(workbench.HasSeparateUexp ? workbench.UexpBytes.ToString(CultureInfo.InvariantCulture) + " bytes" : "none")}");
+        if (workbench.IsZenIoStore)
+        {
+            Console.WriteLine($"  {workbench.ContainerFormat}");
+        }
+        Console.WriteLine($"  layout={(workbench.HasSeparateUexp ? "split (.uasset + .uexp)" : workbench.IsZenIoStore ? "single Zen-IoStore .uasset" : "single or header-only .uasset")}  uexp={(workbench.HasSeparateUexp ? workbench.UexpBytes.ToString(CultureInfo.InvariantCulture) + " bytes" : "none")}");
         Console.WriteLine();
         foreach (var group in header.GroupBy(field => field.Group))
         {
@@ -239,6 +243,10 @@ public static class AssetCommands
         }
 
         var workbench = OpenWorkbench(parsed.Positional[0], parsed.Options);
+        if (workbench.IsZenIoStore)
+        {
+            Console.WriteLine(workbench.ContainerFormat);
+        }
         var filter = Get(parsed.Options, "filter");
         var exportOption = Get(parsed.Options, "export");
         var exports = workbench.ReadExports();

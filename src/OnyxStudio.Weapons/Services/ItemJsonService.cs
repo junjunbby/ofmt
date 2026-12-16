@@ -29,14 +29,14 @@ public sealed record ItemJsonImportResult(
 /// </summary>
 public static class ItemJsonService
 {
-    public static ItemJsonExportResult ExportJson(string assetPath, string jsonPath)
+    public static ItemJsonExportResult ExportJson(string assetPath, string jsonPath, EngineVersion requestedEngine = EngineVersion.UNKNOWN, string? mappingsPath = null)
     {
         if (string.IsNullOrWhiteSpace(jsonPath))
         {
             throw new ArgumentException("An output JSON path is required.", nameof(jsonPath));
         }
 
-        var session = UAssetSession.OpenItem(assetPath);
+        var session = UAssetSession.OpenItem(assetPath, mappingsPath, requestedEngine);
         string json;
         try
         {
@@ -162,7 +162,7 @@ public static class ItemJsonService
     /// Reads every property of an item definition or DataTable as a readable tree (structs, arrays,
     /// maps, enums, text, names and object references).
     /// </summary>
-    public static IReadOnlyList<ItemPropertyNode> ReadPropertyTree(string assetPath)
+    public static IReadOnlyList<ItemPropertyNode> ReadPropertyTree(string assetPath, string? mappingsPath = null, EngineVersion requestedEngine = EngineVersion.UNKNOWN)
     {
         var fullPath = Path.GetFullPath(assetPath);
         if (!File.Exists(fullPath))
@@ -173,7 +173,9 @@ public static class ItemJsonService
         UAsset asset;
         try
         {
-            asset = new UAsset(fullPath, EngineVersion.UNKNOWN);
+            asset = UAssetSession.IsZenFile(fullPath)
+                ? UAssetSession.LoadAsset(fullPath, mappingsPath, requestedEngine)
+                : new UAsset(fullPath, EngineVersion.UNKNOWN);
         }
         catch (Exception exception) when (exception is not OperationCanceledException and not OutOfMemoryException)
         {

@@ -152,6 +152,7 @@ public static class ItemCommands
         string? rarity = null;
         string? focusText = null;
         string? cacheDirectory = null;
+        string? mappingsPath = null;
         var onlySupported = false;
         var onlyWithModel = false;
         var onlyWithLinked = false;
@@ -183,6 +184,9 @@ public static class ItemCommands
                 case "--cache" when index + 1 < args.Length:
                     cacheDirectory = args[++index];
                     break;
+                case "--mappings" when index + 1 < args.Length:
+                    mappingsPath = args[++index];
+                    break;
                 case "--no-cache":
                     useCache = false;
                     break;
@@ -206,7 +210,7 @@ public static class ItemCommands
 
         if (positional.Count == 0)
         {
-            Console.Error.WriteLine("ERROR: missing source path. Use: items scan <fileOrFolder> [--json <file>]");
+            Console.Error.WriteLine("ERROR: missing source path. Use: items scan <fileOrFolder> [--json <file>] [--mappings <file.usmap>]");
             return 1;
         }
 
@@ -252,7 +256,7 @@ public static class ItemCommands
             }
         });
 
-        var result = new WeaponAssetReader().Scan(positional[0], options, progress, CancellationToken.None);
+        var result = new WeaponAssetReader { MappingsPath = mappingsPath }.Scan(positional[0], options, progress, CancellationToken.None);
         Console.WriteLine($"Source: {result.SourcePath}");
         Console.WriteLine($"Container: {result.Container.Summary}");
         Console.WriteLine($"Version evidence: {result.Container.EvidenceText}");
@@ -404,12 +408,20 @@ public static class ItemCommands
     {
         var positional = new List<string>();
         string? jsonPath = null;
+        string? mappings = null;
+        string? engineText = null;
         for (var index = 0; index < args.Length; index++)
         {
             switch (args[index])
             {
                 case "--json" when index + 1 < args.Length:
                     jsonPath = args[++index];
+                    break;
+                case "--mappings" when index + 1 < args.Length:
+                    mappings = args[++index];
+                    break;
+                case "--engine" when index + 1 < args.Length:
+                    engineText = args[++index];
                     break;
                 default:
                     positional.Add(args[index]);
@@ -419,11 +431,11 @@ public static class ItemCommands
 
         if (positional.Count == 0)
         {
-            Console.Error.WriteLine("ERROR: missing .uasset path. Use: items properties <file.uasset> [--json <file>]");
+            Console.Error.WriteLine("ERROR: missing .uasset path. Use: items properties <file.uasset> [--json <file>] [--mappings <file.usmap>] [--engine 4.26]");
             return 1;
         }
 
-        var tree = ItemJsonService.ReadPropertyTree(positional[0]);
+        var tree = ItemJsonService.ReadPropertyTree(positional[0], mappings, UAssetEngineVersions.Parse(engineText));
         Console.WriteLine($"Properties: {positional[0]} ({tree.Count} top-level)");
         PrintNodes(tree, 0);
         if (jsonPath is not null)
@@ -454,12 +466,20 @@ public static class ItemCommands
     {
         var positional = new List<string>();
         string? output = null;
+        string? mappings = null;
+        string? engineText = null;
         for (var index = 0; index < args.Length; index++)
         {
             switch (args[index])
             {
                 case "--out" when index + 1 < args.Length:
                     output = args[++index];
+                    break;
+                case "--mappings" when index + 1 < args.Length:
+                    mappings = args[++index];
+                    break;
+                case "--engine" when index + 1 < args.Length:
+                    engineText = args[++index];
                     break;
                 default:
                     positional.Add(args[index]);
@@ -469,13 +489,13 @@ public static class ItemCommands
 
         if (positional.Count == 0)
         {
-            Console.Error.WriteLine("ERROR: missing .uasset path. Use: items export-json <file.uasset> [--out <file.json>]");
+            Console.Error.WriteLine("ERROR: missing .uasset path. Use: items export-json <file.uasset> [--out <file.json>] [--mappings <file.usmap>] [--engine 4.26]");
             return 1;
         }
 
         var source = Path.GetFullPath(positional[0]);
         output ??= Path.Combine(Environment.CurrentDirectory, Path.GetFileNameWithoutExtension(source) + ".json");
-        var result = ItemJsonService.ExportJson(source, output);
+        var result = ItemJsonService.ExportJson(source, output, UAssetEngineVersions.Parse(engineText), mappings);
         Console.WriteLine($"JSON exported: {result.JsonPath}");
         Console.WriteLine($"  source={result.SourceAssetPath}");
         Console.WriteLine($"  class={result.ClassName}  item={result.ItemId ?? "—"}  bytes={result.Bytes}");
@@ -1542,17 +1562,18 @@ public static class ItemCommands
             items scan <fileOrFolder> [--focus gameplay|cosmetic|all] [--kind <kind>] [--search <text>]
                        [--rarity <text>] [--only-supported] [--with-model] [--with-linked-data]
                        [--detail <id>] [--cache <dir>] [--no-cache] [--refresh] [--json <file>]
+                       [--mappings <file.usmap>]
                 Read all item kinds in parallel with progress. Focus (default all): weapons and gameplay
                 items = weapons, ammo, consumables, traps, utility and generic ItemDefinitions (full
                 workflow); cosmetics = pickaxes, gliders, back bling, dances, emotes, characters/skins
                 (readable, not expanded). Unsupported items stay clearly marked and read-only.
                 Resolves preview OBJ/FBX/GLB/glTF and PNG icons and caches by file timestamps.
 
-            items properties <file.uasset> [--json <file>]
+            items properties <file.uasset> [--json <file>] [--mappings <file.usmap>] [--engine 4.26|...]
                 Print the full readable property tree (structs, arrays, maps, enums, text, references).
 
-            items export-json <file.uasset> [--out <file.json>]
-                Export the complete asset via UAssetAPI JSON (split/single .uasset/.uexp input).
+            items export-json <file.uasset> [--out <file.json>] [--mappings <file.usmap>] [--engine 4.26|...]
+                Export the complete asset via UAssetAPI JSON (split/single .uasset/.uexp/Zen input).
 
             items import-json <file.json> [--out <file.uasset>] [--single] [--overwrite]
                 Import edited UAssetAPI JSON back to .uasset (+ .uexp in split mode) and verify it.

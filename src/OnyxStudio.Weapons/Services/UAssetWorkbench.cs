@@ -30,6 +30,8 @@ public sealed class UAssetWorkbench
     private readonly Usmap? _mappings;
     private readonly string? _mappingsPath;
     private readonly Dictionary<string, string> _mapStructTypeOverrides = new(StringComparer.Ordinal);
+    private readonly ZenPackage? _zen;
+    private readonly ZenBinding? _zenBinding;
 
     private UAssetWorkbench(
         UAsset asset,
@@ -38,7 +40,9 @@ public sealed class UAssetWorkbench
         EngineVersion requestedEngine,
         string? mappingsPath,
         Usmap? mappings,
-        IReadOnlyDictionary<string, string> mapStructTypeOverrides)
+        IReadOnlyDictionary<string, string> mapStructTypeOverrides,
+        ZenPackage? zen = null,
+        ZenBinding? zenBinding = null)
     {
         _asset = asset;
         SourceAssetPath = sourceAssetPath;
@@ -46,6 +50,8 @@ public sealed class UAssetWorkbench
         _requestedEngine = requestedEngine;
         _mappingsPath = mappingsPath;
         _mappings = mappings;
+        _zen = zen;
+        _zenBinding = zenBinding;
         foreach (var pair in mapStructTypeOverrides)
         {
             _mapStructTypeOverrides[pair.Key] = pair.Value;
@@ -69,7 +75,12 @@ public sealed class UAssetWorkbench
     public string? LastSavedPath { get; private set; }
     public string SourceFileName => Path.GetFileName(SourceAssetPath);
     public int ExportCount => _asset.Exports?.Count ?? 0;
-    public int ImportCount => _asset.Imports?.Count ?? 0;
+    public int ImportCount => _zenBinding?.ZenImportCount ?? (_asset.Imports?.Count ?? 0);
+    public bool IsZenIoStore => _zen is not null;
+    public ZenPackage? ZenPackage => _zen;
+    public bool IsZenRawMode => _zenBinding?.IsRawMode ?? false;
+    public string? ZenRawModeReason => _zenBinding?.RawModeReason;
+    public string ContainerFormat => _zen is null ? "Legacy UAsset" : _zen.DetectionMessage;
     public int NameCount => _asset.GetNameMapIndexList()?.Count ?? 0;
     public UAsset Asset => _asset;
     public static IReadOnlyList<string> AddPropertyKinds => AddPropertyKindList;
@@ -179,6 +190,31 @@ public sealed class UAssetWorkbench
                     normalizedOverrides[cleanName] = cleanValue;
                 }
             }
+        }
+
+        // Zen/IoStore exports have no legacy UAsset signature; detect them before the legacy reader.
+        var sourceBytes = File.ReadAllBytes(assetPath);
+        var zen = ZenPackage.TryParse(sourceBytes, out _);
+        if (zen is not null)
+        {
+            zen.AttachSourcePath(assetPath);
+            ZenBinding binding;
+            try
+            {
+                binding = ZenAssetAdapter.Bind(zen, mappings, requestedEngine);
+            }
+            catch (InvalidDataException)
+            {
+                throw;
+            }
+            catch (Exception exception) when (exception is not OperationCanceledException and not OutOfMemoryException)
+            {
+                throw new InvalidDataException(
+                    $"{zen.DetectionMessage}: Zen-Paket konnte nicht gelesen werden: {exception.Message}", exception);
+            }
+
+            binding.Asset.FilePath = assetPath;
+            return new UAssetWorkbench(binding.Asset, assetPath, null, requestedEngine, fullMappings, mappings, normalizedOverrides, zen, binding);
         }
 
         UAsset asset;
@@ -292,6 +328,69 @@ public sealed class UAssetWorkbench
         Add("File", "Requested engine", UAssetEngineVersions.Label(_requestedEngine));
         Add("File", "Detected engine", UAssetEngineVersions.Label(DetectedEngineVersion));
         Add("File", "Mappings", _mappingsPath ?? "(none)");
+        if (_zen is not null)
+        {
+            Add("File", "Container format", _zen.DetectionMessage);
+            Add("File", "Write support", IsZenRawMode
+                ? "read-only properties (raw mode without mappings); container write preserves raw bytes"
+                : "read/write (single-file Zen-IoStore .uasset)");
+            Add("Zen", "Layout", _zen.LayoutLabel);
+            Add("Zen", "Package name (summary)", _zen.PackagePath);
+            Add("Zen", "Header size", _zen.HeaderSize.ToString(CultureInfo.InvariantCulture));
+            Add("Zen", "Cooked header size", _zen.CookedHeaderSize.ToString(CultureInfo.InvariantCulture));
+            Add("Zen", "Package flags", $"0x{_zen.PackageFlags:x8}");
+            Add("Zen", "Name map entries", _zen.Names.Count.ToString(CultureInfo.InvariantCulture));
+            Add("Zen", "Import map entries", _zen.ImportMap.Count.ToString(CultureInfo.InvariantCulture));
+            Add("Zen", "Export map entries", _zen.ExportMap.Count.ToString(CultureInfo.InvariantCulture));
+            Add("Zen", "Bundle entries", _zen.BundleEntries.Count.ToString(CultureInfo.InvariantCulture));
+            if (_zen.Layout == ZenLayoutKind.Ue5Modern)
+            {
+                if (_zen.HasVersioningInfo)
+                {
+                    Add("Zen", "Has versioning info", "true");
+                    if (_zen.VersionInfo is { } version)
+                    {
+                        Add("Zen", "Zen version", version.ZenVersion.ToString(CultureInfo.InvariantCulture));
+                        Add("Zen", "File version UE4", version.FileVersionUe4.ToString(CultureInfo.InvariantCulture));
+                        Add("Zen", "File version UE5", version.FileVersionUe5.ToString(CultureInfo.InvariantCulture));
+                        Add("Zen", "Licensee version", version.LicenseeVersion.ToString(CultureInfo.InvariantCulture));
+                    }
+                }
+                else
+                {
+                    Add("Zen", "Has versioning info", "false");
+                }
+
+                Add("Zen", "Cell maps", _zen.HasCellOffsets ? "present" : "absent");
+                Add("Zen", "Imported public export hashes offset", _zen.ImportedPublicExportHashesOffset.ToString(CultureInfo.InvariantCulture));
+                Add("Zen", "Import map offset", _zen.ImportMapOffset.ToString(CultureInfo.InvariantCulture));
+                Add("Zen", "Export map offset", _zen.ExportMapOffset.ToString(CultureInfo.InvariantCulture));
+                Add("Zen", "Export bundle entries offset", _zen.ExportBundleEntriesOffset.ToString(CultureInfo.InvariantCulture));
+                Add("Zen", "Dependency bundle headers offset", _zen.DependencyBundleHeadersOffset.ToString(CultureInfo.InvariantCulture));
+                Add("Zen", "Dependency bundle entries offset", _zen.DependencyBundleEntriesOffset.ToString(CultureInfo.InvariantCulture));
+                Add("Zen", "Imported package names offset", _zen.ImportedPackageNamesOffset.ToString(CultureInfo.InvariantCulture));
+                Add("Zen", "Export data start", _zen.HeaderSize.ToString(CultureInfo.InvariantCulture));
+            }
+            else
+            {
+                Add("Zen", "Name map names offset", _zen.NameMapNamesOffset.ToString(CultureInfo.InvariantCulture));
+                Add("Zen", "Name map names size", _zen.NameMapNamesSize.ToString(CultureInfo.InvariantCulture));
+                Add("Zen", "Name map hashes offset", _zen.NameMapHashesOffset.ToString(CultureInfo.InvariantCulture));
+                Add("Zen", "Name map hashes size", _zen.NameMapHashesSize.ToString(CultureInfo.InvariantCulture));
+                Add("Zen", "Import map offset", _zen.ImportMapOffset.ToString(CultureInfo.InvariantCulture));
+                Add("Zen", "Export map offset", _zen.ExportMapOffset.ToString(CultureInfo.InvariantCulture));
+                Add("Zen", "Export bundles offset", _zen.ExportBundlesOffset.ToString(CultureInfo.InvariantCulture));
+                Add("Zen", "Graph data offset", _zen.GraphDataOffset.ToString(CultureInfo.InvariantCulture));
+                Add("Zen", "Graph data size", _zen.GraphDataSize.ToString(CultureInfo.InvariantCulture));
+                Add("Zen", "Bundle headers", _zen.LegacyBundleHeaders.Count.ToString(CultureInfo.InvariantCulture));
+                Add("Zen", "Export data start", _zen.HeaderSize.ToString(CultureInfo.InvariantCulture));
+            }
+
+            if (IsZenRawMode && !string.IsNullOrWhiteSpace(ZenRawModeReason))
+            {
+                Add("Zen", "Raw mode note", ZenRawModeReason!);
+            }
+        }
 
         Add("Package", "Legacy file version", _asset.LegacyFileVersion.ToString(CultureInfo.InvariantCulture));
         Add("Package", "Licensee UE version", _asset.FileVersionLicenseeUE.ToString(CultureInfo.InvariantCulture));
@@ -347,8 +446,9 @@ public sealed class UAssetWorkbench
             return [];
         }
 
-        var list = new List<UAssetImportEntry>(imports.Count);
-        for (var i = 0; i < imports.Count; i++)
+        var count = Math.Min(imports.Count, ImportCount);
+        var list = new List<UAssetImportEntry>(count);
+        for (var i = 0; i < count; i++)
         {
             var import = imports[i];
             var className = import.ClassName?.ToString() ?? "?";
@@ -375,7 +475,9 @@ public sealed class UAssetWorkbench
         {
             var export = exports[i];
             var objectName = export.ObjectName?.ToString() ?? "?";
-            var className = export.GetExportClassType()?.ToString() ?? "?";
+            var className = export is RawExport && (export.ClassIndex is null || export.ClassIndex.IsNull())
+                ? "RawExport"
+                : export.GetExportClassType()?.ToString() ?? "?";
             var outer = DescribePackageIndex(export.OuterIndex);
             var kind = export.GetType().Name;
             int propertyCount = export switch
@@ -2458,6 +2560,51 @@ public sealed class UAssetWorkbench
         var stagedFull = Path.Combine(stagingDir, Path.GetFileName(full));
         try
         {
+            if (_zen is not null)
+            {
+                EnsureSerializationNames(_asset);
+                if (_zenBinding is null)
+                {
+                    throw new InvalidDataException("Zen-IoStore context is missing; reopen the asset.");
+                }
+
+                byte[] zenBytes;
+                try
+                {
+                    var blobs = _zenBinding.SerializeExportBlobs(_asset);
+                    var names = _asset.GetNameMapIndexList().Select(name => name?.ToString() ?? string.Empty).ToList();
+                    zenBytes = _zen.Rebuild(names, blobs);
+                }
+                catch (Exception exception) when (exception is not OperationCanceledException and not OutOfMemoryException)
+                {
+                    throw new InvalidDataException(
+                        $"Zen-IoStore-Asset konnte nicht geschrieben werden ({_zen.LayoutLabel}): {exception.Message}", exception);
+                }
+
+                File.WriteAllBytes(stagedFull, zenBytes);
+                try
+                {
+                    var reopened = Open(stagedFull, _requestedEngine, _mappingsPath);
+                    if (!reopened.IsZenIoStore)
+                    {
+                        throw new InvalidDataException("Die geschriebene Datei wurde nicht wieder als Zen-IoStore-Asset erkannt.");
+                    }
+                }
+                catch (Exception exception) when (exception is not OperationCanceledException and not OutOfMemoryException)
+                {
+                    throw new InvalidDataException(
+                        $"Gespeichertes Zen-IoStore-Asset konnte nicht wieder gelesen werden: {exception.Message}", exception);
+                }
+
+                CommitStagedAsset(stagingDir, full, overwrite);
+                IsDirty = false;
+                LastSavedPath = full;
+                var zenAssetBytes = new FileInfo(full).Length;
+                return new UAssetBinarySaveResult(full, false, [full], zenAssetBytes, zenAssetBytes, Sha256OfFile(full),
+                    $"Saved {Path.GetFileName(full)} (Zen-IoStore, {_zen.LayoutLabel}, single .uasset, engine {UAssetEngineVersions.Label(DetectedEngineVersion)}, " +
+                    $"{ExportCount} export(s)): {Path.GetFileName(full)}. Source untouched; read-back check passed.");
+            }
+
             EnsureSerializationNames(_asset);
             _asset.UseSeparateBulkDataFiles = splitExports;
             try

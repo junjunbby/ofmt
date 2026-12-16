@@ -31,8 +31,36 @@ internal sealed class UAssetSession
 
     public bool HadSeparateUexp { get; init; }
 
-    public static UAsset LoadAsset(string filePath)
+    internal static bool IsZenFile(string filePath)
     {
+        try
+        {
+            using var stream = File.OpenRead(filePath);
+            Span<byte> magic = stackalloc byte[4];
+            if (stream.Read(magic) != 4) return false;
+            if (System.Buffers.Binary.BinaryPrimitives.ReadUInt32LittleEndian(magic) == ZenPackage.LegacyMagic) return false;
+            return ZenPackage.TryRead(filePath, out _) is not null;
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
+    public static UAsset LoadAsset(string filePath, string? mappingsPath = null, EngineVersion requestedEngine = EngineVersion.UNKNOWN)
+    {
+        if (IsZenFile(filePath))
+        {
+            var workbench = UAssetWorkbench.Open(filePath, requestedEngine, mappingsPath);
+            if (workbench.IsZenRawMode)
+            {
+                throw new InvalidDataException(
+                    $"{workbench.ContainerFormat}: Zum Lesen der Properties in Item Studio/CLI wird eine passende .usmap benötigt (--mappings <datei.usmap>). {workbench.ZenRawModeReason}");
+            }
+
+            return workbench.Asset;
+        }
+
         try
         {
             return new UAsset(filePath, EngineVersion.UNKNOWN);
@@ -61,9 +89,9 @@ internal sealed class UAssetSession
     }
 
     /// <summary>Opens any readable item definition (weapon or other item kind). Classification happens in ItemClassifier.</summary>
-    public static UAssetSession OpenItem(string filePath)
+    public static UAssetSession OpenItem(string filePath, string? mappingsPath = null, EngineVersion requestedEngine = EngineVersion.UNKNOWN)
     {
-        var asset = LoadAsset(filePath);
+        var asset = LoadAsset(filePath, mappingsPath, requestedEngine);
         var stem = Path.GetFileNameWithoutExtension(filePath);
         var candidates = asset.Exports
             .Where(export => export is not DataTableExport)
@@ -107,9 +135,9 @@ internal sealed class UAssetSession
         };
     }
 
-    public static UAssetSession OpenWeapon(string filePath)
+    public static UAssetSession OpenWeapon(string filePath, string? mappingsPath = null, EngineVersion requestedEngine = EngineVersion.UNKNOWN)
     {
-        var session = OpenItem(filePath);
+        var session = OpenItem(filePath, mappingsPath, requestedEngine);
         var stem = Path.GetFileNameWithoutExtension(filePath);
         if (!LooksLikeWeapon(session.ClassName, session.NormalExport, session.PrimaryExport.ObjectName.ToString(), stem))
         {
@@ -121,9 +149,9 @@ internal sealed class UAssetSession
         return session;
     }
 
-    public static UAssetSession OpenDataTable(string filePath)
+    public static UAssetSession OpenDataTable(string filePath, string? mappingsPath = null, EngineVersion requestedEngine = EngineVersion.UNKNOWN)
     {
-        var asset = LoadAsset(filePath);
+        var asset = LoadAsset(filePath, mappingsPath, requestedEngine);
         var tableExport = asset.Exports.OfType<DataTableExport>().FirstOrDefault(export => export.Table is not null)
             ?? asset.Exports.OfType<DataTableExport>().FirstOrDefault();
         if (tableExport?.Table is null)
