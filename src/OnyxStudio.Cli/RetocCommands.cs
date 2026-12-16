@@ -4,7 +4,7 @@ using OnyxStudio.Weapons.Models;
 
 namespace OnyxStudio.Cli;
 
-/// <summary>CLI surface for the bundled retoc engine: pack/unpack, Legacy ↔ Zen and inspection.</summary>
+/// <summary>CLI surface for container work: native classic .pak, retoc for IoStore/Zen and inspection.</summary>
 public static class RetocCommands
 {
     public static int Run(string[] args)
@@ -167,7 +167,7 @@ public static class RetocCommands
     private static void PrintHelp()
     {
         Console.WriteLine("""
-            retoc — bundled container engine (Onyx Studio)
+            retoc — native classic .pak engine + retoc integration (Onyx Studio)
               retoc info <file.pak|file.utoc>
               retoc pack <stagingDir> <outputDir> [--name <base>] [--container classic|iostore] [--version UE4_26]
               retoc unpack <file.pak|file.utoc> <outputDir> [--version UE4_26]

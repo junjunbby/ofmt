@@ -16,7 +16,7 @@ namespace OnyxStudio.App.ViewModels;
 
 /// <summary>
 /// View model behind Tab 2 "Raw Assets / Cooking": raw asset browser + texture/sound/mesh editor,
-/// the UFMT-style cooking pipeline (steps, log, cancel) and the bundled retoc panel.
+/// the UFMT-style cooking pipeline (steps, log, cancel) and the retoc panel (native classic .pak + retoc for IoStore/Zen).
 /// Engine logic lives in OnyxStudio.Runtime; this class only binds it to the UI.
 /// </summary>
 public sealed class RawCookingViewModel : ObservableObject
@@ -25,6 +25,7 @@ public sealed class RawCookingViewModel : ObservableObject
     private readonly RawAssetEditor _editor = new();
     private readonly RawAssetCookPipeline _pipeline = new();
     private CancellationTokenSource? _cookCts;
+    private CancellationTokenSource? _retocCts;
     private RawAssetDocument? _selectedRawAsset;
     private RawCookedAsset? _selectedCookedAsset;
     private string? _pendingReplacementPath;
@@ -71,14 +72,11 @@ public sealed class RawCookingViewModel : ObservableObject
     private string _volumeText = "1";
     private string _pitchText = "1";
     private bool _looping;
-    private bool _streaming;
-    private string _selectedSoundCompression = RawAssetUi.SoundCompressionOptions[0];
     private string _selectedLoadingBehavior = RawAssetUi.SoundLoadingOptions[0];
     private string _importScaleText = "1";
     private bool _combineMeshes = true;
     private bool _importMaterials = true;
     private string _selectedCollision = RawAssetUi.MeshCollisionOptions[0];
-    private string _lodCountText = "1";
     private bool _generateLightmapUvs = true;
     private string _replacementStatus = "No replacement file chosen. SAVE writes property changes and resizes textures.";
 
@@ -100,7 +98,7 @@ public sealed class RawCookingViewModel : ObservableObject
         [
             new CookStepRow("validate", "Validate paths & raw assets"),
             new CookStepRow("prepare", "Prepare staging & import script"),
-            new CookStepRow("blender", "Blender PSK/PSA → FBX"),
+            new CookStepRow("blender", "Blender PSK → FBX"),
             new CookStepRow("import", "Unreal Python import into project"),
             new CookStepRow("cook", "Unreal cook & package"),
             new CookStepRow("collect", "Collect cooked assets into library"),
@@ -126,7 +124,6 @@ public sealed class RawCookingViewModel : ObservableObject
     public IReadOnlyList<string> TextureFilterOptions => RawAssetUi.TextureFilterOptions;
     public IReadOnlyList<string> TextureMipGenOptions => RawAssetUi.TextureMipGenOptions;
     public IReadOnlyList<string> TextureGroupOptions => RawAssetUi.TextureGroupOptions;
-    public IReadOnlyList<string> SoundCompressionOptions => RawAssetUi.SoundCompressionOptions;
     public IReadOnlyList<string> SoundLoadingOptions => RawAssetUi.SoundLoadingOptions;
     public IReadOnlyList<string> MeshCollisionOptions => RawAssetUi.MeshCollisionOptions;
 
@@ -141,7 +138,7 @@ public sealed class RawCookingViewModel : ObservableObject
     public string CookModName { get => _cookModName; set => Set(ref _cookModName, value ?? string.Empty); }
     public int CookContainerIndex { get => _cookContainerIndex; set { if (Set(ref _cookContainerIndex, value is >= 0 and <= 1 ? value : 0)) { Raise(nameof(CookContainerSummary)); } } }
     public string CookContainerSummary => CookContainerIndex == 1
-        ? "IoStore (.utoc/.ucas/.pak) via bundled retoc to-zen; classic .pak works without retoc."
+        ? "IoStore (.utoc/.ucas/.pak) via retoc to-zen (retoc.exe required for IoStore/Zen); classic .pak works natively without retoc."
         : "Classic *_P.pak (V8B, Zlib), packed natively with the built-in PakBuilder.";
     public bool DeployAfterCook { get => _deployAfterCook; set => Set(ref _deployAfterCook, value); }
 
@@ -154,14 +151,17 @@ public sealed class RawCookingViewModel : ObservableObject
             if (Set(ref _isCooking, value))
             {
                 Raise(nameof(CanCook));
+                Raise(nameof(CanAddToItemMod));
                 Raise(nameof(CookButtonLabel));
                 Raise(nameof(CookingVisibility));
+                Raise(nameof(CancelVisibility));
             }
         }
     }
 
     public bool CanCook => !IsCooking;
     public Visibility CookingVisibility => IsCooking ? Visibility.Visible : Visibility.Collapsed;
+    public Visibility CancelVisibility => IsCooking || IsRetocBusy ? Visibility.Visible : Visibility.Collapsed;
     public string CookButtonLabel => IsCooking ? "COOKING…" : "COOK RAW ASSETS";
     public double CookProgressValue { get => _cookProgressValue; private set => Set(ref _cookProgressValue, value); }
 
@@ -231,15 +231,12 @@ public sealed class RawCookingViewModel : ObservableObject
     public string VolumeText { get => _volumeText; set => Set(ref _volumeText, value ?? "1"); }
     public string PitchText { get => _pitchText; set => Set(ref _pitchText, value ?? "1"); }
     public bool Looping { get => _looping; set => Set(ref _looping, value); }
-    public bool Streaming { get => _streaming; set => Set(ref _streaming, value); }
-    public string SelectedSoundCompression { get => _selectedSoundCompression; set => Set(ref _selectedSoundCompression, value ?? RawAssetUi.SoundCompressionOptions[0]); }
     public string SelectedLoadingBehavior { get => _selectedLoadingBehavior; set => Set(ref _selectedLoadingBehavior, value ?? RawAssetUi.SoundLoadingOptions[0]); }
 
     public string ImportScaleText { get => _importScaleText; set => Set(ref _importScaleText, value ?? "1"); }
     public bool CombineMeshes { get => _combineMeshes; set => Set(ref _combineMeshes, value); }
     public bool ImportMaterials { get => _importMaterials; set => Set(ref _importMaterials, value); }
     public string SelectedCollision { get => _selectedCollision; set => Set(ref _selectedCollision, value ?? RawAssetUi.MeshCollisionOptions[0]); }
-    public string LodCountText { get => _lodCountText; set => Set(ref _lodCountText, value ?? "1"); }
     public bool GenerateLightmapUvs { get => _generateLightmapUvs; set => Set(ref _generateLightmapUvs, value); }
 
     // ---- cooked library ----------------------------------------------------------------------
@@ -254,7 +251,7 @@ public sealed class RawCookingViewModel : ObservableObject
     public string RetocVersion { get => _retocVersion; set => Set(ref _retocVersion, value ?? RetocEngine.DefaultVersion); }
     public string RetocStatusText { get => _retocStatusText; private set => Set(ref _retocStatusText, value); }
     public string RetocModeSummary { get => _retocModeSummary; private set => Set(ref _retocModeSummary, value); }
-    public bool IsRetocBusy { get => _isRetocBusy; private set { if (Set(ref _isRetocBusy, value)) { Raise(nameof(CanRunRetoc)); } } }
+    public bool IsRetocBusy { get => _isRetocBusy; private set { if (Set(ref _isRetocBusy, value)) { Raise(nameof(CanRunRetoc)); Raise(nameof(CancelVisibility)); } } }
     public bool CanRunRetoc => !IsRetocBusy;
 
     // ---- settings ----------------------------------------------------------------------------
@@ -454,8 +451,6 @@ public sealed class RawCookingViewModel : ObservableObject
             properties.Volume = ParseDouble(VolumeText, "Volume");
             properties.Pitch = ParseDouble(PitchText, "Pitch");
             properties.Looping = Looping;
-            properties.Streaming = Streaming;
-            properties.SoundCompression = SelectedSoundCompression;
             properties.LoadingBehavior = SelectedLoadingBehavior;
         }
         else if (document.Kind == RawAssetKind.Mesh)
@@ -464,7 +459,6 @@ public sealed class RawCookingViewModel : ObservableObject
             properties.CombineMeshes = CombineMeshes;
             properties.ImportMaterials = ImportMaterials;
             properties.Collision = SelectedCollision;
-            properties.LodCount = ParseInt(LodCountText, "LOD count");
             properties.GenerateLightmapUvs = GenerateLightmapUvs;
         }
 
@@ -550,15 +544,12 @@ public sealed class RawCookingViewModel : ObservableObject
             VolumeText = (p.Volume ?? 1.0).ToString("0.###", CultureInfo.InvariantCulture);
             PitchText = (p.Pitch ?? 1.0).ToString("0.###", CultureInfo.InvariantCulture);
             Looping = p.Looping ?? false;
-            Streaming = p.Streaming ?? false;
-            SelectedSoundCompression = EnsureOption(p.SoundCompression, RawAssetUi.SoundCompressionOptions);
             SelectedLoadingBehavior = EnsureOption(p.LoadingBehavior, RawAssetUi.SoundLoadingOptions);
 
             ImportScaleText = (p.ImportScale ?? 1.0).ToString("0.###", CultureInfo.InvariantCulture);
             CombineMeshes = p.CombineMeshes ?? true;
             ImportMaterials = p.ImportMaterials ?? true;
             SelectedCollision = EnsureOption(p.Collision, RawAssetUi.MeshCollisionOptions);
-            LodCountText = (p.LodCount ?? 1).ToString(CultureInfo.InvariantCulture);
             GenerateLightmapUvs = p.GenerateLightmapUvs ?? true;
         }
         finally
@@ -722,22 +713,6 @@ public sealed class RawCookingViewModel : ObservableObject
         Log($"ADDED to item mod: {asset.AssetName} ({asset.ContentPath})", LogLevel.Success);
     }
 
-    public RawAssetInsertion? SelectedInsertion()
-    {
-        var asset = SelectedCookedAsset;
-        return asset is null
-            ? null
-            : new RawAssetInsertion
-            {
-                Id = asset.Id,
-                AssetName = asset.AssetName,
-                Kind = asset.Kind,
-                ContentPath = asset.ContentPath,
-                LibraryRoot = asset.LibraryRoot,
-                Files = asset.Files.ToList(),
-            };
-    }
-
     // ---- retoc -------------------------------------------------------------------------------
     public void RefreshRetocSummary()
     {
@@ -795,12 +770,7 @@ public sealed class RawCookingViewModel : ObservableObject
             throw new InvalidOperationException("Enter the staging folder to convert in 'Input path'.");
         }
 
-        var output = RetocOutputPath;
-        if (string.IsNullOrWhiteSpace(output) || (!output.EndsWith(".utoc", StringComparison.OrdinalIgnoreCase) && Directory.Exists(output)))
-        {
-            output = Path.Combine(string.IsNullOrWhiteSpace(output) ? Path.Combine(StagingRoot, "RetocOut") : output, RetocPakName + ".utoc");
-        }
-
+        var output = RawAssetUi.ResolveRetocOutputPath(RetocOutputPath, Clean(StagingRoot) ?? StagingRoot, RetocPakName, forZen: true);
         return engine.ToZen(RetocInputPath, output, RetocVersion, progress, token);
     });
 
@@ -812,6 +782,7 @@ public sealed class RawCookingViewModel : ObservableObject
         }
 
         IsRetocBusy = true;
+        _retocCts = new CancellationTokenSource();
         RetocStatusText = $"retoc {operation}: starting…";
         Log($"RETOC {operation.ToUpperInvariant()} START");
         try
@@ -826,7 +797,8 @@ public sealed class RawCookingViewModel : ObservableObject
                     TrimLogs();
                 }
             });
-            var result = await Task.Run(() => action(engine, progress, CancellationToken.None));
+            var token = _retocCts.Token;
+            var result = await Task.Run(() => action(engine, progress, token), token);
             RetocStatusText = $"retoc {operation} OK ({result.Mode}): {result.Message}";
             Log($"RETOC {operation.ToUpperInvariant()} OK ({result.Mode}): {result.Message}", LogLevel.Success);
             foreach (var line in result.Verification.Take(10))
@@ -836,6 +808,11 @@ public sealed class RawCookingViewModel : ObservableObject
 
             RefreshRetocSummary();
         }
+        catch (OperationCanceledException)
+        {
+            RetocStatusText = $"retoc {operation} canceled.";
+            Log($"RETOC {operation.ToUpperInvariant()} CANCELED", LogLevel.Warning);
+        }
         catch (Exception exception)
         {
             RetocStatusText = $"retoc {operation} failed: {exception.Message}";
@@ -843,7 +820,20 @@ public sealed class RawCookingViewModel : ObservableObject
         }
         finally
         {
+            _retocCts?.Dispose();
+            _retocCts = null;
             IsRetocBusy = false;
+            RefreshRetocSummary();
+        }
+    }
+
+    public void CancelRetoc()
+    {
+        if (_retocCts is { IsCancellationRequested: false } cts)
+        {
+            cts.Cancel();
+            RetocStatusText = "Canceling retoc operation…";
+            Log("retoc cancellation requested.");
         }
     }
 

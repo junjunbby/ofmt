@@ -2410,7 +2410,7 @@
                                     <TextBox Text="{Binding ProjectPath, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource InputTextBoxStyle}" FontSize="10" x:Name="RawProjectPathBox" AutomationProperties.AutomationId="RawProjectPathBox" />
                                     <Button Grid.Column="1" Content="…" Tag="ProjectPath" Click="RawBrowsePath_Click" Style="{StaticResource SecondaryButtonStyle}" Padding="9,6" MinWidth="36" />
                                 </Grid>
-                                <TextBlock Text="BLENDER.EXE (OPTIONAL, FOR PSK/PSA)" Style="{StaticResource FieldLabelStyle}" />
+                                <TextBlock Text="BLENDER.EXE (OPTIONAL, FOR PSK)" Style="{StaticResource FieldLabelStyle}" />
                                 <Grid ColumnSpacing="6"><Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
                                     <TextBox Text="{Binding BlenderPath, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource InputTextBoxStyle}" FontSize="10" x:Name="RawBlenderPathBox" AutomationProperties.AutomationId="RawBlenderPathBox" />
                                     <Button Grid.Column="1" Content="…" Tag="BlenderPath" Click="RawBrowsePath_Click" Style="{StaticResource SecondaryButtonStyle}" Padding="9,6" MinWidth="36" />
@@ -2457,7 +2457,7 @@
                     <Border Style="{StaticResource CardStyle}" Padding="16,14" Visibility="{Binding NoRawAssetVisibility, Mode=OneWay}">
                         <StackPanel Spacing="8">
                             <TextBlock Text="No raw asset selected" Style="{StaticResource EmptyTitleStyle}" FontSize="15" />
-                            <TextBlock Text="Use LOAD FOLDER or ADD FILES on the left. Supported raw sources: PNG/TGA/JPG textures, WAV/OGG/MP3 sounds, FBX/OBJ/PSK/PSA meshes. Each file gets a .onyxraw.json sidecar for Unreal import settings." Style="{StaticResource EmptyBodyStyle}" FontSize="11" />
+                            <TextBlock Text="Use LOAD FOLDER or ADD FILES on the left. Supported raw sources: PNG/TGA/JPG/BMP textures, WAV/OGG/MP3/FLAC sounds, FBX/OBJ/PSK/GLB/glTF meshes. Each file gets a .onyxraw.json sidecar for Unreal import settings." Style="{StaticResource EmptyBodyStyle}" FontSize="11" />
                         </StackPanel>
                     </Border>
 
@@ -2537,7 +2537,7 @@
                                     <CheckBox Content="sRGB" IsChecked="{Binding Srgb, Mode=TwoWay}" Style="{StaticResource CheckBoxStyle}" />
                                     <CheckBox Content="Never stream" IsChecked="{Binding NeverStream, Mode=TwoWay}" Style="{StaticResource CheckBoxStyle}" />
                                 </StackPanel>
-                                <TextBlock Text="Saving resizes/rewrites the image (PNG/TGA/JPG) and stores the Unreal import settings in the .onyxraw.json sidecar used by the cooking import script." Style="{StaticResource MutedCaptionStyle}" TextWrapping="Wrap" />
+                                <TextBlock Text="Saving resizes/rewrites the image (PNG/TGA/JPG); a format change renames the file and keeps the original as .onyxraw.bak. Unreal import settings are stored in the .onyxraw.json sidecar used by the cooking import script." Style="{StaticResource MutedCaptionStyle}" TextWrapping="Wrap" />
                             </StackPanel>
                         </Border>
 
@@ -2555,21 +2555,11 @@
                                         <TextBox Text="{Binding PitchText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource InputTextBoxStyle}" FontSize="11" />
                                     </StackPanel>
                                 </Grid>
-                                <Grid ColumnSpacing="10">
-                                    <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
-                                    <StackPanel Spacing="4">
-                                        <TextBlock Text="COMPRESSION" Style="{StaticResource FieldLabelStyle}" />
-                                        <ComboBox ItemsSource="{Binding SoundCompressionOptions, Mode=OneWay}" SelectedItem="{Binding SelectedSoundCompression, Mode=TwoWay}" Style="{StaticResource InputComboBoxStyle}" FontSize="11" HorizontalAlignment="Stretch" />
-                                    </StackPanel>
-                                    <StackPanel Grid.Column="1" Spacing="4">
-                                        <TextBlock Text="LOADING BEHAVIOR" Style="{StaticResource FieldLabelStyle}" />
-                                        <ComboBox ItemsSource="{Binding SoundLoadingOptions, Mode=OneWay}" SelectedItem="{Binding SelectedLoadingBehavior, Mode=TwoWay}" Style="{StaticResource InputComboBoxStyle}" FontSize="11" HorizontalAlignment="Stretch" />
-                                    </StackPanel>
-                                </Grid>
-                                <StackPanel Orientation="Horizontal" Spacing="18">
-                                    <CheckBox Content="Looping" IsChecked="{Binding Looping, Mode=TwoWay}" Style="{StaticResource CheckBoxStyle}" />
-                                    <CheckBox Content="Streaming" IsChecked="{Binding Streaming, Mode=TwoWay}" Style="{StaticResource CheckBoxStyle}" />
+                                <StackPanel Spacing="4">
+                                    <TextBlock Text="LOADING BEHAVIOR" Style="{StaticResource FieldLabelStyle}" />
+                                    <ComboBox ItemsSource="{Binding SoundLoadingOptions, Mode=OneWay}" SelectedItem="{Binding SelectedLoadingBehavior, Mode=TwoWay}" Style="{StaticResource InputComboBoxStyle}" FontSize="11" HorizontalAlignment="Stretch" />
                                 </StackPanel>
+                                <CheckBox Content="Looping" IsChecked="{Binding Looping, Mode=TwoWay}" Style="{StaticResource CheckBoxStyle}" />
                                 <TextBlock Text="CHOOSE REPLACEMENT… swaps the sound file on SAVE (the old file is kept as .onyxraw.bak)." Style="{StaticResource MutedCaptionStyle}" TextWrapping="Wrap" />
                             </StackPanel>
                         </Border>
@@ -2578,17 +2568,10 @@
                             <StackPanel Spacing="10">
                                 <TextBlock Text="MESH PROPERTIES" Style="{StaticResource SectionLabelStyle}" Margin="0" />
                                 <TextBlock Text="{Binding MeshStatsText, Mode=OneWay}" Style="{StaticResource CaptionStyle}" TextWrapping="Wrap" AutomationProperties.AutomationId="RawMeshStatsText" />
-                                <Grid ColumnSpacing="10">
-                                    <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
-                                    <StackPanel Spacing="4">
-                                        <TextBlock Text="IMPORT SCALE" Style="{StaticResource FieldLabelStyle}" />
-                                        <TextBox Text="{Binding ImportScaleText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource InputTextBoxStyle}" FontSize="11" />
-                                    </StackPanel>
-                                    <StackPanel Grid.Column="1" Spacing="4">
-                                        <TextBlock Text="LOD COUNT" Style="{StaticResource FieldLabelStyle}" />
-                                        <TextBox Text="{Binding LodCountText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource InputTextBoxStyle}" FontSize="11" />
-                                    </StackPanel>
-                                </Grid>
+                                <StackPanel Spacing="4">
+                                    <TextBlock Text="IMPORT SCALE" Style="{StaticResource FieldLabelStyle}" />
+                                    <TextBox Text="{Binding ImportScaleText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource InputTextBoxStyle}" FontSize="11" />
+                                </StackPanel>
                                 <StackPanel Spacing="4">
                                     <TextBlock Text="COLLISION" Style="{StaticResource FieldLabelStyle}" />
                                     <ComboBox ItemsSource="{Binding MeshCollisionOptions, Mode=OneWay}" SelectedItem="{Binding SelectedCollision, Mode=TwoWay}" Style="{StaticResource InputComboBoxStyle}" FontSize="11" HorizontalAlignment="Stretch" />
@@ -2598,7 +2581,7 @@
                                     <CheckBox Content="Import materials" IsChecked="{Binding ImportMaterials, Mode=TwoWay}" Style="{StaticResource CheckBoxStyle}" />
                                     <CheckBox Content="Lightmap UVs" IsChecked="{Binding GenerateLightmapUvs, Mode=TwoWay}" Style="{StaticResource CheckBoxStyle}" />
                                 </StackPanel>
-                                <TextBlock Text="FBX/OBJ/GLB import directly. PSK/PSA are converted to FBX by Blender during cooking (needs the Blender PSK/PSA add-on, like UFMT)." Style="{StaticResource MutedCaptionStyle}" TextWrapping="Wrap" />
+                                <TextBlock Text="FBX/OBJ/GLB/glTF import directly. PSK is converted to FBX by Blender during cooking as a skeletal mesh (needs the Blender PSK add-on, like UFMT; unverified in engine). PSA animation files are rejected with a clear message because Onyx does not create AnimSequence/AnimMontage assets yet." Style="{StaticResource MutedCaptionStyle}" TextWrapping="Wrap" />
                             </StackPanel>
                         </Border>
 
@@ -2651,7 +2634,7 @@
                                 <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
                                 <Button x:Name="RawCookButton" Content="{Binding CookButtonLabel, Mode=OneWay}" Click="RawCook_Click" IsEnabled="{Binding CanCook, Mode=OneWay}"
                                         Style="{StaticResource PrimaryButtonStyle}" Padding="12,10" FontSize="10" AutomationProperties.AutomationId="RawCookButton" />
-                                <Button x:Name="RawCancelCookButton" Grid.Column="1" Content="CANCEL" Click="RawCancelCook_Click" Visibility="{Binding CookingVisibility, Mode=OneWay}"
+                                <Button x:Name="RawCancelCookButton" Grid.Column="1" Content="CANCEL" Click="RawCancelCook_Click" Visibility="{Binding CancelVisibility, Mode=OneWay}"
                                         Style="{StaticResource QuietButtonStyle}" Padding="12,10" FontSize="10" AutomationProperties.AutomationId="RawCancelCookButton" />
                             </Grid>
                             <ProgressBar x:Name="RawCookProgress" Height="4" Maximum="100" Value="{Binding CookProgressValue, Mode=OneWay}"

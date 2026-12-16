@@ -729,7 +729,7 @@ public sealed partial class MainWindow : Window
         try
         {
             var picker = new FileOpenPicker();
-            foreach (var extension in new[] { ".png", ".tga", ".jpg", ".jpeg", ".bmp", ".wav", ".ogg", ".mp3", ".flac", ".fbx", ".obj", ".psk", ".psa", ".glb", ".gltf" })
+            foreach (var extension in new[] { ".png", ".tga", ".jpg", ".jpeg", ".bmp", ".wav", ".ogg", ".mp3", ".flac", ".fbx", ".obj", ".psk", ".glb", ".gltf" })
             {
                 picker.FileTypeFilter.Add(extension);
             }
@@ -764,7 +764,7 @@ public sealed partial class MainWindow : Window
         {
             RawAssetKind.Texture => [".png", ".tga", ".jpg", ".jpeg", ".bmp"],
             RawAssetKind.Sound => [".wav", ".ogg", ".mp3", ".flac"],
-            RawAssetKind.Mesh => [".fbx", ".obj", ".psk", ".psa", ".glb", ".gltf"],
+            RawAssetKind.Mesh => [".fbx", ".obj", ".psk", ".glb", ".gltf"],
             _ => [],
         };
         var selected = await PickSingleFileAsync(extensions);
@@ -828,8 +828,17 @@ public sealed partial class MainWindow : Window
         WeaponViewModel.ReloadCookedRawAssets();
     }
 
-    private void RawCancelCook_Click(object sender, RoutedEventArgs e) =>
-        RawCookingViewModel.CancelCook();
+    private void RawCancelCook_Click(object sender, RoutedEventArgs e)
+    {
+        if (RawCookingViewModel.IsCooking)
+        {
+            RawCookingViewModel.CancelCook();
+        }
+        else
+        {
+            RawCookingViewModel.CancelRetoc();
+        }
+    }
 
     private void RawRefreshRetoc_Click(object sender, RoutedEventArgs e) =>
         RawCookingViewModel.RefreshRetocSummary();

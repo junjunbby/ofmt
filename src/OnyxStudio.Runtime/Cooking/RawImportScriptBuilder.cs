@@ -10,11 +10,13 @@ public sealed record RawImportItem(
     RawAssetKind Kind,
     string ContentPath,
     string SourceFile,
-    RawAssetProperties Properties);
+    RawAssetProperties Properties,
+    bool Skeletal = false);
 
 /// <summary>
 /// Builds the PythonScriptCommandlet script (UFMT-style UE Python import) that imports every
 /// prepared raw asset into /Game/OnyxCooked/... and applies the properties from the raw editor.
+/// Property errors are collected and fail the import with a clear message instead of being hidden.
 /// </summary>
 public static class RawImportScriptBuilder
 {
@@ -26,6 +28,7 @@ public static class RawImportScriptBuilder
             kind = item.Kind.ToString(),
             contentPath = item.ContentPath,
             sourceFile = item.SourceFile,
+            skeletal = item.Skeletal,
             properties = PropertyMap(item.Properties),
         }), new JsonSerializerOptions
         {
@@ -41,53 +44,129 @@ public static class RawImportScriptBuilder
         builder.AppendLine();
         builder.AppendLine("ITEMS = json.loads(" + PyString(json) + ")");
         builder.AppendLine();
-        builder.AppendLine("def apply_common(asset, props):");
-        builder.AppendLine("    for key in ('srgb', 'lod_bias', 'never_stream', 'looping', 'volume', 'pitch', 'streaming'):");
+        builder.AppendLine("def resolve_enum(enum_names, token):");
+        builder.AppendLine("    enum_type = None");
+        builder.AppendLine("    for enum_name in enum_names:");
+        builder.AppendLine("        enum_type = getattr(unreal, enum_name, None)");
+        builder.AppendLine("        if enum_type is not None:");
+        builder.AppendLine("            break");
+        builder.AppendLine("    if enum_type is None:");
+        builder.AppendLine("        raise RuntimeError('Unreal Python enum not found: ' + '/'.join(enum_names))");
+        builder.AppendLine("    if hasattr(enum_type, token):");
+        builder.AppendLine("        return getattr(enum_type, token)");
+        builder.AppendLine("    target = token.replace('_', '').lower()");
+        builder.AppendLine("    for member in dir(enum_type):");
+        builder.AppendLine("        if not member.startswith('_') and member.replace('_', '').lower() == target:");
+        builder.AppendLine("            return getattr(enum_type, member)");
+        builder.AppendLine("    available = [m for m in dir(enum_type) if not m.startswith('_')]");
+        builder.AppendLine("    raise RuntimeError('Unreal enum %s has no value %s (available: %s)' % (getattr(enum_type, '__name__', '/'.join(enum_names)), token, ', '.join(available)))");
+        builder.AppendLine();
+        builder.AppendLine("def apply_property(asset, prop, value, failures):");
+        builder.AppendLine("    try:");
+        builder.AppendLine("        asset.set_editor_property(prop, value)");
+        builder.AppendLine("        actual = asset.get_editor_property(prop)");
+        builder.AppendLine("    except Exception as exc:");
+        builder.AppendLine("        failures.append('%s=%s: %s' % (prop, value, exc))");
+        builder.AppendLine("        return");
+        builder.AppendLine("    try:");
+        builder.AppendLine("        if isinstance(value, bool):");
+        builder.AppendLine("            if bool(actual) != value:");
+        builder.AppendLine("                failures.append('%s readback %s != %s' % (prop, actual, value))");
+        builder.AppendLine("        elif isinstance(value, float):");
+        builder.AppendLine("            if abs(float(actual) - value) > 0.0001:");
+        builder.AppendLine("                failures.append('%s readback %s != %s' % (prop, actual, value))");
+        builder.AppendLine("        elif actual != value:");
+        builder.AppendLine("            failures.append('%s readback %s != %s' % (prop, actual, value))");
+        builder.AppendLine("    except Exception:");
+        builder.AppendLine("        pass");
+        builder.AppendLine();
+        builder.AppendLine("def apply_texture(asset, props, failures):");
+        builder.AppendLine("    enums = (");
+        builder.AppendLine("        ('compression_settings', ('TextureCompressionSettings',), 'compression'),");
+        builder.AppendLine("        ('filter', ('TextureFilter',), 'filter'),");
+        builder.AppendLine("        ('mip_gen_settings', ('TextureMipGenSettings',), 'mip_gen_settings'),");
+        builder.AppendLine("        ('lod_group', ('TextureGroup',), 'texture_group'),");
+        builder.AppendLine("    )");
+        builder.AppendLine("    for prop, enum_names, key in enums:");
+        builder.AppendLine("        token = props.get(key)");
+        builder.AppendLine("        if not token:");
+        builder.AppendLine("            continue");
+        builder.AppendLine("        try:");
+        builder.AppendLine("            value = resolve_enum(enum_names, token)");
+        builder.AppendLine("        except Exception as exc:");
+        builder.AppendLine("            failures.append('%s=%s: %s' % (key, token, exc))");
+        builder.AppendLine("            continue");
+        builder.AppendLine("        apply_property(asset, prop, value, failures)");
+        builder.AppendLine("    for key, prop in (('srgb', 'srgb'), ('lod_bias', 'lod_bias'), ('never_stream', 'never_stream')):");
+        builder.AppendLine("        value = props.get(key)");
+        builder.AppendLine("        if value is not None:");
+        builder.AppendLine("            apply_property(asset, prop, value, failures)");
+        builder.AppendLine();
+        builder.AppendLine("def apply_sound(asset, props, failures):");
+        builder.AppendLine("    for key, prop in (('volume', 'volume'), ('pitch', 'pitch'), ('looping', 'looping')):");
+        builder.AppendLine("        value = props.get(key)");
+        builder.AppendLine("        if value is not None:");
+        builder.AppendLine("            apply_property(asset, prop, value, failures)");
+        builder.AppendLine("    token = props.get('loading_behavior')");
+        builder.AppendLine("    if token:");
+        builder.AppendLine("        try:");
+        builder.AppendLine("            behavior = resolve_enum(('SoundWaveLoadingBehavior',), token)");
+        builder.AppendLine("        except Exception as exc:");
+        builder.AppendLine("            failures.append('loading_behavior=%s: %s' % (token, exc))");
+        builder.AppendLine("        else:");
+        builder.AppendLine("            apply_property(asset, 'loading_behavior', behavior, failures)");
+        builder.AppendLine();
+        builder.AppendLine("def apply_static_mesh_options(options, props, failures):");
+        builder.AppendLine("    try:");
+        builder.AppendLine("        data = options.get_editor_property('static_mesh_import_data')");
+        builder.AppendLine("        if data is None:");
+        builder.AppendLine("            data = unreal.FbxStaticMeshImportData()");
+        builder.AppendLine("    except Exception as exc:");
+        builder.AppendLine("        failures.append('static_mesh_import_data: %s' % exc)");
+        builder.AppendLine("        return");
+        builder.AppendLine("    for key in ('combine_meshes', 'generate_lightmap_u_vs'):");
         builder.AppendLine("        value = props.get(key)");
         builder.AppendLine("        if value is None:");
         builder.AppendLine("            continue");
         builder.AppendLine("        try:");
-        builder.AppendLine("            asset.set_editor_property(key, value)");
+        builder.AppendLine("            data.set_editor_property(key, bool(value))");
+        builder.AppendLine("            if bool(data.get_editor_property(key)) != bool(value):");
+        builder.AppendLine("                failures.append('%s readback mismatch' % key)");
         builder.AppendLine("        except Exception as exc:");
-        builder.AppendLine("            unreal.log_warning('Onyx property %s not applied: %s' % (key, exc))");
+        builder.AppendLine("            failures.append('%s: %s' % (key, exc))");
+        builder.AppendLine("    try:");
+        builder.AppendLine("        options.set_editor_property('static_mesh_import_data', data)");
+        builder.AppendLine("    except Exception as exc:");
+        builder.AppendLine("        failures.append('static_mesh_import_data assign: %s' % exc)");
         builder.AppendLine();
-        builder.AppendLine("def apply_texture(asset, props):");
-        builder.AppendLine("    enums = (");
-        builder.AppendLine("        ('compression', 'TextureCompressionSettings', 'TC_'),");
-        builder.AppendLine("        ('filter', 'TextureFilter', 'TF_'),");
-        builder.AppendLine("        ('mip_gen_settings', 'TextureMipGenSettings', 'TMGS_'),");
-        builder.AppendLine("        ('texture_group', 'TextureGroup', 'TEXTUREGROUP_'),");
-        builder.AppendLine("    )");
-        builder.AppendLine("    for key, enum_name, prefix in enums:");
-        builder.AppendLine("        value = props.get(key)");
-        builder.AppendLine("        if not value:");
-        builder.AppendLine("            continue");
-        builder.AppendLine("        try:");
-        builder.AppendLine("            asset.set_editor_property(key, getattr(unreal, enum_name)[value])");
-        builder.AppendLine("        except Exception as exc:");
-        builder.AppendLine("            unreal.log_warning('Onyx texture property %s=%s not applied: %s' % (key, value, exc))");
-        builder.AppendLine();
-        builder.AppendLine("def apply_sound(asset, props):");
-        builder.AppendLine("    if props.get('sound_compression'):");
-        builder.AppendLine("        try:");
-        builder.AppendLine("            asset.set_editor_property('sound_compression_quality', 60)");
-        builder.AppendLine("        except Exception:");
-        builder.AppendLine("            pass");
-        builder.AppendLine("    if props.get('loading_behavior'):");
-        builder.AppendLine("        try:");
-        builder.AppendLine("            asset.set_editor_property('loading_behavior', getattr(unreal.SoundLoadingBehavior, props['loading_behavior']))");
-        builder.AppendLine("        except Exception as exc:");
-        builder.AppendLine("            unreal.log_warning('Onyx sound property loading_behavior not applied: %s' % exc)");
-        builder.AppendLine();
-        builder.AppendLine("def apply_mesh(asset, props):");
-        builder.AppendLine("    for key in ('generate_lightmap_u_vs', 'import_materials'):");
-        builder.AppendLine("        pass");
-        builder.AppendLine("    if props.get('import_materials') is False:");
-        builder.AppendLine("        unreal.log('Onyx: materials disabled for %s' % asset.get_name())");
+        builder.AppendLine("def apply_mesh(asset, props, failures, skeletal):");
+        builder.AppendLine("    if skeletal:");
+        builder.AppendLine("        return");
+        builder.AppendLine("    collision = props.get('collision')");
+        builder.AppendLine("    if not collision or collision == 'Default':");
+        builder.AppendLine("        return");
+        builder.AppendLine("    flags = {");
+        builder.AppendLine("        'SimpleAndComplex': 'CTF_USE_SIMPLE_AND_COMPLEX',");
+        builder.AppendLine("        'UseSimpleAsComplex': 'CTF_USE_SIMPLE_AS_COMPLEX',");
+        builder.AppendLine("        'UseComplexAsSimple': 'CTF_USE_COMPLEX_AS_SIMPLE',");
+        builder.AppendLine("    }");
+        builder.AppendLine("    token = flags.get(collision)");
+        builder.AppendLine("    if token is None:");
+        builder.AppendLine("        failures.append('collision=%s is not supported' % collision)");
+        builder.AppendLine("        return");
+        builder.AppendLine("    try:");
+        builder.AppendLine("        flag = resolve_enum(('CollisionTraceFlag',), token)");
+        builder.AppendLine("        body = asset.get_editor_property('body_setup')");
+        builder.AppendLine("        if body is None:");
+        builder.AppendLine("            raise RuntimeError('body_setup is None')");
+        builder.AppendLine("        body.set_editor_property('collision_trace_flag', flag)");
+        builder.AppendLine("    except Exception as exc:");
+        builder.AppendLine("        failures.append('collision=%s: %s' % (collision, exc))");
         builder.AppendLine();
         builder.AppendLine("def import_item(entry):");
         builder.AppendLine("    content_path = entry['contentPath']");
         builder.AppendLine("    package_path, asset_name = content_path.rsplit('/', 1)");
+        builder.AppendLine("    props = entry['properties']");
         builder.AppendLine("    task = unreal.AssetImportTask()");
         builder.AppendLine("    task.filename = entry['sourceFile']");
         builder.AppendLine("    task.destination_path = package_path");
@@ -95,20 +174,29 @@ public static class RawImportScriptBuilder
         builder.AppendLine("    task.automated = True");
         builder.AppendLine("    task.replace_existing = True");
         builder.AppendLine("    task.save = True");
+        builder.AppendLine("    skeletal = bool(entry.get('skeletal'))");
         builder.AppendLine("    if entry['kind'] == 'Mesh':");
+        builder.AppendLine("        failures = []");
         builder.AppendLine("        try:");
         builder.AppendLine("            options = unreal.FbxImportUI()");
         builder.AppendLine("            options.import_mesh = True");
-        builder.AppendLine("            options.import_as_skeletal = entry['sourceFile'].lower().endswith('.fbx') and entry.get('skeletal') is True");
-        builder.AppendLine("            options.import_materials = bool(entry['properties'].get('import_materials', True))");
+        builder.AppendLine("            options.import_as_skeletal = skeletal");
+        builder.AppendLine("            options.import_animations = False");
+        builder.AppendLine("            options.import_materials = bool(props.get('import_materials', True))");
         builder.AppendLine("            options.import_textures = False");
-        builder.AppendLine("            options.mesh_type_to_import = unreal.FBXImportType.FBXIT_STATIC_MESH");
-        builder.AppendLine("            scale = entry['properties'].get('import_scale')");
+        builder.AppendLine("            if skeletal:");
+        builder.AppendLine("                options.mesh_type_to_import = getattr(unreal.FBXImportType, 'FBXIT_SKELETAL_MESH')");
+        builder.AppendLine("            else:");
+        builder.AppendLine("                options.mesh_type_to_import = getattr(unreal.FBXImportType, 'FBXIT_STATIC_MESH')");
+        builder.AppendLine("                apply_static_mesh_options(options, props, failures)");
+        builder.AppendLine("            scale = props.get('import_scale')");
         builder.AppendLine("            if scale:");
         builder.AppendLine("                options.set_editor_property('import_uniform_scale', float(scale))");
         builder.AppendLine("            task.options = options");
         builder.AppendLine("        except Exception as exc:");
-        builder.AppendLine("            unreal.log_warning('Onyx mesh import options skipped: %s' % exc)");
+        builder.AppendLine("            failures.append('mesh import options: %s' % exc)");
+        builder.AppendLine("        if failures:");
+        builder.AppendLine("            raise RuntimeError('Mesh import options failed: ' + '; '.join(failures))");
         builder.AppendLine("    unreal.AssetToolsHelpers.get_asset_tools().import_asset_tasks([task])");
         builder.AppendLine("    imported = list(task.get_editor_property('imported_object_paths'))");
         builder.AppendLine("    if not imported:");
@@ -116,14 +204,15 @@ public static class RawImportScriptBuilder
         builder.AppendLine("    asset = unreal.EditorAssetLibrary.load_asset(content_path) or unreal.load_asset(content_path)");
         builder.AppendLine("    if asset is None:");
         builder.AppendLine("        raise RuntimeError('Imported asset cannot be loaded: ' + content_path)");
-        builder.AppendLine("    props = entry['properties']");
-        builder.AppendLine("    apply_common(asset, props)");
+        builder.AppendLine("    failures = []");
         builder.AppendLine("    if entry['kind'] == 'Texture':");
-        builder.AppendLine("        apply_texture(asset, props)");
+        builder.AppendLine("        apply_texture(asset, props, failures)");
         builder.AppendLine("    elif entry['kind'] == 'Sound':");
-        builder.AppendLine("        apply_sound(asset, props)");
+        builder.AppendLine("        apply_sound(asset, props, failures)");
         builder.AppendLine("    elif entry['kind'] == 'Mesh':");
-        builder.AppendLine("        apply_mesh(asset, props)");
+        builder.AppendLine("        apply_mesh(asset, props, failures, skeletal)");
+        builder.AppendLine("    if failures:");
+        builder.AppendLine("        raise RuntimeError('Editor properties were not applied: ' + '; '.join(failures))");
         builder.AppendLine("    unreal.EditorAssetLibrary.save_asset(content_path, only_if_is_dirty=False)");
         builder.AppendLine("    unreal.log('ONYX_IMPORT_OK ' + content_path)");
         builder.AppendLine();
@@ -157,14 +246,11 @@ public static class RawImportScriptBuilder
         ["volume"] = properties.Volume,
         ["pitch"] = properties.Pitch,
         ["looping"] = properties.Looping,
-        ["sound_compression"] = properties.SoundCompression,
-        ["streaming"] = properties.Streaming,
         ["loading_behavior"] = properties.LoadingBehavior,
         ["import_scale"] = properties.ImportScale,
         ["combine_meshes"] = properties.CombineMeshes,
         ["import_materials"] = properties.ImportMaterials,
         ["collision"] = properties.Collision,
-        ["lod_count"] = properties.LodCount,
         ["generate_lightmap_u_vs"] = properties.GenerateLightmapUvs,
     };
 

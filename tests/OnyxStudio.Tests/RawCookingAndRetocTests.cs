@@ -181,18 +181,14 @@ public sealed class RawCookingAndRetocTests
         properties.Volume = 0.65;
         properties.Pitch = 1.25;
         properties.Looping = true;
-        properties.Streaming = true;
-        properties.SoundCompression = "ADPCM";
-        properties.LoadingBehavior = "LOAD_STREAM";
+        properties.LoadingBehavior = "LOAD_ON_DEMAND";
         var saved = editor.Save(document, properties);
         Assert.True(File.Exists(saved.SidecarPath));
         var reopened = editor.Open(source);
         Assert.Equal(0.65, reopened.Properties.Volume!.Value, 3);
         Assert.Equal(1.25, reopened.Properties.Pitch!.Value, 3);
         Assert.True(reopened.Properties.Looping);
-        Assert.True(reopened.Properties.Streaming);
-        Assert.Equal("ADPCM", reopened.Properties.SoundCompression);
-        Assert.Equal("LOAD_STREAM", reopened.Properties.LoadingBehavior);
+        Assert.Equal("LOAD_ON_DEMAND", reopened.Properties.LoadingBehavior);
 
         var replacement = WriteWav(Path.Combine(temp.Root, "S_Short.wav"), 0.25, 220);
         var replaceProps = reopened.Properties.Clone();
@@ -221,14 +217,16 @@ public sealed class RawCookingAndRetocTests
         var properties = document.Properties.Clone();
         properties.ImportScale = 2.5;
         properties.Collision = "UseSimpleAsComplex";
-        properties.LodCount = 3;
+        properties.CombineMeshes = false;
         properties.ImportMaterials = false;
+        properties.GenerateLightmapUvs = false;
         var saved = editor.Save(document, properties);
         var reopened = editor.Open(saved.FilePath);
         Assert.Equal(2.5, reopened.Properties.ImportScale!.Value, 3);
         Assert.Equal("UseSimpleAsComplex", reopened.Properties.Collision);
-        Assert.Equal(3, reopened.Properties.LodCount);
+        Assert.False(reopened.Properties.CombineMeshes);
         Assert.False(reopened.Properties.ImportMaterials);
+        Assert.False(reopened.Properties.GenerateLightmapUvs);
     }
 
     [Fact]
@@ -253,15 +251,23 @@ public sealed class RawCookingAndRetocTests
             RawAssetKind.Sound,
             "/Game/OnyxCooked/Sounds/S_Test",
             @"C:\stage\S_Test.wav",
-            new RawAssetProperties { Volume = 0.5, Pitch = 1.25, Looping = true, LoadingBehavior = "LOAD_STREAM" });
+            new RawAssetProperties { Volume = 0.5, Pitch = 1.25, Looping = true, LoadingBehavior = "LOAD_ON_DEMAND" });
+        var mesh = new RawImportItem(
+            "SK_Test",
+            RawAssetKind.Mesh,
+            "/Game/OnyxCooked/Meshes/SK_Test",
+            @"C:\stage\SK_Test.fbx",
+            new RawAssetProperties { ImportScale = 0.5, CombineMeshes = false, GenerateLightmapUvs = false, Collision = "UseSimpleAsComplex" },
+            Skeletal: true);
 
-        var script = RawImportScriptBuilder.Build([texture, sound]);
+        var script = RawImportScriptBuilder.Build([texture, sound, mesh]);
 
         Assert.Contains("import unreal", script);
         Assert.Contains("unreal.AssetImportTask()", script);
         Assert.Contains("PythonScriptCommandlet", script);
         Assert.Contains("/Game/OnyxCooked/Textures/T_Test", script);
         Assert.Contains("/Game/OnyxCooked/Sounds/S_Test", script);
+        Assert.Contains("/Game/OnyxCooked/Meshes/SK_Test", script);
         Assert.Contains("TC_BC7", script);
         Assert.Contains("TF_NEAREST", script);
         Assert.Contains("TMGS_NO_MIPMAPS", script);
@@ -269,6 +275,108 @@ public sealed class RawCookingAndRetocTests
         Assert.Contains("\\\"kind\\\":\\\"Texture\\\"", script);
         Assert.Contains("\\\"looping\\\":true", script);
         Assert.Contains("ONYX_IMPORT_DONE", script);
+        // Real UE4.26 Python property names and enum resolvers (case-insensitive for TC_ / TEXTUREGROUP_ tokens).
+        Assert.Contains("'compression_settings'", script);
+        Assert.Contains("'lod_group'", script);
+        Assert.Contains("'mip_gen_settings'", script);
+        Assert.Contains("'filter'", script);
+        Assert.Contains("TextureCompressionSettings", script);
+        Assert.Contains("TextureGroup", script);
+        Assert.Contains("SoundWaveLoadingBehavior", script);
+        Assert.Contains("'loading_behavior'", script);
+        Assert.Contains("static_mesh_import_data", script);
+        Assert.Contains("'combine_meshes'", script);
+        Assert.Contains("'generate_lightmap_u_vs'", script);
+        Assert.Contains("CollisionTraceFlag", script);
+        Assert.Contains("'body_setup'", script);
+        Assert.Contains("import_as_skeletal", script);
+        Assert.Contains("FBXIT_SKELETAL_MESH", script);
+        Assert.Contains("Editor properties were not applied", script);
+        Assert.DoesNotContain("sound_compression_quality", script);
+        Assert.DoesNotContain("apply_common", script);
+    }
+
+    [Fact]
+    public void RawAssetEditor_JpgAndTga_DeriveFormatFromExtensionAndKeepItOnSave()
+    {
+        using var temp = new TempDir("raw-formats");
+        var editor = new RawAssetEditor(Path.Combine(temp.Root, "previews"));
+        var jpg = Path.Combine(temp.Root, "T_Photo.jpg");
+        using (var image = new MagickImage(MagickColors.Orange, 12, 8))
+        {
+            image.Format = MagickFormat.Jpeg;
+            image.Write(jpg);
+        }
+
+        var jpgDocument = editor.Open(jpg);
+        Assert.Equal("JPG", jpgDocument.Properties.TextureFormat);
+        var jpgSaved = editor.Save(jpgDocument, jpgDocument.Properties.Clone());
+        Assert.Equal(jpg, jpgSaved.FilePath);
+        Assert.Equal("JPG", jpgSaved.Properties.TextureFormat);
+        Assert.True(File.Exists(jpg));
+        Assert.Equal("JPG", editor.Open(jpg).Properties.TextureFormat);
+
+        var tga = Path.Combine(temp.Root, "T_Icon.tga");
+        using (var image = new MagickImage(MagickColors.Teal, 10, 10))
+        {
+            image.Format = MagickFormat.Tga;
+            image.Write(tga);
+        }
+
+        var tgaDocument = editor.Open(tga);
+        Assert.Equal("TGA", tgaDocument.Properties.TextureFormat);
+        var tgaSaved = editor.Save(tgaDocument, tgaDocument.Properties.Clone());
+        Assert.Equal(tga, tgaSaved.FilePath);
+        Assert.Equal("TGA", tgaSaved.Properties.TextureFormat);
+        Assert.False(File.Exists(Path.Combine(temp.Root, "T_Icon.png")));
+    }
+
+    [Fact]
+    public async Task RawCookPipeline_PsaFile_IsRejectedWithClearMessage()
+    {
+        using var temp = new TempDir("raw-psa");
+        var raw = Path.Combine(temp.Root, "raw");
+        Directory.CreateDirectory(raw);
+        File.WriteAllBytes(Path.Combine(raw, "A_Run.psa"), [1, 2, 3]);
+        var project = Path.Combine(temp.Root, "proj");
+        Directory.CreateDirectory(Path.Combine(project, "Content"));
+        var uproject = Path.Combine(project, "Game.uproject");
+        File.WriteAllText(uproject, "{}");
+        var editor = Path.Combine(temp.Root, "UnrealEditor-Cmd.exe");
+        File.WriteAllText(editor, "stub");
+        Assert.False(RawAssetEditor.IsSupportedAssetFile(Path.Combine(raw, "A_Run.psa")));
+
+        var pipeline = new RawAssetCookPipeline(new FakeProcessRunner(), (request, _, _) => Task.FromResult(FakeCookResult(request.StagingRoot!, [])));
+        var exception = await Assert.ThrowsAsync<InvalidOperationException>(() => pipeline.RunAsync(new RawCookRequest
+        {
+            RawAssetsFolder = raw,
+            EditorPath = editor,
+            ProjectPath = uproject,
+            StagingRoot = Path.Combine(temp.Root, "staging"),
+            ModName = "Psa",
+        }));
+        Assert.Contains("PSA animation files are not supported", exception.Message);
+        Assert.Contains("UFMT", exception.Message);
+    }
+
+    [Fact]
+    public void RawAssetUi_ResolveRetocOutputPath_AppendsUtocForFoldersAndDefaults()
+    {
+        var staging = Path.Combine(Path.GetTempPath(), "onyx-staging");
+        Assert.Equal(Path.Combine(staging, "RetocOut", "MyRaw.utoc"), RawAssetUi.ResolveRetocOutputPath(null, staging, "MyRaw_P", forZen: true));
+        Assert.Equal(Path.Combine(staging, "RetocOut", "MyRaw.utoc"), RawAssetUi.ResolveRetocOutputPath("  ", staging, "MyRaw_P", forZen: true));
+        Assert.Equal(Path.Combine(staging, "OutDir", "MyRaw.utoc"), RawAssetUi.ResolveRetocOutputPath(Path.Combine(staging, "OutDir"), staging, "MyRaw_P", forZen: true));
+        Assert.Equal(Path.Combine(staging, "explicit.utoc"), RawAssetUi.ResolveRetocOutputPath(Path.Combine(staging, "explicit.utoc"), staging, "MyRaw_P", forZen: true));
+        Assert.Equal(Path.Combine(staging, "OutDir"), RawAssetUi.ResolveRetocOutputPath(Path.Combine(staging, "OutDir"), staging, "MyRaw_P", forZen: false));
+    }
+
+    [Fact]
+    public void IoStorePackService_BuildToZenArguments_PassesSelectedVersion()
+    {
+        var args = IoStorePackService.BuildToZenArguments("stage", "out.utoc", "UE5_1");
+        Assert.Equal(["to-zen", "--version", "UE5_1", "stage", "out.utoc"], args);
+        var fallback = IoStorePackService.BuildToZenArguments("stage", "out.utoc", null);
+        Assert.Equal(["to-zen", "--version", "UE4_26", "stage", "out.utoc"], fallback);
     }
 
     private sealed class FakeProcessRunner : IUnrealCookProcessRunner
@@ -454,6 +562,7 @@ public sealed class RawCookingAndRetocTests
             var script = File.ReadAllText(scriptPath);
             Assert.Contains("SK_Test.fbx", script);
             Assert.Contains("/Game/OnyxCooked/Meshes/SK_Test", script);
+            Assert.Contains("\\\"skeletal\\\":true", script);
             Assert.Equal(RawCookStepState.Succeeded, result.Steps.Single(step => step.Id == RawAssetCookPipeline.StepBlender).State);
             Assert.Equal("Mesh", Assert.Single(result.Assets).Kind);
         }
@@ -753,8 +862,9 @@ public sealed class RawCookingAndRetocTests
         Assert.Contains("TMGS_NO_MIPMAPS", RawAssetUi.TextureMipGenOptions);
         Assert.Contains("TEXTUREGROUP_WEAPON", RawAssetUi.TextureGroupOptions);
         Assert.Contains("PNG", RawAssetUi.TextureFormatOptions);
-        Assert.Contains("ADPCM", RawAssetUi.SoundCompressionOptions);
+        Assert.Contains("LOAD_ON_DEMAND", RawAssetUi.SoundLoadingOptions);
         Assert.Contains("UseSimpleAsComplex", RawAssetUi.MeshCollisionOptions);
+        Assert.DoesNotContain("NoCollision", RawAssetUi.MeshCollisionOptions);
         Assert.Equal(new string('·', 64), RawAssetUi.ToWaveformText([], 64));
         var wave = RawAssetUi.ToWaveformText([0f, 0.25f, 0.5f, 1f, 0.1f, 0f], 6);
         Assert.Equal(6, wave.Length);

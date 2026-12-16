@@ -19,17 +19,17 @@ public sealed class RawAssetEditor
 
     private static readonly HashSet<string> TextureExtensions = new(StringComparer.OrdinalIgnoreCase)
     {
-        ".png", ".tga", ".jpg", ".jpeg", ".bmp", ".webp", ".gif", ".tif", ".tiff",
+        ".png", ".tga", ".jpg", ".jpeg", ".bmp",
     };
 
     private static readonly HashSet<string> SoundExtensions = new(StringComparer.OrdinalIgnoreCase)
     {
-        ".wav", ".ogg", ".mp3", ".flac", ".aiff", ".aif",
+        ".wav", ".ogg", ".mp3", ".flac",
     };
 
     private static readonly HashSet<string> MeshExtensions = new(StringComparer.OrdinalIgnoreCase)
     {
-        ".fbx", ".obj", ".psk", ".psa", ".gltf", ".glb",
+        ".fbx", ".obj", ".psk", ".gltf", ".glb",
     };
 
     private static readonly JsonSerializerOptions JsonOptions = new()
@@ -133,9 +133,14 @@ public sealed class RawAssetEditor
         }
 
         var kind = DetectKind(fullPath);
+        var hasSidecar = File.Exists(SidecarPathFor(fullPath));
         var sidecar = ReadSidecar(fullPath);
         var properties = RawAssetProperties.DefaultsFor(kind);
         Merge(properties, sidecar);
+        if (kind == RawAssetKind.Texture && !hasSidecar)
+        {
+            properties.TextureFormat = NormalizeTextureFormat(null, Path.GetExtension(fullPath));
+        }
 
         var assetName = MakeAssetName(Path.GetFileNameWithoutExtension(fullPath));
         var contentPath = $"/Game/OnyxCooked/{FolderFor(kind)}/{assetName}";

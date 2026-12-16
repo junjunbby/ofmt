@@ -39,7 +39,7 @@ Onyx Studio arbeitet nur mit lokalen Dateien, die du selbst bereitstellst. Origi
 | FModel | Assets aus dem 14.60-Build exportieren (`.uasset`, `.uexp`, Modelle, Texturen) | Für den Export aus dem Build |
 | UAssetGUI | Assets visuell bearbeiten, Gegenprüfung | Optional, empfohlen |
 | Blender | FBX-Export und Modellprüfung | Für Modell-Export/Prüfung |
-| retoc | IoStore-Container (`.utoc`/`.ucas`) bauen | Nur für IoStore-Ausgabe |
+| retoc | IoStore-Container (`.utoc`/`.ucas`) bauen und Legacy ↔ Zen konvertieren | Für IoStore/Zen; Classic-`.pak` ist nativ |
 | repak | Unabhängige Gegenprüfung klassischer `.pak`-Dateien | Optional; der eingebaute PakReader prüft immer |
 | UAssetAPI | Ist im Repository unter `UAssetAPI/` enthalten | Bereits dabei |
 
@@ -55,7 +55,7 @@ Die Oberflächen der Fremdwerkzeuge können je nach Version leicht anders ausseh
 4. **FModel:** Von https://fmodel.app/ (oder den Releases unter https://github.com/4sval/FModel/releases) herunterladen, entpacken und `FModel.exe` starten. In FModel unter **Settings/Directory** den Paks-Ordner deines 14.60-Builds eintragen, unter **Settings/Encryption** deinen eigenen AES-Key für 14.60 hinzufügen und FModel neu starten. Danach die Paks öffnen. Trage `FModel.exe` in Onyx Studio unter **FMODEL.EXE** ein.
 5. **UAssetGUI:** Releases von https://github.com/atenfyr/UAssetGUI/releases herunterladen, entpacken und `UAssetGUI.exe` bereitlegen. Trage sie unter **UASSETGUI.EXE** ein (optional, empfohlen).
 6. **Blender:** Von https://www.blender.org/download/ herunterladen und installieren. Die Datei `blender.exe` liegt üblicherweise unter `C:\Program Files\Blender Foundation\Blender <Version>\blender.exe`. Trage sie unter **BLENDER.EXE** ein.
-7. **retoc (nur für IoStore):** Release von https://github.com/trumank/retoc/releases herunterladen, `retoc.exe` entpacken und unter **RETOC.EXE** eintragen.
+7. **retoc (nur für IoStore/Zen):** Release von https://github.com/trumank/retoc/releases herunterladen, `retoc.exe` entpacken und unter **RETOC.EXE** eintragen; Onyx liefert retoc nicht mit aus.
 8. **repak (optional):** Release von https://github.com/trumank/repak/releases herunterladen, `repak.exe` entpacken und unter **REPAK.EXE** eintragen.
 9. **Prüfung in Onyx Studio:** Nach jedem Eintrag in **SETTINGS → PATHS & TOOLS** **BROWSE…** benutzen (Datei bzw. Ordner auswählen). Rechts neben dem Feld muss **File found** bzw. **Folder found** erscheinen. Danach **SAVE SETTINGS** drücken; erst dann sind die Pfade global gespeichert.
 
@@ -154,7 +154,7 @@ Das liest `Description`/`ShortDescription` und die Feldnamen aus den Assets und 
 
 Onyx Studio hat zwei Haupttabs: **Item Modding** (Library, Item Studio, UAsset Workbench als Unternavigation) und **Raw Assets / Cooking** (Roh-Asset-Editor, Cooking-Pipeline, retoc, gekochte Raw-Bibliothek). Alles Bisherige bleibt im Item-Modding-Tab erreichbar.
 
-Den vollständigen neuen Workflow beschreibt `docs\RAW_ASSETS_AND_RETOC.md`: Texturen/Sounds/Meshes bearbeiten, kochen, mit einem Klick in einen Item-Mod einsetzen und retoc-Container nativ bzw. gebündelt nutzen.
+Den vollständigen neuen Workflow beschreibt `docs\RAW_ASSETS_AND_RETOC.md`: Texturen/Sounds/Meshes bearbeiten, kochen, mit einem Klick in einen Item-Mod einsetzen und Container nativ (Classic `.pak`) bzw. über retoc (IoStore/Zen) nutzen.
 
 Onyx Studio startet Unreal genau wie das Referenzwerkzeug UFMT über die Kommandozeile:
 
@@ -164,7 +164,7 @@ Onyx Studio startet Unreal genau wie das Referenzwerkzeug UFMT über die Kommand
 
 Je nach Engine-Version heißt die Datei `UnrealEditor-Cmd.exe` (UE 5) oder `UE4Editor-Cmd.exe` (UE 4.26). Onyx Studio löst beide Namen auf, wenn du den Engine-Ordner einträgst, und akzeptiert auch die Datei direkt. Die Argumente danach sind identisch.
 
-**Wichtig:** Der bisherige Cook in **Item Studio** kocht das Projekt so, wie es in `Content` vorbereitet ist. Der neue Tab **Raw Assets / Cooking** importiert Rohdateien (Texturen, Sounds, Meshes) vorher über einen generierten Unreal-PythonScriptCommandlet in `/Game/OnyxCooked/...` und kocht danach dasselbe Projekt. Dafür müssen im `.uproject` das **Python Editor Script Plugin** und die **Editor Scripting Utilities** aktiviert sein; PSK/PSA braucht Blender mit PSK/PSA-Add-on.
+**Wichtig:** Der bisherige Cook in **Item Studio** kocht das Projekt so, wie es in `Content` vorbereitet ist. Der neue Tab **Raw Assets / Cooking** importiert Rohdateien (Texturen, Sounds, Meshes) vorher über einen generierten Unreal-PythonScriptCommandlet in `/Game/OnyxCooked/...` und kocht danach dasselbe Projekt. Dafür müssen im `.uproject` das **Python Editor Script Plugin** und die **Editor Scripting Utilities** aktiviert sein; PSK braucht Blender mit PSK-Add-on, `.psa` wird abgelehnt.
 
 ### 6.1 Unreal-Projekt vorbereiten
 
@@ -221,9 +221,9 @@ Ablauf und Ergebnisse:
 1. Tab **RAW ASSETS / COOKING** wählen. Links unter **RAW ASSETS FOLDER** einen Ordner wählen (oder **ADD FILES**) und **LOAD FOLDER** drücken.
 2. Ein Asset in **RAW ASSET FILES** auswählen:
    - **Textur:** Vorschau, Breite/Höhe, Dateiformat, Kompression (`TC_*`), Filter (`TF_*`), Mip-Generierung, Texture-Gruppe, sRGB, LOD-Bias, Never-Stream; **CHOOSE REPLACEMENT…** und **SAVE RAW ASSET**.
-   - **Sound:** Wellenform, Dauer, PLAY/STOP, Lautstärke, Pitch, Looping, Streaming, Kompression/Ladeverhalten, Ersetzen.
-   - **Mesh:** Statistik, Import-Scale, LOD-Anzahl, Kollision, Combine/Import-Materialien, Lightmap-UVs.
-3. Rechts unter **COOKING PIPELINE (UFMT-STYLE)** Namen und Container wählen und **COOK RAW ASSETS** drücken. Die Schritte Validate → Prepare → Blender (nur PSK/PSA) → Unreal Python Import → Unreal Cook & Package → Collect werden mit Status, Details, Fortschritt und Log angezeigt; **CANCEL** bricht ab.
+   - **Sound:** Wellenform, Dauer, PLAY/STOP, Lautstärke, Pitch, Looping, Ladeverhalten (`INHERITED`, `RETAIN_ON_LOAD`, `PRIME_ON_LOAD`, `LOAD_ON_DEMAND`, `FORCE_INLINE`), Ersetzen.
+   - **Mesh:** Statistik, Import-Scale, Kollision (`SimpleAndComplex`, `UseSimpleAsComplex`, `UseComplexAsSimple`), Combine/Import-Materialien, Lightmap-UVs; PSK wird per Blender als skeletal Mesh konvertiert.
+3. Rechts unter **COOKING PIPELINE (UFMT-STYLE)** Namen und Container wählen und **COOK RAW ASSETS** drücken. Die Schritte Validate → Prepare → Blender (nur PSK) → Unreal Python Import → Unreal Cook & Package → Collect werden mit Status, Details, Fortschritt und Log angezeigt; **CANCEL** bricht ab. Fehlerhafte Editor-Properties lassen den Python-Import mit klarer Meldung scheitern.
 4. Nach Erfolg erscheint das Asset links unter **COOKED RAW LIBRARY**. **ADD TO ITEM MOD** wechselt zu Item Studio und trägt es in **COOKED RAW ASSETS (MERGE INTO THIS ITEM MOD)** ein. Alternativ dort **INSERT** drücken. **BUILD PACKAGE** packt das Roh-Asset unter `OnyxCooked/...` mit ins Paket und schreibt es ins Manifest (`insertedRawAssets`). Die Statuszeile meldet die Übernahme; **REMOVE** nimmt es wieder heraus. Die Item-Referenzen selbst müssen im editierten Item, in einer DataTable oder per Custom-Asset auf `/Game/OnyxCooked/...` zeigen.
 5. Rechts unter **RETOC ENGINE**: **PACK** (Classic `.pak` nativ ohne retoc; IoStore über retoc), **UNPACK** (Classic nativ; `.utoc` über retoc `to-legacy` + native Extraktion), **TO LEGACY**, **TO ZEN**; Fortschritt/Meldungen stehen in Status und Log. Fehlt retoc bei IoStore/Zen, nennt die Meldung Download-Link und Classic-`.pak` als native Alternative. Alle Pfade lassen sich links unter „Engine, Blender & path settings“ bearbeiten und mit **SAVE PATHS** speichern.
 
@@ -364,7 +364,7 @@ items cook [--project <file.uproject>] [--editor <UnrealEditor-Cmd.exe>] [--stag
            [--timeout <minutes>] [--json <file>] [--dry-run] [--no-iterate] [--platform <name>]
 items pak-info|pak-list|pak-extract|pak-pack|pak-verify ...
 items retoc-info|retoc-list|retoc-verify|retoc-to-legacy|retoc-to-zen ...
-retoc info|pack|unpack|to-legacy|to-zen ...          (gebündelte retoc-Engine mit Fortschritt)
+retoc info|pack|unpack|to-legacy|to-zen ...          (native Classic-.pak-Engine + retoc-Integration für IoStore/Zen)
 raw info|list|cook|library ...                       (Raw-Assets-Editor, Cooking-Pipeline, gekochte Bibliothek)
 items open-uassetgui <file.uasset>
 items fmodel [path]
@@ -406,7 +406,7 @@ Alle Pfadoptionen fallen auf die globalen Einstellungen zurück. Fehlt ein Pfad,
 **Geprüft (Linux-Entwicklungsumgebung):**
 
 - Build von CLI und App-Stub (WinUI-Referenzen, XAML-Struktur, Code-Behind-Kompilierung); XAML-XML-Wohlgeformtheit.
-- Neue Runde: `RawCookingAndRetocTests` (15 Tests) für Textur-/Sound-/Mesh-Editor, Import-Skript, Cooking-Schritte mit Fake-Runnern inkl. Blender, Validierung, Abbruch, Raw-Asset-Einsetzen in Staging/Manifest/Pak, fehlende Dateien, native Classic-`.pak`-Retoc-Pfade, IoStore-Fehler ohne retoc, Zwei-Tab-Zuordnung und XAML-/Code-Behind-Verdrahtung.
+- Neue Runde: `RawCookingAndRetocTests` (19 Tests) für Textur-/Sound-/Mesh-Editor inkl. JPG/TGA-Formaterkennung, Import-Skript mit echten UE-Property-Namen, Cooking-Schritte mit Fake-Runnern inkl. Blender, Validierung inkl. PSA-Ablehnung, Abbruch, Raw-Asset-Einsetzen in Staging/Manifest/Pak, fehlende Dateien, native Classic-`.pak`-Retoc-Pfade, Retoc-Ausgabepfad und IoStore-Version, IoStore-Fehler ohne retoc, Zwei-Tab-Zuordnung und XAML-/Code-Behind-Verdrahtung.
 - Unit- und Integrationstests für Cooking-Kommandozeile, Fehlerfälle mit injizierbarem Prozess-Runner, Staging/Pak/Deploy mit Fake-Cook-Ausgabe, Pfad-Settings, DataTable-Schema/Anlage/Verknüpfung, Beschreibungs-Extraktion, UI-Settings-Logik, UAsset-Workbench (Editieren, Speichern, DataTables, JSON, neue Typen, Replace all references, Map-Overrides, Zwischenablage, Undo/Redo, Container-Baum, `.usmap`-Patcher, freundliche Fehler, große Tabelle 120×3) und Quell-Asserts für die App-Verdrahtung.
 - Runde-8-Tests: `DataTableToolsTests` (CSV/JSON, Validierung, Spalten/Zeilen), `DiffBatchTests` (Diff, changed-only, Batch-Replace), `UiLogicTests` (Expansion, Undo-Historie, Auswahl/Clipboard-Ziel, Filter, Refresh-Pläne), `HardeningTests` (kaputte/abgeschnittene Assets, Zähler, UTF-8, Tiefe, Pfad-Ausbruch, Fuzz), `PerformanceTests` (1.000/5.000 Zeilen × 13 Spalten), `PropertyTypeCatalogTests`, `RealisticFixtureTests` (Map/Struct/SoftObjectPath/FieldPath/Delegate/RawStruct/StringTableEntry/AssetObject), `UsmapToolsTests` (synthetische Mappings, Vergleich, Asset-Prüfung), `UndoDeltaTests`.
 - CLI-Läufe mit Fixtures: `selftest` (16/16, inkl. CSV/JSON-Import/-Export, Validierung, Diff, Batch-Replace, `.usmap`-Vergleich/-Prüfung und Guard-Fehlerfälle), `items cook --dry-run`, `items descriptions`, `items create-table`, `items link-table`, `items build`, `asset`-Befehle.

@@ -27,16 +27,14 @@ public static class RawAssetUi
         "TEXTUREGROUP_EFFECTS", "TEXTUREGROUP_SKYBOX",
     ];
 
-    public static readonly IReadOnlyList<string> SoundCompressionOptions = ["BinkAudio", "ADPCM", "PCM", "OGG_VORBIS"];
-
     public static readonly IReadOnlyList<string> SoundLoadingOptions =
     [
-        "LOAD_DEFAULT", "LOAD_LAZY", "LOAD_STREAM", "LOAD_STREAMING",
+        "INHERITED", "RETAIN_ON_LOAD", "PRIME_ON_LOAD", "LOAD_ON_DEMAND", "FORCE_INLINE",
     ];
 
     public static readonly IReadOnlyList<string> MeshCollisionOptions =
     [
-        "Default", "SimpleAndComplex", "UseSimpleAsComplex", "UseComplexAsSimple", "NoCollision",
+        "Default", "SimpleAndComplex", "UseSimpleAsComplex", "UseComplexAsSimple",
     ];
 
     private const string Blocks = " ▁▂▃▄▅▆▇█";
@@ -65,6 +63,45 @@ public static class RawAssetUi
         }
 
         return builder.ToString();
+    }
+
+    /// <summary>
+    /// Resolves the retoc output path: for to-zen it must end in .utoc; a folder or empty value
+    /// gets the pak base name appended. For unpack/to-legacy a plain folder is returned.
+    /// </summary>
+    public static string ResolveRetocOutputPath(string? output, string stagingRoot, string pakBaseName, bool forZen)
+    {
+        var cleaned = (output ?? string.Empty).Trim().Trim('"');
+        var baseName = string.IsNullOrWhiteSpace(pakBaseName) ? "OnyxRaw" : pakBaseName.Trim();
+        if (baseName.EndsWith("_P", StringComparison.OrdinalIgnoreCase))
+        {
+            baseName = baseName[..^2];
+        }
+
+        if (string.IsNullOrWhiteSpace(cleaned))
+        {
+            var fallback = Path.Combine(stagingRoot, forZen ? "RetocOut" : "RetocOut");
+            return forZen ? Path.Combine(fallback, baseName + ".utoc") : fallback;
+        }
+
+        if (!forZen)
+        {
+            return cleaned;
+        }
+
+        if (cleaned.EndsWith(".utoc", StringComparison.OrdinalIgnoreCase) && !Directory.Exists(cleaned))
+        {
+            return cleaned;
+        }
+
+        var looksLikeFile = cleaned.EndsWith(".utoc", StringComparison.OrdinalIgnoreCase) ||
+                            (Path.HasExtension(cleaned) && !Directory.Exists(cleaned) && !cleaned.EndsWith(Path.DirectorySeparatorChar) && !cleaned.EndsWith(Path.AltDirectorySeparatorChar));
+        if (looksLikeFile && !Directory.Exists(cleaned))
+        {
+            return Path.HasExtension(cleaned) ? cleaned : Path.Combine(cleaned, baseName + ".utoc");
+        }
+
+        return Path.Combine(cleaned, baseName + ".utoc");
     }
 
     public static string FormatDuration(double seconds) =>

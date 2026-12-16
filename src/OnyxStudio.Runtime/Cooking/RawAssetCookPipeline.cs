@@ -105,7 +105,7 @@ public sealed class RawAssetCookPipeline
         {
             new(StepValidate, "Validate paths & raw assets", RawCookStepState.Pending, string.Empty),
             new(StepPrepare, "Prepare staging & import script", RawCookStepState.Pending, string.Empty),
-            new(StepBlender, "Blender PSK/PSA → FBX", RawCookStepState.Pending, string.Empty),
+            new(StepBlender, "Blender PSK → FBX", RawCookStepState.Pending, string.Empty),
             new(StepImport, "Unreal Python import into project", RawCookStepState.Pending, string.Empty),
             new(StepCook, "Unreal cook & package", RawCookStepState.Pending, string.Empty),
             new(StepCollect, "Collect cooked assets into library", RawCookStepState.Pending, string.Empty),
@@ -151,6 +151,16 @@ public sealed class RawAssetCookPipeline
                 throw new DirectoryNotFoundException($"Raw assets folder not found: {rawFolder}");
             }
 
+            var psaFiles = Directory.EnumerateFiles(rawFolder, "*.psa", SearchOption.AllDirectories)
+                .OrderBy(path => path, StringComparer.OrdinalIgnoreCase)
+                .ToList();
+            if (psaFiles.Count > 0)
+            {
+                throw new InvalidOperationException(
+                    $"PSA animation files are not supported by the Onyx cooking pipeline yet: {string.Join(", ", psaFiles.Select(Path.GetFileName))}. " +
+                    "Onyx currently creates textures, sounds and meshes (FBX/OBJ/PSK); AnimSequence/AnimMontage creation is not implemented. Remove the PSA files or convert animations with UFMT.");
+            }
+
             var assetFiles = Directory.EnumerateFiles(rawFolder, "*", SearchOption.AllDirectories)
                 .Where(RawAssetEditor.IsSupportedAssetFile)
                 .OrderBy(path => path, StringComparer.OrdinalIgnoreCase)
@@ -158,7 +168,7 @@ public sealed class RawAssetCookPipeline
             if (assetFiles.Count == 0)
             {
                 throw new InvalidOperationException(
-                    $"No supported raw assets found in {rawFolder}. Supported: PNG/TGA/JPG textures, WAV/OGG/MP3 sounds, FBX/OBJ/PSK/PSA meshes.");
+                    $"No supported raw assets found in {rawFolder}. Supported: PNG/TGA/JPG/BMP textures, WAV/OGG/MP3/FLAC sounds, FBX/OBJ/PSK/GLB/glTF meshes.");
             }
 
             var documents = assetFiles.Select(path => _editor.Open(path)).ToList();
@@ -172,8 +182,7 @@ public sealed class RawAssetCookPipeline
             }
 
             var needsBlender = documents.Any(document =>
-                Path.GetExtension(document.FilePath).Equals(".psk", StringComparison.OrdinalIgnoreCase) ||
-                Path.GetExtension(document.FilePath).Equals(".psa", StringComparison.OrdinalIgnoreCase));
+                Path.GetExtension(document.FilePath).Equals(".psk", StringComparison.OrdinalIgnoreCase));
             string? blenderPath = null;
             if (needsBlender)
             {
@@ -219,10 +228,9 @@ public sealed class RawAssetCookPipeline
 
                 importItems.Add(new RawImportItem(document.AssetName, document.Kind, document.ContentPath, target, document.Properties));
                 if (document.Kind == RawAssetKind.Mesh &&
-                    (Path.GetExtension(document.FilePath).Equals(".psk", StringComparison.OrdinalIgnoreCase) ||
-                     Path.GetExtension(document.FilePath).Equals(".psa", StringComparison.OrdinalIgnoreCase)))
+                    Path.GetExtension(document.FilePath).Equals(".psk", StringComparison.OrdinalIgnoreCase))
                 {
-                    warnings.Add($"{targetName}: PSK/PSA conversion needs the Blender PSK/PSA add-on (same add-on UFMT uses). If Blender reports a missing operator, install it in Blender.");
+                    warnings.Add($"{targetName}: PSK conversion needs the Blender PSK add-on (same add-on UFMT uses). If Blender reports a missing operator, install it in Blender.");
                 }
             }
 
@@ -232,16 +240,16 @@ public sealed class RawAssetCookPipeline
                 new UTF8Encoding(false));
             Report(StepPrepare, RawCookStepState.Succeeded, 24, $"Prepared {importItems.Count} asset(s) in {preparedDirectory}");
 
-            // 3. Blender: PSK/PSA -> FBX (skipped when no PSK/PSA is present).
+            // 3. Blender: PSK -> FBX (skipped when no PSK is present).
             var finalItems = new List<RawImportItem>();
             if (!needsBlender)
             {
-                Report(StepBlender, RawCookStepState.Skipped, 30, "No PSK/PSA files — Blender conversion skipped.");
+                Report(StepBlender, RawCookStepState.Skipped, 30, "No PSK files — Blender conversion skipped.");
                 finalItems.AddRange(importItems);
             }
             else
             {
-                Report(StepBlender, RawCookStepState.Running, 28, "Converting PSK/PSA files to FBX with Blender…");
+                Report(StepBlender, RawCookStepState.Running, 28, "Converting PSK files to FBX with Blender…");
                 var convertedDirectory = Path.Combine(preparedDirectory, "Converted");
                 Directory.CreateDirectory(convertedDirectory);
                 var convertedCount = 0;
@@ -251,8 +259,7 @@ public sealed class RawAssetCookPipeline
                 {
                     cancellationToken.ThrowIfCancellationRequested();
                     var extension = Path.GetExtension(item.SourceFile);
-                    if (!extension.Equals(".psk", StringComparison.OrdinalIgnoreCase) &&
-                        !extension.Equals(".psa", StringComparison.OrdinalIgnoreCase))
+                    if (!extension.Equals(".psk", StringComparison.OrdinalIgnoreCase))
                     {
                         finalItems.Add(item);
                         continue;
@@ -270,15 +277,15 @@ public sealed class RawAssetCookPipeline
                     if (!result.Succeeded || !File.Exists(fbxPath))
                     {
                         throw new InvalidOperationException(
-                            $"Blender PSK/PSA conversion failed for {Path.GetFileName(item.SourceFile)} (exit {result.ExitCode}). " +
-                            "Install the Blender PSK/PSA add-on or convert the mesh to FBX manually. " + Tail(result.OutputLines));
+                            $"Blender PSK conversion failed for {Path.GetFileName(item.SourceFile)} (exit {result.ExitCode}). " +
+                            "Install the Blender PSK add-on or convert the mesh to FBX manually. " + Tail(result.OutputLines));
                     }
 
-                    finalItems.Add(item with { SourceFile = fbxPath });
+                    finalItems.Add(item with { SourceFile = fbxPath, Skeletal = true });
                     convertedCount++;
                 }
 
-                Report(StepBlender, RawCookStepState.Succeeded, 38, $"Converted {convertedCount} PSK/PSA file(s) to FBX");
+                Report(StepBlender, RawCookStepState.Succeeded, 38, $"Converted {convertedCount} PSK file(s) to FBX");
             }
 
             // 4. Unreal Python import.
@@ -375,6 +382,28 @@ public sealed class RawAssetCookPipeline
                 var id = relativeBase.Replace('/', '_');
                 var assetLibraryRoot = Path.Combine(libraryRoot, "packages", id);
                 Directory.CreateDirectory(Path.GetDirectoryName(Path.Combine(assetLibraryRoot, relativeBase))!);
+                if (item.Skeletal)
+                {
+                    // PSK skeletal mesh imports create a companion Skeleton asset in the same folder.
+                    var contentDirectory = Path.GetDirectoryName(sourceStem)!;
+                    if (Directory.Exists(contentDirectory))
+                    {
+                        var companionPrefix = item.AssetName + "_Skeleton";
+                        foreach (var companion in Directory.EnumerateFiles(contentDirectory, companionPrefix + ".*")
+                                     .Where(path => new[] { ".uasset", ".uexp", ".ubulk", ".uptnl" }
+                                         .Contains(Path.GetExtension(path), StringComparer.OrdinalIgnoreCase))
+                                     .OrderBy(path => path, StringComparer.OrdinalIgnoreCase))
+                        {
+                            if (packageFiles.Contains(companion, StringComparer.OrdinalIgnoreCase))
+                            {
+                                continue;
+                            }
+
+                            packageFiles.Add(companion);
+                        }
+                    }
+                }
+
                 var files = new List<string>();
                 foreach (var file in packageFiles)
                 {
@@ -471,7 +500,7 @@ import bpy
 
 argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
 if len(argv) < 2:
-    raise RuntimeError("Expected: -- <source.psk|.psa> <output.fbx>")
+    raise RuntimeError("Expected: -- <source.psk> <output.fbx>")
 
 source, output = argv[0], argv[1]
 os.makedirs(os.path.dirname(os.path.abspath(output)), exist_ok=True)
@@ -481,16 +510,8 @@ if extension == ".psk":
     if not hasattr(bpy.ops, "psk") or not hasattr(bpy.ops.psk, "import_file"):
         raise RuntimeError("Blender PSK add-on is not installed (bpy.ops.psk.import_file is missing).")
     bpy.ops.psk.import_file(filepath=source)
-elif extension == ".psa":
-    if not hasattr(bpy.ops, "psa") or not hasattr(bpy.ops.psa, "import_file"):
-        raise RuntimeError("Blender PSA add-on is not installed (bpy.ops.psa.import_file is missing).")
-    armature = bpy.data.objects.get("Armature")
-    if armature is not None:
-        bpy.context.view_layer.objects.active = armature
-        armature.select_set(True)
-    bpy.ops.psa.import_file(filepath=source)
-else:
-    raise RuntimeError("Unsupported PSK/PSA source: " + source)
+elelse:
+    raise RuntimeError("Unsupported mesh source for Blender conversion: " + source)
 
 for obj in list(bpy.context.scene.objects):
     obj.select_set(True)

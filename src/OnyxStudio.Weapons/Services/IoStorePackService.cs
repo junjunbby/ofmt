@@ -38,7 +38,14 @@ public static class IoStorePackService
             Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Microsoft", "WinGet", "Links"));
     }
 
-    public static IoStoreBuildResult CreateIoStoreContainer(string stagingRoot, string outputDirectory, string pakBaseName, string? configuredRetocPath = null)
+    /// <summary>Builds the retoc to-zen command line; version defaults to UE4_26 when empty.</summary>
+    public static IReadOnlyList<string> BuildToZenArguments(string stagingRoot, string utocPath, string? version)
+    {
+        var retocVersion = string.IsNullOrWhiteSpace(version) ? RetocVersionArgument : version.Trim();
+        return ["to-zen", "--version", retocVersion, stagingRoot, utocPath];
+    }
+
+    public static IoStoreBuildResult CreateIoStoreContainer(string stagingRoot, string outputDirectory, string pakBaseName, string? configuredRetocPath = null, string? version = null)
     {
         if (!Directory.Exists(stagingRoot))
         {
@@ -79,9 +86,10 @@ public static class IoStorePackService
         }
 
         // retoc derives the package path from the directory tree. Staging root must contain FortniteGame/Content/... .
+        var retocVersion = string.IsNullOrWhiteSpace(version) ? RetocVersionArgument : version.Trim();
         var toZen = ExternalToolLocator.Run(
             retoc.ExecutablePath,
-            ["to-zen", "--version", RetocVersionArgument, stagingRoot, utocPath],
+            BuildToZenArguments(stagingRoot, utocPath, retocVersion),
             TimeSpan.FromMinutes(5));
         if (!toZen.Success)
         {
@@ -99,7 +107,7 @@ public static class IoStorePackService
 
         var verification = new List<string>
         {
-            $"retoc to-zen --version {RetocVersionArgument}: exit 0; wrote {pakBaseName}.utoc, {pakBaseName}.ucas and {pakBaseName}.pak.",
+            $"retoc to-zen --version {retocVersion}: exit 0; wrote {pakBaseName}.utoc, {pakBaseName}.ucas and {pakBaseName}.pak.",
         };
 
         var info = ExternalToolLocator.Run(retoc.ExecutablePath, ["info", utocPath], TimeSpan.FromSeconds(60));

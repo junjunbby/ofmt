@@ -13,29 +13,30 @@ Der zuletzt geöffnete Workspace wird weiter gespeichert (`Ui.LastWorkspace`); `
 
 ## 2. Raw-Asset-Editor
 
-Unterstützte Rohquellen (Ordner **RAW ASSETS FOLDER**):
+Unterstützte Rohquellen (Ordner **RAW ASSETS FOLDER**, gleiche Liste wie im Dateidialog):
 
-- **Texturen:** `.png`, `.tga`, `.jpg`, `.jpeg`, `.bmp`, `.webp`, `.gif`, `.tif`, `.tiff`
-- **Sounds:** `.wav`, `.ogg`, `.mp3`, `.flac`, `.aiff`, `.aif` (Wellenform/Dauer für PCM-WAV)
-- **Meshes:** `.fbx`, `.obj`, `.psk`, `.psa`, `.gltf`, `.glb` (Vertex-/Dreiecks-/Material-/Bounds-Statistik für OBJ)
-- Sonstige Dateien werden als generische Rohdateien geführt.
+- **Texturen:** `.png`, `.tga`, `.jpg`, `.jpeg`, `.bmp`
+- **Sounds:** `.wav`, `.ogg`, `.mp3`, `.flac` (Wellenform/Dauer wird für PCM-WAV gelesen)
+- **Meshes:** `.fbx`, `.obj`, `.psk`, `.gltf`, `.glb` (Vertex-/Dreiecks-/Material-/Bounds-Statistik für OBJ)
 
-Jede Datei bekommt beim Speichern einen Sidecar `<datei>.onyxraw.json` mit dem Schema `onyxstudio.raw-asset/1`. Dort stehen die Unreal-Importeinstellungen, die der generierte Python-Import während des Cookings setzt:
+Andere Dateien werden ignoriert. `.psa`-Animationsdateien werden beim Cooken mit klarer Meldung abgelehnt: Onyx erzeugt noch keine AnimSequence-/AnimMontage-Assets.
 
-- **Textur:** Breite, Höhe, Dateiformat (PNG/TGA/JPG), Kompression (`TC_*`), Filter (`TF_*`), Mip-Generierung (`TMGS_*`), Texture-Gruppe (`TEXTUREGROUP_*`), sRGB, LOD-Bias, Never-Stream. **SAVE RAW ASSET** skaliert das Bild über ImageMagick, schreibt es im gewählten Format und erzeugt eine Vorschau. **CHOOSE REPLACEMENT…** ersetzt das Bild beim Speichern.
-- **Sound:** Wellenform (128 Peaks als Textdarstellung), Dauer, Samplerate, Kanäle, Bittiefe; Lautstärke, Pitch, Looping, Streaming, Kompressions-/Ladeverhalten. Abspielen über den eingebetteten Player (PLAY/STOP). Ersetzen kopiert die neue Datei und sichert das Original als `<datei>.onyxraw.bak`.
-- **Mesh:** Import-Scale, Combine-Meshes, Materialien importieren, Kollision, LOD-Anzahl, Lightmap-UVs; bei OBJ zusätzlich Vertices, Dreiecke, Materialien und Bounds.
+Jede Datei bekommt beim Speichern einen Sidecar `<datei>.onyxraw.json` mit dem Schema `onyxstudio.raw-asset/1`. Dort stehen die Importeinstellungen, die der generierte Python-Import während des Cookings über die echten UE4.26-Python-Properties setzt und anschließend per Readback prüft:
 
-Die Vorschau wird unter `%LOCALAPPDATA%\OnyxStudio\raw_previews` zwischengespeichert. Das Original wird beim Speichern von Eigenschaften nicht angefasst, außer wenn eine Ersetzung angefordert wurde; dann bleibt eine `.onyxraw.bak`-Sicherung.
+- **Textur:** Breite, Höhe, Dateiformat (PNG/TGA/JPG), Kompression (`compression_settings`, Tokens `TC_*`), Filter (`filter`, `TF_*`), Mip-Generierung (`mip_gen_settings`, `TMGS_*`), Texture-Gruppe (`lod_group`, `TEXTUREGROUP_*`), `srgb`, `lod_bias`, `never_stream`. **SAVE RAW ASSET** skaliert das Bild über ImageMagick, schreibt es im gewählten Format, legt eine Vorschau an und speichert den Sidecar. **CHOOSE REPLACEMENT…** ersetzt das Bild beim Speichern.
+- **Sound:** Wellenform (128 Peaks als Textdarstellung), Dauer, Samplerate, Kanäle, Bittiefe; Lautstärke (`volume`), Pitch (`pitch`), Looping (`looping`), Ladeverhalten (`loading_behavior`, echte UE-Enum-Werte `INHERITED`, `RETAIN_ON_LOAD`, `PRIME_ON_LOAD`, `LOAD_ON_DEMAND`, `FORCE_INLINE`). Abspielen über den eingebetteten Player (PLAY/STOP). Ersetzen kopiert die neue Datei und sichert das Original als `<datei>.onyxraw.bak`. Eine eigene Sound-Kompressionsart gibt es nicht: UE4.26 setzt sie nicht als simples Asset-Property im Python-Import, deshalb wird sie nicht als Editorfeld angeboten.
+- **Mesh:** Import-Scale (`import_uniform_scale`), Combine-Meshes (`combine_meshes`), Materialien importieren (`import_materials`), Kollision (`collision_trace_flag`: `SimpleAndComplex`, `UseSimpleAsComplex`, `UseComplexAsSimple`) und Lightmap-UVs (`generate_lightmap_u_vs`); bei OBJ zusätzlich Vertices, Dreiecke, Materialien und Bounds. **PSK** wird per Blender als FBX konvertiert und als skeletal Mesh importiert (benötigt das PSK-Add-on in Blender; im echten UE-Cook ungeprüft).
+
+**Speicherverhalten:** Texturen werden beim Speichern immer neu geschrieben, weil Größe/Format angewendet werden. Ändert sich die Endung (z. B. PNG → TGA), wird die alte Datei samt altem Sidecar entfernt und das Original als `<datei>.onyxraw.bak` gesichert. Sounds und Meshes werden bei reinen Eigenschaftsänderungen nicht angefasst; bei Ersetzung wird das Original als `.onyxraw.bak` gesichert und bei geänderter Endung unter der neuen Endung gespeichert. Die Vorschau liegt unter `%LOCALAPPDATA%\OnyxStudio\previews`.
 
 ## 3. Cooking-Pipeline (UFMT-Vorbild)
 
 Schritte in der Oberfläche und im Fortschritt:
 
-1. **Validate paths & raw assets** – prüft Editor, Projekt, `Content`-Ordner, Blender (nur bei `.psk`/`.psa`) und den Raw-Ordner.
+1. **Validate paths & raw assets** – prüft Editor, Projekt, `Content`-Ordner, Blender (nur bei `.psk`), den Raw-Ordner, doppelte Asset-Namen und lehnt `.psa` mit klarer Meldung ab.
 2. **Prepare staging & import script** – kopiert Rohdateien und Sidecars nach `<Staging>/RawCook/<Name>_<Zeit>/Prepared/Imports`, schreibt `onyx_import_plan.json`.
-3. **Blender PSK/PSA → FBX** – ruft `blender.exe --background --python onyx_blender_convert.py -- <quelle> <ziel.fbx>` auf (benötigt das PSK/PSA-Blender-Add-on wie UFMT). Ohne PSK/PSA wird der Schritt übersprungen.
-4. **Unreal Python import into project** – startet `UnrealEditor-Cmd.exe "<Projekt.uproject>" -run=PythonScriptCommandlet -script="<Prepared>/onyx_import_assets.py" -NullRHI -NoWindow -Silent`. Das Skript importiert alle Assets nach `/Game/OnyxCooked/{Textures|Sounds|Meshes|Other}` und setzt die Sidecar-Eigenschaften. Das Projekt muss das **Python Editor Script Plugin** aktiviert haben.
+3. **Blender PSK → FBX** – ruft `blender.exe --background --python onyx_blender_convert.py -- <quelle> <ziel.fbx>` auf (benötigt das PSK-Blender-Add-on wie UFMT). Ohne PSK wird der Schritt übersprungen.
+4. **Unreal Python import into project** – startet `UnrealEditor-Cmd.exe "<Projekt.uproject>" -run=PythonScriptCommandlet -script="<Prepared>/onyx_import_assets.py" -NullRHI -NoWindow -Silent`. Das Skript importiert alle Assets nach `/Game/OnyxCooked/{Textures|Sounds|Meshes}` und setzt die Sidecar-Eigenschaften. Enum-Tokens werden unabhängig von Groß-/Kleinschreibung gegen die echten UE-Enum-Namen aufgelöst. Schlägt eine Property fehl oder weicht der Readback ab, bricht der Import mit einer klaren Fehlermeldung ab (keine stillen Warnungen). Das Projekt muss das **Python Editor Script Plugin** aktiviert haben.
 5. **Unreal cook & package** – nutzt den bestehenden `UnrealCookService` (`-run=Cook -TargetPlatform=WindowsNoEditor -unversioned -iterate -NullRHI -NoWindow -Silent`), stagt das gekochte Content und packt Classic-`.pak` oder IoStore.
 6. **Collect cooked assets into library** – kopiert nur die gekochten Paketdateien der importierten Raw-Assets (`.uasset`, `.uexp`, ggf. `.ubulk`/`.uptnl`) nach `<Staging>/RawAssetLibrary/packages/<Id>/...` und aktualisiert `raw-library.json`.
 
@@ -64,7 +65,7 @@ raw library [--staging <dir>]
 
 ## 5. retoc im Programm
 
-`OnyxStudio.Runtime.Retoc.RetocEngine` bündelt Container-Funktionen hinter einer API mit Fortschritt (`RetocProgress`) und Ergebnistyp (`RetocOperationResult`):
+`OnyxStudio.Runtime.Retoc.RetocEngine` vereinheitlicht Container-Funktionen hinter einer API mit Fortschritt (`RetocProgress`) und Ergebnistyp (`RetocOperationResult`). **retoc selbst ist ein externes Tool und wird nicht mit Onyx ausgeliefert**; für IoStore/Zen muss `retoc.exe` vorhanden sein:
 
 | Funktion | Ausführung |
 |---|---|
@@ -77,7 +78,7 @@ raw library [--staging <dir>]
 | IoStore entpacken (`unpack <datei.utoc>`) | retoc `to-legacy` + native Extraktion. |
 | IoStore inspizieren | retoc `info`. |
 
-Fehlt `retoc.exe` (konfiguriert über **RETOC.EXE**, `--retoc` oder PATH), schlägt nur der IoStore-/Zen-Teil mit klarer Meldung inklusive Download-Link (`https://github.com/trumank/retoc/releases`) und Hinweis auf das native Classic-`.pak` fehl. Classic-`.pak` funktioniert ohne retoc.
+Fehlt `retoc.exe` (konfiguriert über **RETOC.EXE**, `--retoc` oder PATH), schlägt nur der IoStore-/Zen-Teil mit klarer Meldung inklusive Download-Link (`https://github.com/trumank/retoc/releases`) und Hinweis auf das native Classic-`.pak` fehl. Classic-`.pak` funktioniert ohne retoc. Ein `--version`-Wert wird an `to-zen`/`to-legacy` und an das IoStore-Packen weitergegeben. Beim IoStore-Entpacken wird das temporäre Legacy-Verzeichnis nach der Extraktion wieder gelöscht.
 
 ### CLI
 
@@ -94,8 +95,8 @@ Die bisherigen Befehle `items retoc …` bleiben erhalten. In der App liegen die
 ## 6. Testbarkeit und Architektur
 
 - `src/OnyxStudio.Runtime/Cooking`: `RawAssetEditor`, `RawAssetCookPipeline`, `RawImportScriptBuilder`, `RawCookedLibraryStore` (Ziel `net10.0`, ohne WinUI/Unreal-Abhängigkeit).
-- `src/OnyxStudio.Runtime/Retoc/RetocEngine.cs`: native Classic-Pak-Pfade + gebündelter retoc-Fallback.
-- `src/OnyxStudio.AppLogic`: `WorkspaceTabs` (Zwei-Tab-Zuordnung) und `RawAssetUi` (Editor-Optionen, Wellenform-Text).
+- `src/OnyxStudio.Runtime/Retoc/RetocEngine.cs`: native Classic-Pak-Pfade + retoc-Integration für IoStore/Zen (externes `retoc.exe`).
+- `src/OnyxStudio.AppLogic`: `WorkspaceTabs` (Zwei-Tab-Zuordnung) und `RawAssetUi` (Editor-Optionen, Wellenform-Text, Retoc-Ausgabepfad-Auflösung).
 - `OnyxStudio.Weapons`: `WeaponModRequest.RawAssets` / `RawAssetInsertion`, Staging und Manifest-Erweiterung in `WeaponModBuilder`.
 - `OnyxStudio.App`: `RawCookingViewModel` und die Oberfläche in `MainWindow.xaml`/`.xaml.cs`; Item-Studio-ViewModel hält `CookedRawAssets`/`InsertedRawAssets`.
-- Tests: `tests/OnyxStudio.Tests/RawCookingAndRetocTests.cs` deckt Editor-Roundtrips (Textur, Sound, Mesh), Import-Skript, Pipeline-Schritte mit Fake-Runnern, Blender-Pfad, Validierungsfehler, Abbruch, Raw-Asset-Einsetzen in Staging/Manifest/Pak, fehlende Dateien und Retoc nativ/fehlendes retoc ab.
+- Tests: `tests/OnyxStudio.Tests/RawCookingAndRetocTests.cs` (19 Tests) deckt Editor-Roundtrips (Textur, JPG/TGA-Formaterkennung, Sound, Mesh), Import-Skript mit echten UE-Property-Namen, Pipeline-Schritte mit Fake-Runnern, Blender-Pfad, Validierungsfehler inkl. PSA-Ablehnung, Abbruch, Raw-Asset-Einsetzen in Staging/Manifest/Pak, fehlende Dateien, Retoc-Ausgabepfad, IoStore-Versionsargument und Retoc nativ/fehlendes retoc ab.

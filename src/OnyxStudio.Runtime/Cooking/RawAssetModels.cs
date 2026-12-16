@@ -29,8 +29,6 @@ public sealed class RawAssetProperties
     public double? Volume { get; set; }
     public double? Pitch { get; set; }
     public bool? Looping { get; set; }
-    public string? SoundCompression { get; set; }
-    public bool? Streaming { get; set; }
     public string? LoadingBehavior { get; set; }
 
     // Mesh
@@ -38,7 +36,6 @@ public sealed class RawAssetProperties
     public bool? CombineMeshes { get; set; }
     public bool? ImportMaterials { get; set; }
     public string? Collision { get; set; }
-    public int? LodCount { get; set; }
     public bool? GenerateLightmapUvs { get; set; }
 
     public RawAssetProperties Clone() => (RawAssetProperties)MemberwiseClone();
@@ -61,9 +58,7 @@ public sealed class RawAssetProperties
             Volume = 1.0,
             Pitch = 1.0,
             Looping = false,
-            SoundCompression = "BinkAudio",
-            Streaming = false,
-            LoadingBehavior = "LOAD_DEFAULT",
+            LoadingBehavior = "INHERITED",
         },
         RawAssetKind.Mesh => new RawAssetProperties
         {
@@ -71,7 +66,6 @@ public sealed class RawAssetProperties
             CombineMeshes = true,
             ImportMaterials = true,
             Collision = "Default",
-            LodCount = 1,
             GenerateLightmapUvs = true,
         },
         _ => new RawAssetProperties(),

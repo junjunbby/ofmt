@@ -39,9 +39,9 @@ public sealed record RetocPackRequest
 /// One entry point for retoc-style container work:
 /// classic .pak pack/unpack is fully native (built-in PakBuilder/PakReader, no external tool).
 /// IoStore .utoc/.ucas pack/unpack and Legacy ↔ Zen conversion use the retoc engine:
-/// when a retoc executable is configured/found it is bundled behind this API with progress and
+/// when a retoc executable is configured/found it is wrapped behind this API with progress and
 /// clear errors; when it is missing the failure names the exact download source and the native
-/// classic .pak alternative.
+/// classic .pak alternative. retoc itself is an external tool (not embedded in Onyx).
 /// </summary>
 public sealed class RetocEngine
 {
@@ -117,11 +117,11 @@ public sealed class RetocEngine
         if (!service.IsAvailable)
         {
             throw new InvalidOperationException(
-                $"IoStore packing needs the bundled retoc engine, but retoc was not found. {RetocToolService.MissingMessage} " +
+                $"IoStore packing needs retoc (retoc-cli), but retoc was not found. {RetocToolService.MissingMessage} " +
                 "Alternative: pack as classic .pak — that works natively without retoc.");
         }
 
-        var result = IoStorePackService.CreateIoStoreContainer(request.StagingDirectory, outputDirectory, pakBaseName, request.RetocPath ?? _retocPath);
+        var result = IoStorePackService.CreateIoStoreContainer(request.StagingDirectory, outputDirectory, pakBaseName, request.RetocPath ?? _retocPath, request.Version);
         progress?.Report(new RetocProgress("pack", 100, $"IoStore container written: {result.UtocPath}", RetocExecutionMode.ExternalRetoc));
         return new RetocOperationResult(
             "pack",
@@ -170,32 +170,53 @@ public sealed class RetocEngine
         if (!service.IsAvailable)
         {
             throw new InvalidOperationException(
-                $"IoStore unpack needs the bundled retoc engine, but retoc was not found. {RetocToolService.MissingMessage} " +
+                $"IoStore unpack needs retoc (retoc-cli), but retoc was not found. {RetocToolService.MissingMessage} " +
                 "Classic .pak files can be unpacked natively without retoc.");
         }
 
         progress?.Report(new RetocProgress("unpack", 15, "Converting IoStore to legacy .pak files through retoc to-legacy…", RetocExecutionMode.ExternalRetoc));
         cancellationToken.ThrowIfCancellationRequested();
-        var legacyDirectory = Path.Combine(Path.GetDirectoryName(output)!, Path.GetFileName(output).TrimEnd(Path.DirectorySeparatorChar) + "_legacy_tmp");
+        var legacyDirectory = Path.Combine(
+            Path.GetDirectoryName(output)!,
+            "." + Path.GetFileName(output.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar)) + "_legacy_tmp_" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(legacyDirectory);
-        var legacy = service.ToLegacy(input, legacyDirectory, version, filters: null, includeShaders: false);
-        var paks = legacy.OutputFiles.Where(file => file.EndsWith(".pak", StringComparison.OrdinalIgnoreCase)).OrderBy(file => file, StringComparer.OrdinalIgnoreCase).ToList();
-        progress?.Report(new RetocProgress("unpack", 65, $"retoc produced {paks.Count} legacy .pak file(s); extracting with the built-in PakReader…", RetocExecutionMode.ExternalRetoc));
-        var extracted = new List<string>();
-        foreach (var pak in paks)
+        try
         {
-            cancellationToken.ThrowIfCancellationRequested();
-            extracted.AddRange(new PakToolService(autoDetect: false, repak: null).ExtractPak(pak, output));
-        }
+            var legacy = service.ToLegacy(input, legacyDirectory, version, filters: null, includeShaders: false);
+            var paks = legacy.OutputFiles.Where(file => file.EndsWith(".pak", StringComparison.OrdinalIgnoreCase)).OrderBy(file => file, StringComparer.OrdinalIgnoreCase).ToList();
+            progress?.Report(new RetocProgress("unpack", 65, $"retoc produced {paks.Count} legacy .pak file(s); extracting with the built-in PakReader…", RetocExecutionMode.ExternalRetoc));
+            var extracted = new List<string>();
+            foreach (var pak in paks)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                extracted.AddRange(new PakToolService(autoDetect: false, repak: null).ExtractPak(pak, output));
+            }
 
-        progress?.Report(new RetocProgress("unpack", 100, $"Extracted {extracted.Count} file(s) from IoStore.", RetocExecutionMode.ExternalRetoc));
-        return new RetocOperationResult(
-            "unpack",
-            RetocExecutionMode.ExternalRetoc,
-            $"Unpacked IoStore container via retoc to-legacy ({version}) and extracted {extracted.Count} file(s).",
-            extracted,
-            [$"retoc to-legacy --version {version}", $"Legacy paks: {paks.Count}", $"Output: {output}"],
-            legacy.ExitCode);
+            progress?.Report(new RetocProgress("unpack", 100, $"Extracted {extracted.Count} file(s) from IoStore.", RetocExecutionMode.ExternalRetoc));
+            return new RetocOperationResult(
+                "unpack",
+                RetocExecutionMode.ExternalRetoc,
+                $"Unpacked IoStore container via retoc to-legacy ({version}) and extracted {extracted.Count} file(s).",
+                extracted,
+                [$"retoc to-legacy --version {version}", $"Legacy paks: {paks.Count}", $"Output: {output}"],
+                legacy.ExitCode);
+        }
+        finally
+        {
+            try
+            {
+                if (Directory.Exists(legacyDirectory))
+                {
+                    Directory.Delete(legacyDirectory, recursive: true);
+                }
+            }
+            catch (IOException)
+            {
+            }
+            catch (UnauthorizedAccessException)
+            {
+            }
+        }
     }
 
     public RetocOperationResult ToZen(string stagingDirectory, string outputUtocPath, string version = DefaultVersion, IProgress<RetocProgress>? progress = null, CancellationToken cancellationToken = default)
@@ -212,7 +233,7 @@ public sealed class RetocEngine
         if (!service.IsAvailable)
         {
             throw new InvalidOperationException(
-                $"Legacy → Zen conversion needs the bundled retoc engine, but retoc was not found. {RetocToolService.MissingMessage} " +
+                $"Legacy → Zen conversion needs retoc (retoc-cli), but retoc was not found. {RetocToolService.MissingMessage} " +
                 "Classic .pak output works natively without retoc.");
         }
 
@@ -292,7 +313,7 @@ public sealed class RetocEngine
         if (!service.IsAvailable)
         {
             throw new InvalidOperationException(
-                $"Zen → Legacy conversion needs the bundled retoc engine, but retoc was not found. {RetocToolService.MissingMessage} " +
+                $"Zen → Legacy conversion needs retoc (retoc-cli), but retoc was not found. {RetocToolService.MissingMessage} " +
                 "Classic .pak files can be unpacked natively without retoc.");
         }
 
@@ -331,7 +352,7 @@ public sealed class RetocEngine
         var retoc = CreateRetocService();
         if (!retoc.IsAvailable)
         {
-            throw new InvalidOperationException($"IoStore inspect needs the bundled retoc engine, but retoc was not found. {RetocToolService.MissingMessage}");
+            throw new InvalidOperationException($"IoStore inspect needs retoc (retoc-cli), but retoc was not found. {RetocToolService.MissingMessage}");
         }
 
         var result = retoc.Info(input);
