@@ -1,0 +1,153 @@
+# Third-Party Notices
+
+Onyx Studio Phases 3 and 4 use the following third-party components. The license texts are stored under `docs/licenses/` and are included with distributions of the application where required.
+
+| Component | Version | License | Use |
+|---|---|---|---|
+| Magick.NET | 15.1.2 | Apache-2.0 | Texture inspection, alpha check, PNG export |
+| ImageMagick (native, via Magick.NET) | bundled with Magick.NET | ImageMagick License | Native image processing |
+| Microsoft.Data.Sqlite | 10.0.1 | MIT | SQLite catalog access |
+| SQLitePCLRaw (core, provider and lib.e_sqlite3) | 2.1.14 | Apache-2.0 | SQLite interop and native bundle |
+| SQLite (native) | bundled with SQLitePCLRaw | Public Domain | Local asset catalog database |
+| AssimpNetter | 6.0.6 | MIT | Managed FBX/GLB/glTF importer |
+| Assimp (native, via AssimpNetter) | 6.0.6 | BSD-3-Clause | Native asset import |
+| Three.js | 0.170.0 | MIT | Local WebGL viewport |
+| Three.js FBXLoader / NURBS addons | r170 | MIT | Local FBX preview, same Three.js renderer |
+| fflate | 0.8.2 | MIT | FBXLoader decompression dependency |
+| Microsoft Edge WebView2 | Evergreen runtime | Microsoft proprietary terms | Embedded browser host |
+| Windows App SDK / WinUI 3 | 2.0.1 | MIT | Windows desktop UI |
+| xUnit | 2.9.3 | Apache-2.0 | Tests only, not shipped |
+| Microsoft.NET.Test.Sdk | 17.14.1 | MIT | Tests only, not shipped |
+| Blender | 5.2.0 LTS (external) | GPL (external program) | FBX export/verification; not redistributed |
+| UAssetAPI | 1.1.1 (source in `UAssetAPI/`) | MIT | Reading/writing `.uasset`/`.uexp` weapon assets; embedded repak binding |
+| repak (via UAssetAPI binding) | embedded in UAssetAPI | MIT | Building and reading classic `.pak` containers |
+| repak CLI | 0.2.3 (external, optional) | MIT | Independent verification of built classic `.pak` files; not redistributed |
+| retoc / retoc-cli | 0.1.5 (external, optional) | see upstream project | IoStore (`to-zen`) packing for Phase 4; not redistributed |
+| Ultimate Fortnite Modding Tool (UFMT) | reference only, not bundled | MIT | Reference for the Unreal cook command-line invocation; no source files copied |
+
+## Magick.NET
+
+Copyright Dirk Lemstra and contributors. Licensed under the Apache License, Version 2.0.
+
+Full text: `docs/licenses/Magick.NET-Apache-2.0.txt`  
+Project: https://github.com/dlemstra/Magick.NET
+
+## ImageMagick
+
+Copyright © 1999 ImageMagick Studio LLC, a non-profit organization dedicated to making software imaging solutions freely available.
+
+The native Magick.NET package includes ImageMagick. The ImageMagick License requires attribution and inclusion of the license when ImageMagick is redistributed.
+
+Full text: `docs/licenses/ImageMagick.txt`  
+Project: https://imagemagick.org/
+
+## Microsoft.Data.Sqlite
+
+Copyright (c) Microsoft Corporation. All rights reserved.
+
+Licensed under the MIT License. The package provides the ADO.NET provider used by the local asset catalog.
+
+Full text: `docs/licenses/Microsoft.Data.Sqlite-MIT.txt`  
+Project: https://learn.microsoft.com/dotnet/standard/data/sqlite/
+
+## SQLitePCLRaw
+
+Copyright (c) Eric Sink and contributors.
+
+Licensed under the Apache License, Version 2.0. The `SQLitePCLRaw.lib.e_sqlite3` package ships the native SQLite build used by Microsoft.Data.Sqlite.
+
+Full text: `docs/licenses/SQLitePCLRaw-Apache-2.0.txt`  
+Project: https://github.com/ericsink/SQLitePCL.raw
+
+## SQLite
+
+SQLite is in the public domain. The authors disclaim copyright and dedicate the source code to the public domain. The native library is bundled through SQLitePCLRaw and is used only for the local asset catalog.
+
+Notice: `docs/licenses/SQLite-PUBLIC-DOMAIN.txt`  
+Project: https://www.sqlite.org/copyright.html
+
+## AssimpNetter
+
+Copyright (c) AssimpNetter contributors. Based on AssimpNet, Copyright (c) 2012–2018 Nicholas Woodfield.
+
+Licensed under the MIT License. AssimpNetter is a maintained fork of AssimpNet and adds glTF 2.0 support through the current Assimp native library. The package also contains the Assimp native license text.
+
+Full text: `docs/licenses/AssimpNetter-LICENSE.txt`  
+Project: https://github.com/Saalvage/AssimpNetter
+
+## Assimp
+
+Copyright (c) 2006–2026, assimp team. All rights reserved.
+
+Licensed under the BSD 3-Clause License. The native `assimp.dll` is shipped by the AssimpNetter NuGet package.
+
+Full text: `docs/licenses/assimp-BSD-3-Clause.txt`  
+Project: https://github.com/assimp/assimp
+
+## Three.js
+
+Copyright © 2010–2026 three.js authors.
+
+Licensed under the MIT License. The vendored files are in `src/OnyxStudio.App/Viewport/vendor/`.
+
+Full text: `docs/licenses/three.js-MIT.txt`  
+Project: https://threejs.org/
+
+The vendored `FBXLoader.js`, `NURBSCurve.js` and `NURBSUtils.js` are part of the Three.js distribution and use the same MIT license.
+
+## fflate
+
+Copyright (c) 2020 Arjun Barrett and contributors.
+
+Licensed under the MIT License. The vendored `addons/libs/fflate.module.js` is a dependency of the local FBXLoader.
+
+Full text: `docs/licenses/fflate-MIT.txt`  
+Project: https://github.com/101arrowz/fflate
+
+## Microsoft Edge WebView2
+
+The application uses the Microsoft Edge WebView2 Runtime through the `Microsoft.Web.WebView2` package. WebView2 is proprietary Microsoft software and is not redistributed by this repository. The Evergreen runtime is installed on the user's machine or installed by the application's installer in a later phase.
+
+Notice: `docs/licenses/WebView2-NOTICE.txt`  
+License terms: https://developer.microsoft.com/microsoft-edge/api/eula/webview2  
+Product information: https://learn.microsoft.com/microsoft-edge/webview2/
+
+## Windows App SDK / WinUI 3
+
+Copyright (c) Microsoft Corporation.
+
+Licensed under the MIT License. The application uses the Windows App SDK NuGet package for WinUI 3.
+
+Full text: `docs/licenses/WindowsAppSDK-MIT.txt`  
+Project: https://github.com/microsoft/WindowsAppSDK
+
+## Blender
+
+Blender is an external program. It is not bundled or redistributed by Onyx Studio. The application invokes a user-installed `blender.exe` to export and verify FBX files.
+
+Blender is free software under the GNU General Public License. The exact version and license are available in the Blender installation and at https://www.blender.org/about/license/.
+
+## UAssetAPI and repak
+
+UAssetAPI is included as source under `UAssetAPI/` and is referenced by `OnyxStudio.Weapons`. It is licensed under the MIT License; the license text is in `UAssetAPI/LICENSE`. UAssetAPI embeds `repak_bind` from the repak project (MIT License, Copyright 2024 Truman Kilen and contributors).
+
+`repak` and `retoc` command-line tools are optional external programs. They are not bundled or redistributed by Onyx Studio; the application looks for them on PATH and in standard tool folders, and reports a clear message when they are missing.
+
+## Ultimate Fortnite Modding Tool (UFMT) – reference only
+
+Onyx Studio's Unreal cooking follows the cook command-line invocation used by the Ultimate Fortnite Modding Tool (UFMT): `UnrealEditor-Cmd.exe "<uproject>" -run=Cook -TargetPlatform=WindowsNoEditor -unversioned -iterate -NullRHI -NoWindow -Silent`.
+
+UFMT: https://github.com/zyron999/Ultimate-Fortnite-Modding-Tool  
+License: MIT License, Copyright (c) 2026 notzyron. The MIT license text is in the repository root `LICENSE`.
+
+No UFMT source files were copied into Onyx Studio. `src/OnyxStudio.Weapons/Services/UnrealCookService.cs` is an independent implementation written for Onyx Studio; UFMT was consulted only as a reference for the command-line arguments and workflow.
+
+## Test-only packages
+
+The test project uses xUnit (Apache-2.0), xunit.runner.visualstudio (Apache-2.0) and Microsoft.NET.Test.Sdk (MIT). These packages are not part of the shipped application. Their license files are available in the NuGet packages under the user's package cache.
+
+## Notes
+
+- This notice is not legal advice. The project must review the final distribution, especially WebView2, ImageMagick and Blender, before shipping.
+- No Fortnite assets, Epic assets, FnGameProj files or extracted game content are included in this repository.
+- Test models and textures under `assets/test` were generated by `tools/OnyxStudio.TestAssetGenerator` from original geometry and colors.

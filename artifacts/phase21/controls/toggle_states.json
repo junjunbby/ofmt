@@ -1,0 +1,42 @@
+﻿[
+    {
+        "id":  "WireframeToggle",
+        "before":  "Off",
+        "after":  "On"
+    },
+    {
+        "id":  "WireframeToggle",
+        "before":  "On",
+        "after":  "Off"
+    },
+    {
+        "id":  "BoundsToggle",
+        "before":  "On",
+        "after":  "Off"
+    },
+    {
+        "id":  "GridToggle",
+        "before":  "On",
+        "after":  "Off"
+    },
+    {
+        "id":  "RotateToggle",
+        "before":  "Off",
+        "after":  "On"
+    },
+    {
+        "id":  "RotateToggle",
+        "before":  "On",
+        "after":  "Off"
+    },
+    {
+        "id":  "BoundsToggle",
+        "before":  "Off",
+        "after":  "On"
+    },
+    {
+        "id":  "GridToggle",
+        "before":  "Off",
+        "after":  "On"
+    }
+]

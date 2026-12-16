@@ -1,0 +1,27 @@
+﻿{
+    "started":  "2026-12-12T19:24:57.8755082+01:00",
+    "appStarted":  true,
+    "pickerOpened":  true,
+    "projectName":  "project_ui",
+    "projectPath":  "C:\\Users\\junis\\Downloads\\Ultimate-Fortnite-Modding-Tool-1.6.2\\artifacts\\phase3\\project_ui",
+    "projectButton":  "Project assets   0",
+    "allBeforeAssign":  [
+                            "sample.png",
+                            "cube_textured.obj"
+                        ],
+    "assignedButton":  "ASSIGNED TO PROJECT",
+    "assignedProjectCount":  "Project assets   1",
+    "projectAssets":  [
+                          "cube_textured.obj"
+                      ],
+    "allAfterProjectView":  [
+                                "sample.png",
+                                "cube_textured.obj"
+                            ],
+    "folderRemoved":  true,
+    "closedName":  "No project open",
+    "assignedScreenshot":  "artifacts/phase3/ui_project/assigned.png",
+    "screenshot":  "artifacts/phase3/ui_project/final.png",
+    "error":  null,
+    "finished":  "2026-12-12T19:25:10.7032018+01:00"
+}

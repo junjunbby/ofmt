@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Page
+    x:Class="UFMT.SettingsPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="using:UFMT"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    mc:Ignorable="d">
+
+    <Grid>
+        <StackPanel Margin="32" Spacing="25">
+            <TextBlock Text="Settings" FontSize="30" FontWeight="Bold"/>
+            <StackPanel Orientation="Horizontal" Spacing="10">
+                <TextBlock Text="Unreal Engine Version" FontSize="18" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                <ComboBox VerticalAlignment="Center" SelectedItem="{x:Bind Settings.UeVersion, Mode=TwoWay}">
+                    <x:String>UE_4.22</x:String>
+                    <x:String>UE_4.23_FnGameProj8.51</x:String>
+                    <x:String>UE_4.23_FnGameProj9.10</x:String>
+                    <x:String>UE_4.23_FnGameProj9.41</x:String>
+                    <x:String>UE_4.25_FnGameProj12.41</x:String>
+                    <x:String>UE_4.25</x:String>
+                    <x:String>UE_4.26</x:String>
+                    <x:String>UE_4.26_FnGameProj14.30</x:String>
+                </ComboBox>
+                <TextBlock Text="Fortnite Version" FontSize="18" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                <ComboBox VerticalAlignment="Center" ItemsSource="{x:Bind Settings.AvailableFnVersions, Mode=TwoWay}"
+                SelectedItem="{x:Bind Settings.FnVersion, Mode=TwoWay}"/>
+            </StackPanel>
+            <StackPanel Orientation="Horizontal" Spacing="10">
+                <TextBlock Text="Blender 5.0 Path" FontSize="18" VerticalAlignment="Center" HorizontalAlignment="Left" Width="130"/>
+                <TextBox PlaceholderText="C:\Program Files\Blender Foundation\Blender 5.0\blender-launcher.exe" MaxWidth="800"
+                 VerticalAlignment="Center" HorizontalAlignment="Left" Text="{x:Bind Settings.BlenderPath, Mode=TwoWay}" TextChanged="Remove_Quotes"/>
+            </StackPanel>
+            <StackPanel Orientation="Horizontal" Spacing="10">
+                <TextBlock Text="UE Executable" FontSize="18" VerticalAlignment="Center" HorizontalAlignment="Left" Width="130"/>
+                <TextBox PlaceholderText="C:\Program Files\Epic Games\UE_4.26\Engine\Binaries\Win64\UE4Editor.exe" MaxWidth="800"
+                 VerticalAlignment="Center" HorizontalAlignment="Left" Text="{x:Bind Settings.UeExecutablePath, Mode=TwoWay}" TextChanged="Remove_Quotes"/>
+            </StackPanel>
+            <StackPanel Orientation="Horizontal" Spacing="10">
+                <TextBlock Text="UE Project Path" FontSize="18" VerticalAlignment="Center" HorizontalAlignment="Left" Width="130"/>
+                <TextBox PlaceholderText="C:\Users\example\Unreal Projects\UFMT\UFMT.uproject" MaxWidth="800"
+                 VerticalAlignment="Center" HorizontalAlignment="Left" Text="{x:Bind Settings.UeProjectPath, Mode=TwoWay}"
+                 TextChanged="Remove_Quotes"/>
+            </StackPanel>
+            <StackPanel Orientation="Horizontal" Spacing="10">
+                <TextBlock Text="Unreal Engine Skins Import Path" FontSize="16" VerticalAlignment="Center" HorizontalAlignment="Left" Width="230"/>
+                <TextBox Text="{x:Bind Settings.UeSkinsPackagePath, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" MaxWidth="700" LostFocus="ConvertToUePackagePath"/>
+            </StackPanel>
+            <StackPanel Orientation="Horizontal" Spacing="10">
+                <TextBlock Text="Unreal Engine Emotes Import Path" FontSize="16" VerticalAlignment="Center" HorizontalAlignment="Left" Width="235"/>
+                <TextBox Text="{x:Bind Settings.UeEmotesPackagePath, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" MaxWidth="700" LostFocus="ConvertToUePackagePath"/>
+            </StackPanel>
+        </StackPanel>
+    </Grid>
+</Page>

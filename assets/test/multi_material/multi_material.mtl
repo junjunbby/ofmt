@@ -1,0 +1,9 @@
+# Onyx Studio original test material library.
+newmtl M_Red
+Kd 0.8 0.8 0.8
+map_Kd T_Red_D.png
+
+newmtl M_Blue
+Kd 0.8 0.8 0.8
+map_Kd T_Blue_D.png
+

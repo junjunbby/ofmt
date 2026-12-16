@@ -1,0 +1,19 @@
+Microsoft Edge WebView2 Runtime
+
+Copyright (c) Microsoft Corporation.
+
+Onyx Studio loads the local Three.js viewport through the Microsoft Edge
+WebView2 control. WebView2 is proprietary Microsoft software and is not
+redistributed by Onyx Studio. The application requires the Evergreen WebView2
+Runtime to be installed on the user's Windows machine.
+
+The applicable Microsoft Software License Terms are published at:
+
+https://developer.microsoft.com/microsoft-edge/api/eula/webview2
+
+Product and redistribution information:
+
+https://learn.microsoft.com/microsoft-edge/webview2/
+
+The WebView2 SDK NuGet package is used under its Microsoft terms; its
+third-party notices are included in the NuGet package.

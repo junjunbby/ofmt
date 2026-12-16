@@ -1,0 +1,55 @@
+Test run for C:\Users\junis\Downloads\Ultimate-Fortnite-Modding-Tool-1.6.2\tests\S9Studio.Tests\bin\x64\Release\net10.0-windows\S9Studio.Tests.dll (.NETCoreApp,Version=v10.0)
+The following Tests are available:
+    S9Studio.Tests.AssetCatalogTests.AssetsSurviveReopen
+    S9Studio.Tests.AssetCatalogTests.SearchKindFormatAndSortWork
+    S9Studio.Tests.AssetCatalogTests.FavoritesAndProjectsPersist
+    S9Studio.Tests.AssetCatalogTests.ImportRunsPersist
+    S9Studio.Tests.AssetCatalogTests.LargeCollectionSearchStaysFast
+    S9Studio.Tests.AssetCatalogTests.DuplicateContentIsRejectedByUniqueIndex
+    S9Studio.Tests.AssetImportTests.ImportsObjAndAllTextureFormatsWithThumbnails
+    S9Studio.Tests.AssetImportTests.ImportsSupportedFilesFromFolderRecursively
+    S9Studio.Tests.AssetImportTests.ImportsGltfAndGlb
+    S9Studio.Tests.AssetImportTests.ImportsFbxWhenArtifactExists
+    S9Studio.Tests.AssetImportTests.DuplicateImportIsSkipped
+    S9Studio.Tests.AssetImportTests.MissingTextureIsRecordedAsWarning
+    S9Studio.Tests.AssetImportTests.BrokenFileIsIndexedAsInvalid
+    S9Studio.Tests.AssetImportTests.CanceledImportStopsAndKeepsFinishedAssets
+    S9Studio.Tests.AssetImportTests.CatalogSurvivesRestartAfterImport
+    S9Studio.Tests.AssimpFbxImportTests.BlenderCubeFbx_IsReadableByAssimp
+    S9Studio.Tests.AssimpFbxImportTests.BlenderAlphaPanelFbx_KeepsYUpBounds
+    S9Studio.Tests.BoundingBoxTests.YUpToZUp_RotatesDepthIntoBlenderDepthAxis
+    S9Studio.Tests.BoundingBoxTests.FromPoints_IgnoresNonFiniteValues
+    S9Studio.Tests.BoundingBoxTests.EmptyPoints_ReturnsZeroBounds
+    S9Studio.Tests.ObjMeshImporterTests.Cube_ImportsMaterialsTexturesAndBounds
+    S9Studio.Tests.ObjMeshImporterTests.MultiMaterial_KeepsBothMaterialSlots
+    S9Studio.Tests.ObjMeshImporterTests.MissingTexture_IsReportedAsWarningNotSilentFailure
+    S9Studio.Tests.ObjParserTests.Cube_HasExpectedGeometryCounts
+    S9Studio.Tests.ObjParserTests.QuadFace_IsTriangulated
+    S9Studio.Tests.ObjParserTests.OutOfRangeFaceIndex_ReportsLineAndCode
+    S9Studio.Tests.ObjParserTests.MissingFile_ThrowsTypedImportError
+    S9Studio.Tests.PipelineAnalysisTests.Cube_AnalysisCompletesWithMeshAndTextureOutputs
+    S9Studio.Tests.PipelineAnalysisTests.CanceledAnalysis_ReturnsCanceledResultWithoutProbingUnreal
+    S9Studio.Tests.PipelineExportTests.ExportError_IsRecordedAndReturnsFailed
+    S9Studio.Tests.PipelineExportTests.CanceledExport_ReturnsCanceledStatus
+    S9Studio.Tests.ProcessRunnerTests.LongProcess_TimesOutAndIsKilled
+    S9Studio.Tests.ProcessRunnerTests.LongProcess_CancellationStopsTheProcess
+    S9Studio.Tests.ReportWriterTests.Report_SerializesBoundsAsObjectsAndStatusAsString
+    S9Studio.Tests.TextureServiceTests.SupportedFormats_AreReadable(fileName: "sample.png")
+    S9Studio.Tests.TextureServiceTests.SupportedFormats_AreReadable(fileName: "sample.tga")
+    S9Studio.Tests.TextureServiceTests.SupportedFormats_AreReadable(fileName: "sample.jpg")
+    S9Studio.Tests.TextureServiceTests.AlphaPng_DetectsTransparentPixels
+    S9Studio.Tests.TextureServiceTests.ExportPng_CreatesPreviewAndPreservesAlpha
+    S9Studio.Tests.TextureServiceTests.JpgExport_RecordsLossOfAlphaChannelWarning
+    S9Studio.Tests.ThumbnailTests.TextureThumbnailIsUniform512Png
+    S9Studio.Tests.ThumbnailTests.ThumbnailStoreIsContentAddressed
+    S9Studio.Tests.ThumbnailTests.ThumbnailStoreRejectsInvalidHash
+    S9Studio.Tests.UnitConversionTests.FbxScaleFactor_IsConvertedToMeters(factor: 1, expected: 0.01)
+    S9Studio.Tests.UnitConversionTests.FbxScaleFactor_IsConvertedToMeters(factor: 100, expected: 1)
+    S9Studio.Tests.UnitConversionTests.FbxScaleFactor_IsConvertedToMeters(factor: 2.54, expected: 0.025399999999999999)
+    S9Studio.Tests.UnitConversionTests.Bounds_AreScaledWithoutChangingTheCoordinateSystem
+    S9Studio.Tests.UnitConversionTests.AsciiFbx_UnitScaleIsParsedWithoutBlender
+    S9Studio.Tests.UnitConversionTests.OriginalUnitScaleFactor_IsNotUsedAsTheFileUnit
+    S9Studio.Tests.UnitConversionTests.CubeFbx_DeclaresCentimetersAndReadsAsMetersPerUnit
+    S9Studio.Tests.ViewportProtocolTests.LoadedMessage_ParsesStatsAndBounds
+    S9Studio.Tests.ViewportProtocolTests.ErrorMessage_KeepsMessageAndDetails
+    S9Studio.Tests.ViewportProtocolTests.MessageWithoutType_IsRejected

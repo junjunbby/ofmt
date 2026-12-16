@@ -1,0 +1,9 @@
+﻿{
+    "cancelEnabledDuringExport":  true,
+    "cancelInvoked":  true,
+    "visibleStatus":  [
+                          "EXPORT FBX"
+                      ],
+    "capturedProgress":  "artifacts\\phase21\\cancel\\progress.png",
+    "capturedCanceled":  "artifacts\\phase21\\cancel\\canceled.png"
+}

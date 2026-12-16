@@ -1,0 +1,25 @@
+{
+  "objectCount": 1,
+  "meshCount": 1,
+  "vertexCount": 1623,
+  "triangleCount": 2944,
+  "materialCount": 3,
+  "bounds": {
+    "min": [
+      -1.5,
+      -1.5000004768371582,
+      -2.264936966867026e-07
+    ],
+    "max": [
+      1.5,
+      1.5,
+      3.000000238418579
+    ]
+  },
+  "materialNames": [
+    "M_Rock_A",
+    "M_Rock_B",
+    "M_Rock_C"
+  ],
+  "warnings": []
+}

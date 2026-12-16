@@ -1,0 +1,191 @@
+{
+  "schemaVersion": "1.0",
+  "reportId": "1f09d8c080da4461979763f348d29d93",
+  "startedUtc": "2026-12-12T15:32:22.3318957+00:00",
+  "finishedUtc": "2026-12-12T15:32:28.8310846+00:00",
+  "durationMs": 6499,
+  "request": {
+    "assetPath": "C:\\Users\\junis\\Downloads\\Ultimate-Fortnite-Modding-Tool-1.6.2\\assets\\test\\alpha_panel\\alpha_panel.obj",
+    "outputDirectory": "C:\\Users\\junis\\Downloads\\Ultimate-Fortnite-Modding-Tool-1.6.2\\artifacts\\phase2\\runs\\alpha_panel",
+    "fbxScale": 1,
+    "exportTextures": true
+  },
+  "outputDirectory": "C:\\Users\\junis\\Downloads\\Ultimate-Fortnite-Modding-Tool-1.6.2\\artifacts\\phase2\\runs\\alpha_panel",
+  "mesh": {
+    "sourcePath": "C:\\Users\\junis\\Downloads\\Ultimate-Fortnite-Modding-Tool-1.6.2\\assets\\test\\alpha_panel\\alpha_panel.obj",
+    "fileName": "alpha_panel.obj",
+    "format": "obj",
+    "sizeBytes": 270,
+    "sha256": "307b02e52d1e28a561cc302deda79ea0c6cfc86d11a7c9f95612acfe0c0c1294",
+    "vertexCount": 4,
+    "triangleCount": 2,
+    "uvChannelCount": 1,
+    "normalCount": 4,
+    "materialSlotCount": 1,
+    "bounds": {
+      "min": {
+        "x": -1,
+        "y": 0,
+        "z": 0
+      },
+      "max": {
+        "x": 1,
+        "y": 2,
+        "z": 0
+      },
+      "isValid": true,
+      "size": {
+        "x": 2,
+        "y": 2,
+        "z": 0
+      },
+      "center": {
+        "x": 0,
+        "y": 1,
+        "z": 0
+      }
+    },
+    "materials": [
+      {
+        "name": "M_Alpha",
+        "textures": [
+          {
+            "slot": "Diffuse",
+            "path": "C:\\Users\\junis\\Downloads\\Ultimate-Fortnite-Modding-Tool-1.6.2\\assets\\test\\alpha_panel\\T_Alpha_D.png",
+            "exists": true,
+            "fileName": "T_Alpha_D.png"
+          },
+          {
+            "slot": "Normal",
+            "exists": false,
+            "fileName": "(none)"
+          },
+          {
+            "slot": "Specular",
+            "exists": false,
+            "fileName": "(none)"
+          },
+          {
+            "slot": "Opacity",
+            "path": "C:\\Users\\junis\\Downloads\\Ultimate-Fortnite-Modding-Tool-1.6.2\\assets\\test\\alpha_panel\\T_Alpha_D.png",
+            "exists": true,
+            "fileName": "T_Alpha_D.png"
+          }
+        ],
+        "existingTextureCount": 2
+      }
+    ],
+    "warnings": [],
+    "hasUvs": true,
+    "hasNormals": true,
+    "textureBindingCount": 2
+  },
+  "textures": [
+    {
+      "source": {
+        "sourcePath": "C:\\Users\\junis\\Downloads\\Ultimate-Fortnite-Modding-Tool-1.6.2\\assets\\test\\alpha_panel\\T_Alpha_D.png",
+        "fileName": "T_Alpha_D.png",
+        "format": "Png",
+        "width": 128,
+        "height": 128,
+        "depth": 8,
+        "hasAlpha": true,
+        "hasTransparentPixels": true,
+        "sizeBytes": 1047,
+        "sha256": "ca2af6e5622e36c9a28970da1c47523679dd8bb263f037392c876b8c43bd0521",
+        "previewPath": "C:\\Users\\junis\\Downloads\\Ultimate-Fortnite-Modding-Tool-1.6.2\\artifacts\\phase2\\runs\\alpha_panel\\previews\\T_Alpha_D_ca2af6e5_preview.png"
+      },
+      "exportedPath": "C:\\Users\\junis\\Downloads\\Ultimate-Fortnite-Modding-Tool-1.6.2\\artifacts\\phase2\\runs\\alpha_panel\\textures\\T_Alpha_D_ca2af6e5.png",
+      "exportedSha256": "014c055057839c014bad7a6f4afee1003a38cc668cec1a25cdcfbb46c15c3af6",
+      "warnings": [],
+      "exported": true
+    }
+  ],
+  "fbx": {
+    "fbxPath": "C:\\Users\\junis\\Downloads\\Ultimate-Fortnite-Modding-Tool-1.6.2\\artifacts\\phase2\\runs\\alpha_panel\\mesh\\alpha_panel_3b56667f.fbx",
+    "sizeBytes": 19516,
+    "sha256": "cbe1c6a135eb603dc998a49dbd7ec25781f2859d0a4271f6d1f0c5fbcc5baa40",
+    "blenderRun": {
+      "exitCode": 0,
+      "stdOut": "S9STUDIO_STAGE importing OBJ\r\nS9STUDIO_STAGE exporting FBX\r\n\r\nFBX export starting... \u0027C:\\\\Users\\\\junis\\\\Downloads\\\\Ultimate-Fortnite-Modding-Tool-1.6.2\\\\artifacts\\\\phase2\\\\runs\\\\alpha_panel\\\\mesh\\\\alpha_panel_3b56667f.fbx\u0027\r\nexport finished in 0.0052 sec.\r\nS9STUDIO_EXPORT_OK {\u0022objectCount\u0022: 1, \u0022triangleCount\u0022: 2, \u0022boundsBefore\u0022: {\u0022min\u0022: [-1.0, 0.0, 0.0], \u0022max\u0022: [1.0, 1.5099580252808664e-07, 2.0]}, \u0022outputBytes\u0022: 19516}\r\nBlender 5.2.0 LTS (hash fbe6228777e7 built 2026-07-14 01:35:40)\r\nOBJ import of \u0027alpha_panel.obj\u0027 took 19.13 ms\r\n\r\nBlender quit\r\n",
+      "stdErr": "",
+      "timedOut": false,
+      "canceled": false,
+      "duration": "00:00:03.1036018",
+      "outputLines": [
+        "S9STUDIO_STAGE importing OBJ",
+        "S9STUDIO_STAGE exporting FBX",
+        "",
+        "FBX export starting... \u0027C:\\\\Users\\\\junis\\\\Downloads\\\\Ultimate-Fortnite-Modding-Tool-1.6.2\\\\artifacts\\\\phase2\\\\runs\\\\alpha_panel\\\\mesh\\\\alpha_panel_3b56667f.fbx\u0027",
+        "export finished in 0.0052 sec.",
+        "S9STUDIO_EXPORT_OK {\u0022objectCount\u0022: 1, \u0022triangleCount\u0022: 2, \u0022boundsBefore\u0022: {\u0022min\u0022: [-1.0, 0.0, 0.0], \u0022max\u0022: [1.0, 1.5099580252808664e-07, 2.0]}, \u0022outputBytes\u0022: 19516}",
+        "Blender 5.2.0 LTS (hash fbe6228777e7 built 2026-07-14 01:35:40)",
+        "OBJ import of \u0027alpha_panel.obj\u0027 took 19.13 ms",
+        "",
+        "Blender quit"
+      ],
+      "succeeded": true
+    },
+    "inspection": {
+      "objectCount": 1,
+      "meshCount": 1,
+      "vertexCount": 4,
+      "triangleCount": 2,
+      "materialCount": 1,
+      "bounds": {
+        "min": {
+          "x": -1,
+          "y": -3.0199158E-07,
+          "z": 0
+        },
+        "max": {
+          "x": 1,
+          "y": 0,
+          "z": 2
+        },
+        "isValid": true,
+        "size": {
+          "x": 2,
+          "y": 3.0199158E-07,
+          "z": 2
+        },
+        "center": {
+          "x": 0,
+          "y": -1.5099579E-07,
+          "z": 1
+        }
+      },
+      "materialNames": [
+        "M_Alpha"
+      ],
+      "warnings": []
+    },
+    "warnings": []
+  },
+  "unreal": {
+    "isAvailable": false,
+    "status": "blocked",
+    "message": "UE 4.23 is not installed in the checked locations. The FBX was not imported into an engine.",
+    "checkedPaths": [
+      "C:\\Program Files\\Epic Games\\UE_4.23",
+      "C:\\Program Files\\Epic Games\\UE_4.23.0",
+      "C:\\Program Files\\Epic Games\\UE_4.23.1"
+    ]
+  },
+  "environment": {
+    "operatingSystem": "Microsoft Windows 10.0.26200",
+    "architecture": "X64",
+    "dotNetVersion": ".NET 10.0.12",
+    "appVersion": "1.0.0.0"
+  },
+  "warnings": [
+    {
+      "code": "ue423.blocked",
+      "message": "UE 4.23 is not installed in the checked locations. The FBX was not imported into an engine."
+    }
+  ],
+  "errors": [],
+  "status": "completedWithWarnings",
+  "manifestPath": "C:\\Users\\junis\\Downloads\\Ultimate-Fortnite-Modding-Tool-1.6.2\\artifacts\\phase2\\runs\\alpha_panel\\reports\\manifest.json",
+  "reportPath": "C:\\Users\\junis\\Downloads\\Ultimate-Fortnite-Modding-Tool-1.6.2\\artifacts\\phase2\\runs\\alpha_panel\\reports\\pipeline-report.json"
+}

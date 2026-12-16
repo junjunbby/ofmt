@@ -1,0 +1,65 @@
+{
+  "metrics": {
+    "width": 718,
+    "height": 813,
+    "canvas": {
+      "x": 0,
+      "y": 0,
+      "width": 718,
+      "height": 813
+    },
+    "stats": {
+      "vertices": 36,
+      "triangles": 12,
+      "materials": 1,
+      "textures": 2,
+      "bounds": {
+        "min": {
+          "x": -1,
+          "y": -1.0000001629206667,
+          "z": -1.0000001629206667
+        },
+        "max": {
+          "x": 1,
+          "y": 1.0000001629206667,
+          "z": 1.0000001629206667
+        },
+        "size": {
+          "x": 2,
+          "y": 2.0000003258413335,
+          "z": 2.0000003258413335
+        }
+      },
+      "warnings": []
+    }
+  },
+  "after": {
+    "stats": {
+      "vertices": 36,
+      "triangles": 12,
+      "materials": 1,
+      "textures": 2,
+      "bounds": {
+        "min": {
+          "x": -1,
+          "y": -1.0000001629206667,
+          "z": -1.0000001629206667
+        },
+        "max": {
+          "x": 1,
+          "y": 1.0000001629206667,
+          "z": 1.0000001629206667
+        },
+        "size": {
+          "x": 2,
+          "y": 2.0000003258413335,
+          "z": 2.0000003258413335
+        }
+      },
+      "warnings": []
+    },
+    "assetName": "cube_textured.fbx",
+    "error": null
+  },
+  "page": "https://s9studio.local/index.html"
+}

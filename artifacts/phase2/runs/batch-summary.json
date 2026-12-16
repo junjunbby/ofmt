@@ -1,0 +1,126 @@
+{
+  "generatedUtc": "2026-12-12T15:32:48.547658+00:00",
+  "root": "C:\\Users\\junis\\Downloads\\Ultimate-Fortnite-Modding-Tool-1.6.2\\assets\\test",
+  "assets": [
+    {
+      "asset": "alpha_panel\\alpha_panel.obj",
+      "status": "CompletedWithWarnings",
+      "vertices": 4,
+      "triangles": 2,
+      "materials": 1,
+      "textures": 1,
+      "fbx": "C:\\Users\\junis\\Downloads\\Ultimate-Fortnite-Modding-Tool-1.6.2\\artifacts\\phase2\\runs\\alpha_panel\\mesh\\alpha_panel_3b56667f.fbx",
+      "report": "C:\\Users\\junis\\Downloads\\Ultimate-Fortnite-Modding-Tool-1.6.2\\artifacts\\phase2\\runs\\alpha_panel\\reports\\pipeline-report.json",
+      "errors": [],
+      "warnings": [
+        {
+          "code": "ue423.blocked",
+          "message": "UE 4.23 is not installed in the checked locations. The FBX was not imported into an engine."
+        }
+      ],
+      "ue423": {
+        "isAvailable": false,
+        "status": "blocked",
+        "message": "UE 4.23 is not installed in the checked locations. The FBX was not imported into an engine.",
+        "enginePath": null,
+        "engineVersion": null,
+        "checkedPaths": [
+          "C:\\Program Files\\Epic Games\\UE_4.23",
+          "C:\\Program Files\\Epic Games\\UE_4.23.0",
+          "C:\\Program Files\\Epic Games\\UE_4.23.1"
+        ]
+      }
+    },
+    {
+      "asset": "complex_sphere\\complex_sphere.obj",
+      "status": "CompletedWithWarnings",
+      "vertices": 1625,
+      "triangles": 2944,
+      "materials": 3,
+      "textures": 3,
+      "fbx": "C:\\Users\\junis\\Downloads\\Ultimate-Fortnite-Modding-Tool-1.6.2\\artifacts\\phase2\\runs\\complex_sphere\\mesh\\complex_sphere_f25160ae.fbx",
+      "report": "C:\\Users\\junis\\Downloads\\Ultimate-Fortnite-Modding-Tool-1.6.2\\artifacts\\phase2\\runs\\complex_sphere\\reports\\pipeline-report.json",
+      "errors": [],
+      "warnings": [
+        {
+          "code": "ue423.blocked",
+          "message": "UE 4.23 is not installed in the checked locations. The FBX was not imported into an engine."
+        },
+        {
+          "code": "fbx.vertex_split",
+          "message": "Vertex count changed from 1625 to 1623. UV or normal seams can split vertices during FBX conversion."
+        }
+      ],
+      "ue423": {
+        "isAvailable": false,
+        "status": "blocked",
+        "message": "UE 4.23 is not installed in the checked locations. The FBX was not imported into an engine.",
+        "enginePath": null,
+        "engineVersion": null,
+        "checkedPaths": [
+          "C:\\Program Files\\Epic Games\\UE_4.23",
+          "C:\\Program Files\\Epic Games\\UE_4.23.0",
+          "C:\\Program Files\\Epic Games\\UE_4.23.1"
+        ]
+      }
+    },
+    {
+      "asset": "cube_textured\\cube_textured.obj",
+      "status": "CompletedWithWarnings",
+      "vertices": 24,
+      "triangles": 12,
+      "materials": 1,
+      "textures": 2,
+      "fbx": "C:\\Users\\junis\\Downloads\\Ultimate-Fortnite-Modding-Tool-1.6.2\\artifacts\\phase2\\runs\\cube_textured\\mesh\\cube_textured_e1047310.fbx",
+      "report": "C:\\Users\\junis\\Downloads\\Ultimate-Fortnite-Modding-Tool-1.6.2\\artifacts\\phase2\\runs\\cube_textured\\reports\\pipeline-report.json",
+      "errors": [],
+      "warnings": [
+        {
+          "code": "ue423.blocked",
+          "message": "UE 4.23 is not installed in the checked locations. The FBX was not imported into an engine."
+        }
+      ],
+      "ue423": {
+        "isAvailable": false,
+        "status": "blocked",
+        "message": "UE 4.23 is not installed in the checked locations. The FBX was not imported into an engine.",
+        "enginePath": null,
+        "engineVersion": null,
+        "checkedPaths": [
+          "C:\\Program Files\\Epic Games\\UE_4.23",
+          "C:\\Program Files\\Epic Games\\UE_4.23.0",
+          "C:\\Program Files\\Epic Games\\UE_4.23.1"
+        ]
+      }
+    },
+    {
+      "asset": "multi_material\\multi_material.obj",
+      "status": "CompletedWithWarnings",
+      "vertices": 48,
+      "triangles": 24,
+      "materials": 2,
+      "textures": 2,
+      "fbx": "C:\\Users\\junis\\Downloads\\Ultimate-Fortnite-Modding-Tool-1.6.2\\artifacts\\phase2\\runs\\multi_material\\mesh\\multi_material_85c3b56d.fbx",
+      "report": "C:\\Users\\junis\\Downloads\\Ultimate-Fortnite-Modding-Tool-1.6.2\\artifacts\\phase2\\runs\\multi_material\\reports\\pipeline-report.json",
+      "errors": [],
+      "warnings": [
+        {
+          "code": "ue423.blocked",
+          "message": "UE 4.23 is not installed in the checked locations. The FBX was not imported into an engine."
+        }
+      ],
+      "ue423": {
+        "isAvailable": false,
+        "status": "blocked",
+        "message": "UE 4.23 is not installed in the checked locations. The FBX was not imported into an engine.",
+        "enginePath": null,
+        "engineVersion": null,
+        "checkedPaths": [
+          "C:\\Program Files\\Epic Games\\UE_4.23",
+          "C:\\Program Files\\Epic Games\\UE_4.23.0",
+          "C:\\Program Files\\Epic Games\\UE_4.23.1"
+        ]
+      }
+    }
+  ]
+}

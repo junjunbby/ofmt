@@ -1,0 +1,42 @@
+﻿{
+    "started":  "2026-12-12T19:27:03.8730068+01:00",
+    "appStarted":  true,
+    "initialAssets":  [
+                          "sample.png",
+                          "cube_textured.obj"
+                      ],
+    "searchResult":  [
+                         "cube_textured.obj"
+                     ],
+    "meshFilter":  [
+                       "cube_textured.obj"
+                   ],
+    "objFilter":  [
+                      "cube_textured.obj"
+                  ],
+    "nameSort":  [
+                     "cube_textured.obj",
+                     "sample.png"
+                 ],
+    "listView":  [
+                     "sample.png",
+                     "cube_textured.obj"
+                 ],
+    "allAfterSearch":  [
+                           "sample.png",
+                           "cube_textured.obj"
+                       ],
+    "favoritesCount":  "Favorites   1",
+    "favoritesView":  [
+                          "cube_textured.obj"
+                      ],
+    "favoritesAfterUnfavorite":  [
+
+                                 ],
+    "previewOpened":  true,
+    "previewToggles":  true,
+    "folderPickerOpened":  true,
+    "screenshot":  "artifacts/phase3/ui_browser/final.png",
+    "error":  null,
+    "finished":  "2026-12-12T19:27:27.0625412+01:00"
+}

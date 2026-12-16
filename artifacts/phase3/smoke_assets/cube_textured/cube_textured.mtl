@@ -1,0 +1,6 @@
+# S9 Studio original test material library.
+newmtl M_Cube
+Kd 0.8 0.8 0.8
+map_Kd T_Cube_D.png
+map_Bump T_Cube_N.png
+

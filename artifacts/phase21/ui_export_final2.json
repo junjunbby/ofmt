@@ -1,0 +1,241 @@
+﻿{
+    "button":  "EXPORT FBX",
+    "invokedAt":  "2026-12-12T17:50:00.2481005+01:00",
+    "reportPath":  "C:\\Users\\junis\\AppData\\Local\\S9Studio\\exports\\20261212_174957_cube_textured_0af2e5\\reports\\pipeline-report.json",
+    "status":  "completedWithWarnings",
+    "fbxPath":  "C:\\Users\\junis\\AppData\\Local\\S9Studio\\exports\\20261212_174957_cube_textured_0af2e5\\mesh\\cube_textured_a6a26ff7.fbx",
+    "fbxExists":  true,
+    "errorCodes":  [
+
+                   ],
+    "report":  {
+                   "schemaVersion":  "1.0",
+                   "reportId":  "f0c44880ce0a40ae8754dda41ed61798",
+                   "startedUtc":  "2026-12-12T16:50:00.2739477+00:00",
+                   "finishedUtc":  "2026-12-12T16:50:05.855294+00:00",
+                   "durationMs":  5581,
+                   "request":  {
+                                   "assetPath":  "C:\\Users\\junis\\Downloads\\Ultimate-Fortnite-Modding-Tool-1.6.2\\artifacts\\phase21\\fbx_preview\\cube_textured.fbx",
+                                   "fbxScale":  1,
+                                   "exportTextures":  true
+                               },
+                   "outputDirectory":  "C:\\Users\\junis\\AppData\\Local\\S9Studio\\exports\\20261212_174957_cube_textured_0af2e5",
+                   "mesh":  {
+                                "sourcePath":  "C:\\Users\\junis\\Downloads\\Ultimate-Fortnite-Modding-Tool-1.6.2\\artifacts\\phase21\\fbx_preview\\cube_textured.fbx",
+                                "fileName":  "cube_textured.fbx",
+                                "format":  "fbx",
+                                "sizeBytes":  20300,
+                                "sha256":  "551ca67e9af282067718ca83d06f96e658580e0829e31c0cc4381bea8733e61c",
+                                "vertexCount":  36,
+                                "triangleCount":  12,
+                                "uvChannelCount":  1,
+                                "normalCount":  36,
+                                "materialSlotCount":  1,
+                                "bounds":  {
+                                               "min":  {
+                                                           "x":  -1,
+                                                           "y":  -1.0000001,
+                                                           "z":  -1.0000001
+                                                       },
+                                               "max":  {
+                                                           "x":  1,
+                                                           "y":  1.0000001,
+                                                           "z":  1.0000001
+                                                       },
+                                               "isValid":  true,
+                                               "size":  {
+                                                            "x":  2,
+                                                            "y":  2.0000002,
+                                                            "z":  2.0000002
+                                                        },
+                                               "center":  {
+                                                              "x":  0,
+                                                              "y":  0,
+                                                              "z":  0
+                                                          }
+                                           },
+                                "materials":  [
+                                                  {
+                                                      "name":  "M_Cube",
+                                                      "textures":  [
+                                                                       {
+                                                                           "slot":  "Diffuse",
+                                                                           "path":  "C:\\Users\\junis\\Downloads\\Ultimate-Fortnite-Modding-Tool-1.6.2\\assets\\test\\cube_textured\\T_Cube_D.png",
+                                                                           "exists":  true,
+                                                                           "fileName":  "T_Cube_D.png"
+                                                                       },
+                                                                       {
+                                                                           "slot":  "Normal",
+                                                                           "path":  "C:\\Users\\junis\\Downloads\\Ultimate-Fortnite-Modding-Tool-1.6.2\\assets\\test\\cube_textured\\T_Cube_N.png",
+                                                                           "exists":  true,
+                                                                           "fileName":  "T_Cube_N.png"
+                                                                       },
+                                                                       {
+                                                                           "slot":  "Specular",
+                                                                           "exists":  false,
+                                                                           "fileName":  "(none)"
+                                                                       },
+                                                                       {
+                                                                           "slot":  "Opacity",
+                                                                           "exists":  false,
+                                                                           "fileName":  "(none)"
+                                                                       }
+                                                                   ],
+                                                      "existingTextureCount":  2
+                                                  }
+                                              ],
+                                "warnings":  [
+                                                 "FBX unit scale 1 cm/unit was normalized to meters (factor 0.01)."
+                                             ],
+                                "metersPerUnit":  0.01,
+                                "hasUvs":  true,
+                                "hasNormals":  true,
+                                "textureBindingCount":  2
+                            },
+                   "textures":  [
+                                    {
+                                        "source":  {
+                                                       "sourcePath":  "C:\\Users\\junis\\Downloads\\Ultimate-Fortnite-Modding-Tool-1.6.2\\assets\\test\\cube_textured\\T_Cube_D.png",
+                                                       "fileName":  "T_Cube_D.png",
+                                                       "format":  "Png",
+                                                       "width":  128,
+                                                       "height":  128,
+                                                       "depth":  8,
+                                                       "hasAlpha":  false,
+                                                       "hasTransparentPixels":  false,
+                                                       "sizeBytes":  853,
+                                                       "sha256":  "1fa02f6c5ed76778443627b6e289a8d9935ba3dd8e55170408d97994e52ea79f",
+                                                       "previewPath":  "C:\\Users\\junis\\AppData\\Local\\S9Studio\\exports\\20261212_174957_cube_textured_0af2e5\\previews\\T_Cube_D_1fa02f6c_preview.png"
+                                                   },
+                                        "exportedPath":  "C:\\Users\\junis\\AppData\\Local\\S9Studio\\exports\\20261212_174957_cube_textured_0af2e5\\textures\\T_Cube_D_1fa02f6c.png",
+                                        "exportedSha256":  "531344d9ff2b28981713ac0b08a37a6ebc55701de8f50f34f27e9169ad3d7067",
+                                        "warnings":  [
+
+                                                     ],
+                                        "exported":  true
+                                    },
+                                    {
+                                        "source":  {
+                                                       "sourcePath":  "C:\\Users\\junis\\Downloads\\Ultimate-Fortnite-Modding-Tool-1.6.2\\assets\\test\\cube_textured\\T_Cube_N.png",
+                                                       "fileName":  "T_Cube_N.png",
+                                                       "format":  "Png",
+                                                       "width":  128,
+                                                       "height":  128,
+                                                       "depth":  8,
+                                                       "hasAlpha":  false,
+                                                       "hasTransparentPixels":  false,
+                                                       "sizeBytes":  1942,
+                                                       "sha256":  "67bdb74c43feb96085d884e1c2e10382e5cc50b8fe9c19eab3aef3be7598c871",
+                                                       "previewPath":  "C:\\Users\\junis\\AppData\\Local\\S9Studio\\exports\\20261212_174957_cube_textured_0af2e5\\previews\\T_Cube_N_67bdb74c_preview.png"
+                                                   },
+                                        "exportedPath":  "C:\\Users\\junis\\AppData\\Local\\S9Studio\\exports\\20261212_174957_cube_textured_0af2e5\\textures\\T_Cube_N_67bdb74c.png",
+                                        "exportedSha256":  "c33c19cf95ca60db93201a4430fe60d49f33a5e74e40160ec0b2cdb93e359597",
+                                        "warnings":  [
+
+                                                     ],
+                                        "exported":  true
+                                    }
+                                ],
+                   "fbx":  {
+                               "fbxPath":  "C:\\Users\\junis\\AppData\\Local\\S9Studio\\exports\\20261212_174957_cube_textured_0af2e5\\mesh\\cube_textured_a6a26ff7.fbx",
+                               "sizeBytes":  20364,
+                               "sha256":  "3dc47825ec4c5d502f6aaaacf65fd30104738dd94fc49d99410ca4b8de4f1a09",
+                               "blenderRun":  {
+                                                  "exitCode":  0,
+                                                  "stdOut":  "S9STUDIO_STAGE importing FBX\r\nFBX version: 7400\r\nS9STUDIO_STAGE exporting FBX\r\n\r\nFBX export starting... \u0027C:\\\\Users\\\\junis\\\\AppData\\\\Local\\\\S9Studio\\\\exports\\\\20261212_174957_cube_textured_0af2e5\\\\mesh\\\\cube_textured_a6a26ff7.fbx\u0027\r\nexport finished in 0.0057 sec.\r\nS9STUDIO_EXPORT_OK {\"objectCount\": 1, \"triangleCount\": 12, \"boundsBefore\": {\"min\": [-1.0, -1.0000001192092896, -1.0000001192092896], \"max\": [1.0, 1.0000001192092896, 1.0000001192092896]}, \"outputBytes\": 20364}\r\nBlender 5.2.0 LTS (hash fbe6228777e7 built 2026-07-14 01:35:40)\r\n\r\nBlender quit\r\n",
+                                                  "stdErr":  "",
+                                                  "timedOut":  false,
+                                                  "canceled":  false,
+                                                  "duration":  "00:00:02.7370854",
+                                                  "outputLines":  [
+                                                                      "S9STUDIO_STAGE importing FBX",
+                                                                      "FBX version: 7400",
+                                                                      "S9STUDIO_STAGE exporting FBX",
+                                                                      "",
+                                                                      "FBX export starting... \u0027C:\\\\Users\\\\junis\\\\AppData\\\\Local\\\\S9Studio\\\\exports\\\\20261212_174957_cube_textured_0af2e5\\\\mesh\\\\cube_textured_a6a26ff7.fbx\u0027",
+                                                                      "export finished in 0.0057 sec.",
+                                                                      "S9STUDIO_EXPORT_OK {\"objectCount\": 1, \"triangleCount\": 12, \"boundsBefore\": {\"min\": [-1.0, -1.0000001192092896, -1.0000001192092896], \"max\": [1.0, 1.0000001192092896, 1.0000001192092896]}, \"outputBytes\": 20364}",
+                                                                      "Blender 5.2.0 LTS (hash fbe6228777e7 built 2026-07-14 01:35:40)",
+                                                                      "",
+                                                                      "Blender quit"
+                                                                  ],
+                                                  "succeeded":  true
+                                              },
+                               "inspection":  {
+                                                  "objectCount":  1,
+                                                  "meshCount":  1,
+                                                  "vertexCount":  24,
+                                                  "triangleCount":  12,
+                                                  "materialCount":  1,
+                                                  "bounds":  {
+                                                                 "min":  {
+                                                                             "x":  -1,
+                                                                             "y":  -1.0000004,
+                                                                             "z":  -1.0000004
+                                                                         },
+                                                                 "max":  {
+                                                                             "x":  1,
+                                                                             "y":  1.0000004,
+                                                                             "z":  1.0000004
+                                                                         },
+                                                                 "isValid":  true,
+                                                                 "size":  {
+                                                                              "x":  2,
+                                                                              "y":  2.0000007,
+                                                                              "z":  2.0000007
+                                                                          },
+                                                                 "center":  {
+                                                                                "x":  0,
+                                                                                "y":  0,
+                                                                                "z":  0
+                                                                            }
+                                                             },
+                                                  "materialNames":  [
+                                                                        "M_Cube"
+                                                                    ],
+                                                  "warnings":  [
+
+                                                               ]
+                                              },
+                               "warnings":  [
+
+                                            ]
+                           },
+                   "unreal":  {
+                                  "isAvailable":  false,
+                                  "status":  "blocked",
+                                  "message":  "UE 4.23 is not installed in the checked locations. The FBX was not imported into an engine.",
+                                  "checkedPaths":  [
+                                                       "C:\\Program Files\\Epic Games\\UE_4.23",
+                                                       "C:\\Program Files\\Epic Games\\UE_4.23.0",
+                                                       "C:\\Program Files\\Epic Games\\UE_4.23.1"
+                                                   ]
+                              },
+                   "environment":  {
+                                       "operatingSystem":  "Microsoft Windows 10.0.26200",
+                                       "architecture":  "X64",
+                                       "dotNetVersion":  ".NET 10.0.12",
+                                       "appVersion":  "1.0.0.0"
+                                   },
+                   "warnings":  [
+                                    {
+                                        "code":  "mesh.warning",
+                                        "message":  "FBX unit scale 1 cm/unit was normalized to meters (factor 0.01)."
+                                    },
+                                    {
+                                        "code":  "ue423.blocked",
+                                        "message":  "UE 4.23 is not installed in the checked locations. The FBX was not imported into an engine."
+                                    },
+                                    {
+                                        "code":  "fbx.vertex_split",
+                                        "message":  "Vertex count changed from 36 to 24. UV or normal seams can split vertices during FBX conversion."
+                                    }
+                                ],
+                   "errors":  [
+
+                              ],
+                   "status":  "completedWithWarnings",
+                   "manifestPath":  "C:\\Users\\junis\\AppData\\Local\\S9Studio\\exports\\20261212_174957_cube_textured_0af2e5\\reports\\manifest.json",
+                   "reportPath":  "C:\\Users\\junis\\AppData\\Local\\S9Studio\\exports\\20261212_174957_cube_textured_0af2e5\\reports\\pipeline-report.json"
+               }
+}

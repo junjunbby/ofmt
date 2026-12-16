@@ -1,0 +1,218 @@
+{
+    "asset": {
+        "version": "1.0",
+        "generator": "Open Asset Import Library (assimp v4.1.0)"
+    },
+    "accessors": {
+        "defaultobject_mesh_accessor": {
+            "bufferView": "defaultobject_mesh_view",
+            "byteOffset": 0,
+            "byteStride": 0,
+            "componentType": 5126,
+            "count": 24,
+            "type": "VEC3",
+            "max": [
+                1.0,
+                1.0,
+                1.0
+            ],
+            "min": [
+                -1.0,
+                -1.0,
+                -1.0
+            ]
+        },
+        "defaultobject_mesh_accessor_0": {
+            "bufferView": "defaultobject_mesh_view_0",
+            "byteOffset": 0,
+            "byteStride": 0,
+            "componentType": 5126,
+            "count": 24,
+            "type": "VEC3",
+            "max": [
+                1.0,
+                1.0,
+                1.0
+            ],
+            "min": [
+                -1.0,
+                -1.0,
+                -1.0
+            ]
+        },
+        "defaultobject_mesh_accessor_1": {
+            "bufferView": "defaultobject_mesh_view_1",
+            "byteOffset": 0,
+            "byteStride": 0,
+            "componentType": 5126,
+            "count": 24,
+            "type": "VEC2",
+            "max": [
+                1.0,
+                1.0
+            ],
+            "min": [
+                0.0,
+                0.0
+            ]
+        },
+        "defaultobject_mesh_accessor_2": {
+            "bufferView": "defaultobject_mesh_view_2",
+            "byteOffset": 0,
+            "byteStride": 0,
+            "componentType": 5123,
+            "count": 36,
+            "type": "SCALAR",
+            "max": [
+                23.0
+            ],
+            "min": [
+                0.0
+            ]
+        }
+    },
+    "buffers": {
+        "C:\\Users\\junis\\Downloads\\Ultimate-Fortnite-Modding-Tool-1.6.2\\artifacts\\phase3\\fixtures\\cube_gltf": {
+            "byteLength": 840,
+            "type": "arraybuffer",
+            "uri": "C:\\Users\\junis\\Downloads\\Ultimate-Fortnite-Modding-Tool-1.6.2\\artifacts\\phase3\\fixtures\\cube_gltf.bin"
+        }
+    },
+    "bufferViews": {
+        "defaultobject_mesh_view": {
+            "buffer": "C:\\Users\\junis\\Downloads\\Ultimate-Fortnite-Modding-Tool-1.6.2\\artifacts\\phase3\\fixtures\\cube_gltf",
+            "byteOffset": 0,
+            "byteLength": 288,
+            "target": 34962
+        },
+        "defaultobject_mesh_view_0": {
+            "buffer": "C:\\Users\\junis\\Downloads\\Ultimate-Fortnite-Modding-Tool-1.6.2\\artifacts\\phase3\\fixtures\\cube_gltf",
+            "byteOffset": 288,
+            "byteLength": 288,
+            "target": 34962
+        },
+        "defaultobject_mesh_view_1": {
+            "buffer": "C:\\Users\\junis\\Downloads\\Ultimate-Fortnite-Modding-Tool-1.6.2\\artifacts\\phase3\\fixtures\\cube_gltf",
+            "byteOffset": 576,
+            "byteLength": 192,
+            "target": 34962
+        },
+        "defaultobject_mesh_view_2": {
+            "buffer": "C:\\Users\\junis\\Downloads\\Ultimate-Fortnite-Modding-Tool-1.6.2\\artifacts\\phase3\\fixtures\\cube_gltf",
+            "byteOffset": 768,
+            "byteLength": 72,
+            "target": 34963
+        }
+    },
+    "images": {
+        "image": {
+            "uri": "T_Cube_D.png"
+        }
+    },
+    "materials": {
+        "DefaultMaterial": {
+            "values": {
+                "ambient": [
+                    0.0,
+                    0.0,
+                    0.0,
+                    1.0
+                ],
+                "diffuse": [
+                    0.6000000238418579,
+                    0.6000000238418579,
+                    0.6000000238418579,
+                    1.0
+                ],
+                "specular": [
+                    0.0,
+                    0.0,
+                    0.0,
+                    1.0
+                ],
+                "emission": [
+                    0.0,
+                    0.0,
+                    0.0,
+                    1.0
+                ],
+                "shininess": 0.0
+            }
+        },
+        "M_Cube": {
+            "values": {
+                "ambient": [
+                    0.0,
+                    0.0,
+                    0.0,
+                    1.0
+                ],
+                "diffuse": "texture",
+                "specular": [
+                    0.0,
+                    0.0,
+                    0.0,
+                    1.0
+                ],
+                "emission": [
+                    0.0,
+                    0.0,
+                    0.0,
+                    1.0
+                ],
+                "shininess": 0.0
+            }
+        }
+    },
+    "meshes": {
+        "defaultobject_mesh": {
+            "name": "",
+            "primitives": [
+                {
+                    "mode": 4,
+                    "material": "M_Cube",
+                    "indices": "defaultobject_mesh_accessor_2",
+                    "attributes": {
+                        "POSITION": "defaultobject_mesh_accessor",
+                        "NORMAL": "defaultobject_mesh_accessor_0",
+                        "TEXCOORD_0": "defaultobject_mesh_accessor_1"
+                    }
+                }
+            ]
+        }
+    },
+    "nodes": {
+        "cube_textured.obj": {
+            "children": [
+                "defaultobject"
+            ]
+        },
+        "defaultobject": {
+            "meshes": [
+                "defaultobject_mesh"
+            ]
+        }
+    },
+    "samplers": {
+        "sampler": {
+            "wrapS": 10497,
+            "wrapT": 10497,
+            "magFilter": 9729,
+            "minFilter": 9729
+        }
+    },
+    "scenes": {
+        "defaultScene": {
+            "nodes": [
+                "cube_textured.obj"
+            ]
+        }
+    },
+    "textures": {
+        "texture": {
+            "source": "image",
+            "sampler": "sampler"
+        }
+    },
+    "scene": "defaultScene"
+}

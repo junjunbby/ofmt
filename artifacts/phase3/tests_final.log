@@ -1,0 +1,13 @@
+  Determining projects to restore...
+  All projects are up-to-date for restore.
+  S9Studio.Core -> C:\Users\junis\Downloads\Ultimate-Fortnite-Modding-Tool-1.6.2\src\S9Studio.Core\bin\x64\Release\net10.0\S9Studio.Core.dll
+  S9Studio.Infrastructure -> C:\Users\junis\Downloads\Ultimate-Fortnite-Modding-Tool-1.6.2\src\S9Studio.Infrastructure\bin\x64\Release\net10.0-windows\S9Studio.Infrastructure.dll
+  S9Studio.Textures -> C:\Users\junis\Downloads\Ultimate-Fortnite-Modding-Tool-1.6.2\src\S9Studio.Textures\bin\x64\Release\net10.0\S9Studio.Textures.dll
+  S9Studio.Mesh -> C:\Users\junis\Downloads\Ultimate-Fortnite-Modding-Tool-1.6.2\src\S9Studio.Mesh\bin\x64\Release\net10.0\S9Studio.Mesh.dll
+  S9Studio.Pipeline -> C:\Users\junis\Downloads\Ultimate-Fortnite-Modding-Tool-1.6.2\src\S9Studio.Pipeline\bin\x64\Release\net10.0-windows\S9Studio.Pipeline.dll
+  S9Studio.Assets -> C:\Users\junis\Downloads\Ultimate-Fortnite-Modding-Tool-1.6.2\src\S9Studio.Assets\bin\x64\Release\net10.0\S9Studio.Assets.dll
+  S9Studio.Tests -> C:\Users\junis\Downloads\Ultimate-Fortnite-Modding-Tool-1.6.2\tests\S9Studio.Tests\bin\x64\Release\net10.0-windows\S9Studio.Tests.dll
+Test run for C:\Users\junis\Downloads\Ultimate-Fortnite-Modding-Tool-1.6.2\tests\S9Studio.Tests\bin\x64\Release\net10.0-windows\S9Studio.Tests.dll (.NETCoreApp,Version=v10.0)
+A total of 1 test files matched the specified pattern.
+
+Passed!  - Failed:     0, Passed:    54, Skipped:     0, Total:    54, Duration: 908 ms - S9Studio.Tests.dll (net10.0)

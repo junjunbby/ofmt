@@ -1,0 +1,24 @@
+<Solution>
+  <Configurations>
+    <Platform Name="x64" />
+  </Configurations>
+  <Folder Name="/src/">
+    <Project Path="src/OnyxStudio.App/OnyxStudio.App.csproj" />
+    <Project Path="src/OnyxStudio.AppLogic/OnyxStudio.AppLogic.csproj" />
+    <Project Path="src/OnyxStudio.Assets/OnyxStudio.Assets.csproj" />
+    <Project Path="src/OnyxStudio.Cli/OnyxStudio.Cli.csproj" />
+    <Project Path="src/OnyxStudio.Core/OnyxStudio.Core.csproj" />
+    <Project Path="src/OnyxStudio.Infrastructure/OnyxStudio.Infrastructure.csproj" />
+    <Project Path="src/OnyxStudio.Mesh/OnyxStudio.Mesh.csproj" />
+    <Project Path="src/OnyxStudio.Pipeline/OnyxStudio.Pipeline.csproj" />
+    <Project Path="src/OnyxStudio.Textures/OnyxStudio.Textures.csproj" />
+    <Project Path="src/OnyxStudio.Weapons/OnyxStudio.Weapons.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/OnyxStudio.Tests/OnyxStudio.Tests.csproj" />
+  </Folder>
+  <Folder Name="/tools/">
+    <Project Path="tools/OnyxStudio.TestAssetGenerator/OnyxStudio.TestAssetGenerator.csproj" />
+    <Project Path="tools/OnyxStudio.WeaponFixtureGenerator/OnyxStudio.WeaponFixtureGenerator.csproj" />
+  </Folder>
+</Solution>

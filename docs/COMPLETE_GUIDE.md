@@ -1,0 +1,401 @@
+# Onyx Studio – Komplettanleitung von Null an
+
+Diese Anleitung führt Schritt für Schritt durch die komplette Einrichtung und Nutzung von Onyx Studio: Programme installieren, Pfade setzen, 14.60-Build bereitlegen, Assets exportieren, Models/Sounds in Unreal kochen, Items und Waffen bearbeiten, DataTables anlegen und verknüpfen, bauen, deployen und im Testbuild prüfen.
+
+**Wichtig und ehrlich:** Die Schritte für Windows, WinUI, Unreal Engine und den echten Fortnite-14.60-Client konnten in der Linux-Entwicklungsumgebung nicht ausgeführt werden. Getestet sind Backend, CLI, Fixtures, App-Stub-Kompilierung, XAML-Struktur und gerenderte Vorschauen. Wo ein Schritt nur auf Windows/Unreal funktioniert, steht das ausdrücklich dabei. Nichts hier ist erfunden; alle Befehle und Pfade entsprechen dem Code in diesem Repository.
+
+---
+
+## 1. Was Onyx Studio macht
+
+Onyx Studio ist ein lokales Modding-Studio für Fortnite-14.60-Assets:
+
+- **Asset Library:** lokale `.uasset`/`.uexp`-Dateien und Modelle/Texturen durchsuchen, katalogisieren, exportieren.
+- **Item Studio:** Items und Waffen scannen, Eigenschaften lesen und ändern, Zahlen vergleichen, Pakete bauen und in einen lokalen Testbuild deployen.
+- **UAsset Workbench:** `.uasset`/`.uexp` direkt lesen und schreiben (Properties, DataTables, Zeilen, Spalten, JSON, Header, Names, Imports, Exports), inklusive DataTable-Anlage und Item-Verknüpfung.
+- **Unreal-Cooking:** ein eigenes Unreal-Projekt mit `UnrealEditor-Cmd.exe -run=Cook` kochen, das gekochte `Content` stagen, als Classic-`.pak` oder IoStore-Container packen und optional in den Paks-Ordner deployen.
+- **Settings:** Oberfläche, alle Pfade und Werkzeugorte global in `%LOCALAPPDATA%\OnyxStudio\settings.json`.
+
+Onyx Studio arbeitet nur mit lokalen Dateien, die du selbst bereitstellst. Originale werden nie überschrieben. Es enthält keine Fortnite- oder Epic-Assets, keine AES-Keys und keine Spieldateien.
+
+---
+
+## 2. Voraussetzungen installieren
+
+### 2.1 Pflicht
+
+| Was | Wofür | Hinweis |
+|---|---|---|
+| Windows 10/11 x64 | Onyx-Studio-App (WinUI 3) und Unreal | Die App ist eine Windows-Desktop-App. |
+| .NET 10 SDK | Bauen und Starten von App/CLI | https://dotnet.microsoft.com/download |
+| Microsoft Edge WebView2 Runtime | 3D-Viewport in der App | Meist schon installiert; sonst Evergreen Runtime von Microsoft. |
+| Unreal Engine 4.26 (Editor) | Kochen von Models, Sounds, Texturen | Fortnite 14.60 basiert auf UE 4.26. `UnrealEditor-Cmd.exe` muss vorhanden sein. |
+| Lokaler Fortnite-14.60-Testbuild | Deploy-Ziel und Prüfung | Nur ein eigener lokaler Testbuild; keine fremden Installationen verändern. |
+
+### 2.2 Werkzeuge (je nach Aufgabe)
+
+| Werkzeug | Wofür | Pflicht? |
+|---|---|---|
+| FModel | Assets aus dem 14.60-Build exportieren (`.uasset`, `.uexp`, Modelle, Texturen) | Für den Export aus dem Build |
+| UAssetGUI | Assets visuell bearbeiten, Gegenprüfung | Optional, empfohlen |
+| Blender | FBX-Export und Modellprüfung | Für Modell-Export/Prüfung |
+| retoc | IoStore-Container (`.utoc`/`.ucas`) bauen | Nur für IoStore-Ausgabe |
+| repak | Unabhängige Gegenprüfung klassischer `.pak`-Dateien | Optional; der eingebaute PakReader prüft immer |
+| UAssetAPI | Ist im Repository unter `UAssetAPI/` enthalten | Bereits dabei |
+
+Die automatische Erkennung sucht Werkzeuge auf `PATH` und in üblichen Ordnern. Du kannst jeden Ort in den Einstellungen fest eintragen; eingetragene Pfade haben Vorrang.
+
+### 2.3 Werkzeuge installieren und einrichten (was du wo machst)
+
+Die Oberflächen der Fremdwerkzeuge können je nach Version leicht anders aussehen; die genannten Schritte beschreiben die übliche Einrichtung.
+
+1. **.NET 10 SDK:** Installer von https://dotnet.microsoft.com/download herunterladen und installieren. Danach in einer neuen PowerShell prüfen: `dotnet --version` muss eine 10.x-Version zeigen.
+2. **Microsoft Edge WebView2 Runtime:** Falls der 3D-Viewport leer bleibt, die Evergreen Runtime von Microsoft installieren (auf Windows 10/11 meist vorhanden).
+3. **Unreal Engine 4.26:** Epic Games Launcher öffnen → **Unreal Engine** → **Library** → **+** → Version **4.26** wählen → **Install**. Als Installationsordner z. B. `C:\Program Files\Epic Games\UE_4.26` verwenden. Prüfe danach im Explorer, dass `Engine\Binaries\Win64\` existiert. Bei UE 4.26 heißt der Cook-Befehl meist `UE4Editor-Cmd.exe`, bei neueren Engines `UnrealEditor-Cmd.exe`; Onyx Studio akzeptiert beide Dateien und auch den Engine-Ordner.
+4. **FModel:** Von https://fmodel.app/ (oder den Releases unter https://github.com/4sval/FModel/releases) herunterladen, entpacken und `FModel.exe` starten. In FModel unter **Settings/Directory** den Paks-Ordner deines 14.60-Builds eintragen, unter **Settings/Encryption** deinen eigenen AES-Key für 14.60 hinzufügen und FModel neu starten. Danach die Paks öffnen. Trage `FModel.exe` in Onyx Studio unter **FMODEL.EXE** ein.
+5. **UAssetGUI:** Releases von https://github.com/atenfyr/UAssetGUI/releases herunterladen, entpacken und `UAssetGUI.exe` bereitlegen. Trage sie unter **UASSETGUI.EXE** ein (optional, empfohlen).
+6. **Blender:** Von https://www.blender.org/download/ herunterladen und installieren. Die Datei `blender.exe` liegt üblicherweise unter `C:\Program Files\Blender Foundation\Blender <Version>\blender.exe`. Trage sie unter **BLENDER.EXE** ein.
+7. **retoc (nur für IoStore):** Release von https://github.com/trumank/retoc/releases herunterladen, `retoc.exe` entpacken und unter **RETOC.EXE** eintragen.
+8. **repak (optional):** Release von https://github.com/trumank/repak/releases herunterladen, `repak.exe` entpacken und unter **REPAK.EXE** eintragen.
+9. **Prüfung in Onyx Studio:** Nach jedem Eintrag in **SETTINGS → PATHS & TOOLS** **BROWSE…** benutzen (Datei bzw. Ordner auswählen). Rechts neben dem Feld muss **File found** bzw. **Folder found** erscheinen. Danach **SAVE SETTINGS** drücken; erst dann sind die Pfade global gespeichert.
+
+---
+
+## 3. Onyx Studio bauen und starten
+
+Im Repository-Ordner (dort, wo `OnyxStudio.slnx` liegt):
+
+```powershell
+dotnet build OnyxStudio.slnx -c Release
+```
+
+Nur die CLI bauen:
+
+```powershell
+dotnet build src/OnyxStudio.Cli/OnyxStudio.Cli.csproj -c Release
+```
+
+Windows-Schnelltest (baut die Lösung, startet die CLI-Selbsttests, prüft Pfade, schreibt einen Bericht; Details in `docs\WINDOWS_SMOKE_TEST.md`):
+```powershell
+scripts\windows-smoke.cmd
+# oder: powershell -NoProfile -ExecutionPolicy Bypass -File scripts\windows-smoke.ps1
+```
+
+App starten (Windows):
+```powershell
+dotnet run --project src/OnyxStudio.App/OnyxStudio.App.csproj -c Release
+```
+
+CLI starten:
+
+```powershell
+dotnet src/OnyxStudio.Cli/bin/Release/net10.0-windows/OnyxStudio.Cli.dll --help
+```
+
+Beim ersten Start legt Onyx Studio `%LOCALAPPDATA%\OnyxStudio\` an. Altdaten aus `%LOCALAPPDATA%\S9Studio\` werden einmalig übernommen, ohne neue Daten zu überschreiben (`LegacyDataMigration.EnsureMigrated()`).
+
+---
+
+## 4. Alle Pfade in den Einstellungen setzen
+
+Öffne in der App oben rechts **SETTINGS**. Der Bereich **PATHS & TOOLS** enthält alle 13 Pfade. Jedes Feld hat:
+
+- eine **BROWSE…**-Schaltfläche (Datei- oder Ordnerauswahl),
+- eine Statusanzeige (**File found**, **Folder found**, **File not found**, **Folder not found** oder **Not set · auto-detect / optional**),
+- einen Hinweis, wofür der Pfad gebraucht wird.
+
+Leere Felder bedeuten: automatische Erkennung als Vorschlag. Gefüllte Felder haben Vorrang. **SAVE SETTINGS** speichert UI- und Pfadänderungen zusammen in `%LOCALAPPDATA%\OnyxStudio\settings.json`. Nicht existierende, nicht-leere Pfade werden beim Speichern abgelehnt; die Meldung nennt das betroffene Feld. **DETECT TOOLS** füllt leere Felder mit gefundenen Werkzeugpfaden als Vorschlag (nichts wird gespeichert, bis du **SAVE SETTINGS** drückst). **CLEAR ALL** leert die Pfadfelder im Formular. **CLOSE** und ein Wechsel zu Library, Item Studio oder UAsset fragen bei ungespeicherten Änderungen mit **DISCARD CHANGES / KEEP EDITING** nach. Nach dem Speichern übernimmt das Item Studio die gespeicherten Pfade (geleerte Felder fallen auf den Standard zurück), und die Workbench setzt ihr Mappings-File auf den gespeicherten Wert, solange dort kein eigener Pfad eingetragen ist.
+
+| Feld in PATHS & TOOLS | Einstellung in `settings.json` | Was eintragen | Wofür |
+|---|---|---|---|
+| UNREAL EDITOR (UNREALEDITOR-CMD.EXE) | `UnrealEditorPath` | `...\Engine\Binaries\Win64\UnrealEditor-Cmd.exe` oder der Engine-Ordner (z. B. `C:\Program Files\Epic Games\UE_4.26`) | Kochen |
+| UNREAL PROJECT (.UPROJECT) | `UnrealProjectPath` | Deine `.uproject`-Datei | Kochen |
+| 14.60 BUILD FOLDER | `GameBuildPath` | Ordner deines lokalen 14.60-Testbuilds | Build-/Container-Prüfung |
+| PAKS FOLDER (DEPLOY TARGET) | `PaksFolder` | `...\FortniteGame\Content\Paks` deines Testbuilds | Deploy |
+| EXPORT FOLDER | `ExportRoot` | Zielordner für exportierte Modelle/FBX | Asset Library Export |
+| COOK / STAGING FOLDER | `CookStagingRoot` | Arbeitsordner für Cook-Logs, Staging und Pakete; leer = `%LOCALAPPDATA%\OnyxStudio\cook` | Kochen/Packen |
+| MOD WORKSPACE (BACKUPS & BUILDS) | `WorkspaceRoot` | Arbeitsordner für Item-Mod-Backups und Builds; leer = `%LOCALAPPDATA%\OnyxStudio\weapon_mods` | Item Studio |
+| UASSETGUI.EXE | `UAssetGuiPath` | `UAssetGUI.exe` | In UAssetGUI öffnen |
+| FMODEL.EXE | `FModelPath` | `FModel.exe` | FModel öffnen |
+| BLENDER.EXE | `BlenderPath` | `blender.exe` | FBX-Export/Prüfung |
+| RETOC.EXE | `RetocPath` | `retoc.exe` | IoStore-Ausgabe |
+| REPAK.EXE | `RepakPath` | `repak.exe` | Optionale Pak-Gegenprüfung |
+| MAPPINGS (.USMAP, OPTIONAL) | `MappingsPath` | Standard-`.usmap` für die UAsset Workbench | Workbench-Mappings |
+
+Zusätzlich merkt sich Onyx Studio den zuletzt geöffneten Workspace immer (`Ui.LastWorkspace`), auch wenn **Remember last open workspace** ausgeschaltet ist. Die Option entscheidet nur, ob dieser Workspace beim Start verwendet wird; sonst gilt der Standard-Workspace.
+
+---
+
+## 5. 14.60-Build und Assets bereitlegen
+
+1. **Lokalen Testbuild bereitlegen:** Lege eine eigene Kopie deines Fortnite-14.60-Testbuilds an, die du gefahrlos verändern und wiederherstellen kannst. Prüfe im Explorer, dass es den Ordner `FortniteGame\Content\Paks` mit den `.pak`-Dateien gibt (z. B. `D:\Fortnite\14.60\FortniteGame\Content\Paks`). Trage in Onyx Studio unter **14.60 BUILD FOLDER** den übergeordneten Build-Ordner (`D:\Fortnite\14.60`) und unter **PAKS FOLDER (DEPLOY TARGET)** den Paks-Ordner (`D:\Fortnite\14.60\FortniteGame\Content\Paks`) ein; beide müssen **Folder found** zeigen, dann **SAVE SETTINGS**.
+2. **FModel öffnen:** Starte FModel mit dem eingerichteten Paks-Ordner und AES-Key (Schritt 2.3). Öffne die Paks des 14.60-Builds.
+3. **Assets exportieren:** Navigiere in FModel zu `FortniteGame/Content/Athena/Items/...` und exportiere die gewünschten Assets (Rechtsklick → **Save** bzw. Export; die Bezeichnung kann je nach FModel-Version variieren), zum Beispiel:
+   - `Athena/Items/Weapons/WID_....uasset` (dazu die passende `.uexp`),
+   - die zugehörige DataTable, z. B. `Athena/Items/Weapons/AthenaRangedWeapons.uasset`,
+   - Modelle (`.obj`/`.fbx`) und Texturen (`.png`) für die Vorschau.
+4. **Exportordner anlegen:** Lege die exportierten Dateien in einen eigenen Arbeitsordner, z. B. `D:\Onyx\Export\14.60\...`. Die Struktur unter `FortniteGame\Content\...` ist praktisch, weil die App DataTables in der Nähe findet. Diesen Ordner kannst du unter **EXPORT FOLDER** eintragen (Ziel für FBX-Exporte aus der Asset Library).
+5. **In Onyx Studio scannen:** Öffne die **Asset Library** oder das **Item Studio** und drücke **SCAN FOLDER** (bzw. **SCAN FILE** für eine einzelne `.uasset`). Wähle den Exportordner. **Was passieren muss:** Die Statuszeile meldet geladene Items (z. B. „Loaded … item(s)“), die Inventarliste füllt sich und ein ausgewähltes Item zeigt Eigenschaften und – falls vorhanden – DataTable-Zeile, Modell, Icon und echte Beschreibung. Erscheinen 0 Items, prüfe die Ordnerstruktur und ob `.uasset`/`.uexp` zusammen vorliegen. Die App liest die Dateien nur; Originale bleiben unverändert.
+
+### 5.1 Beschreibungen aus echten Assets ziehen
+
+Onyx Studio nutzt zuerst echte Texte aus deinen 14.60-Assets und nur als Fallback die gepflegten englischen Texte. Alle Beschreibungen sind Englisch.
+
+```powershell
+dotnet src/OnyxStudio.Cli/bin/Release/net10.0-windows/OnyxStudio.Cli.dll items descriptions "D:\Onyx\Export\14.60" --install
+```
+
+Das liest `Description`/`ShortDescription` und die Feldnamen aus den Assets und schreibt `%LOCALAPPDATA%\OnyxStudio\descriptions.json` (oder mit `--out <datei>` an einen anderen Ort). Beim nächsten Start (oder sofort nach `--install`) haben echte Asset-Texte Vorrang. Editor-Tooltips sind in gekochten Assets nicht enthalten; die kurzen Felderklärungen bleiben deshalb gepflegt. Mit `--out` schreibst du nur den Katalog, mit `--install` aktivierst du ihn.
+
+---
+
+## 6. Models, Sounds und Texturen kochen (wie UFMT)
+
+Onyx Studio startet Unreal genau wie das Referenzwerkzeug UFMT über die Kommandozeile:
+
+```text
+"<UnrealEditor-Cmd.exe>" "<Pfad\DeinProjekt.uproject>" -run=Cook -TargetPlatform=WindowsNoEditor -unversioned -iterate -NullRHI -NoWindow -Silent
+```
+
+Je nach Engine-Version heißt die Datei `UnrealEditor-Cmd.exe` (UE 5) oder `UE4Editor-Cmd.exe` (UE 4.26). Onyx Studio löst beide Namen auf, wenn du den Engine-Ordner einträgst, und akzeptiert auch die Datei direkt. Die Argumente danach sind identisch.
+
+**Wichtig:** Onyx Studio importiert keine Modelle, Sounds oder Texturen in ein Unreal-Projekt. Dein Unreal-Projekt muss die Assets bereits in seinem `Content`-Ordner haben (in Unreal Editor importiert oder als Projektinhalt vorhanden). Onyx Studio kocht dieses Projekt, stagt das Ergebnis und packt es.
+
+### 6.1 Unreal-Projekt vorbereiten
+
+1. Erstelle oder öffne ein Unreal-Engine-4.26-Projekt (passend zu Fortnite 14.60), z. B. `C:\Onyx\MyProject\MyProject.uproject`.
+2. Importiere deine Modelle, Sounds und Texturen in Unreal Editor in die passenden Ordner unter `Content` (z. B. `/Game/Athena/Items/...`). Speichere das Projekt.
+3. Prüfe, dass der Ordner `C:\Onyx\MyProject\Content` existiert und Dateien enthält.
+4. Trage in **SETTINGS → PATHS & TOOLS** ein:
+   - **UNREAL EDITOR:** `C:\Program Files\Epic Games\UE_4.26\Engine\Binaries\Win64\UE4Editor-Cmd.exe` (bei UE 4.26; bei neueren Engines `UnrealEditor-Cmd.exe`) oder einfach den Engine-Ordner,
+   - **UNREAL PROJECT:** `C:\Onyx\MyProject\MyProject.uproject`,
+   - **COOK / STAGING FOLDER:** deinen Arbeitsordner (oder leer lassen),
+   - **PAKS FOLDER (DEPLOY TARGET):** den Paks-Ordner deines Testbuilds (für Deploy).
+5. Drücke **SAVE SETTINGS**.
+
+### 6.2 Kochen in der App
+
+Im **Item Studio** gibt es die Karte **COOK ASSETS (UNREAL ENGINE)**:
+
+- **COOK & PACKAGE:** kocht das Projekt, stagt das gekochte `Content` nach `<Staging>/FortniteGame/Content`, packt ein Classic-`*_P.pak` (bzw. IoStore, wenn als Container gewählt) und legt Log und Manifest ab.
+- **COOK, PACK & DEPLOY:** dasselbe und kopiert die neuen Paketdateien anschließend in den Paks-Ordner. Vorhandene Dateien werden nie überschrieben.
+
+Während des Laufs zeigen Fortschrittsbalken und Text den Schritt (Validating, Starting, Cooking, Staging, Packaging, Deploying, Done). Danach erscheinen Ergebnis, Paketpfad und Logpfad; die Aktivitätsliste enthält die Verifikationszeilen. Fehlt die Engine, das Projekt, der `Content`-Ordner oder der Paks-Ordner, nennt die Fehlermeldung genau, was fehlt und in welchem Feld unter **Settings → PATHS & TOOLS** du es einträgst.
+
+### 6.3 Kochen per CLI
+
+```powershell
+# Erst nur die Kommandozeile anzeigen (startet kein Unreal):
+dotnet src/OnyxStudio.Cli/bin/Release/net10.0-windows/OnyxStudio.Cli.dll items cook --dry-run
+
+# Kochen und packen (Pfade aus den Settings oder als Optionen):
+dotnet src/OnyxStudio.Cli/bin/Release/net10.0-windows/OnyxStudio.Cli.dll items cook --name MyCook
+
+# Kochen, packen und in den Paks-Ordner deployen:
+dotnet src/OnyxStudio.Cli/bin/Release/net10.0-windows/OnyxStudio.Cli.dll items cook --name MyCook --deploy
+
+# Alle Optionen:
+items cook [--project <file.uproject>] [--editor <UnrealEditor-Cmd.exe>] [--staging <dir>]
+           [--name <modName>] [--container classic|iostore] [--paks <folder>] [--deploy]
+           [--timeout <minutes>] [--json <file>] [--dry-run] [--no-iterate] [--platform <name>]
+```
+
+Ablauf und Ergebnisse:
+
+- Das gekochte `Content` liegt nach dem Lauf unter `<Projektordner>\Saved\Cooked\WindowsNoEditor\<Projektname>\Content`.
+- Onyx Studio kopiert es nach `<Staging>\FortniteGame\Content`.
+- Das Paket heißt `<name>_P.pak` (Classic) bzw. `<name>_P.utoc`/`.ucas` (IoStore, benötigt `retoc`).
+- Log: `<Staging>\<name>_<Zeitstempel>\Logs\cook.log`; Manifest: `manifest.json` im selben Arbeitsordner.
+- Exit-Code ungleich 0, Timeout, Abbruch, fehlender oder leerer Cook-Ordner ergeben klare Fehlermeldungen mit Logpfad.
+- `--json <datei>` schreibt das Ergebnis zusätzlich als JSON.
+
+**Grenze:** Ob ein mit deiner UE-4.26-Installation gekochtes Asset in einem echten Fortnite-14.60-Client lädt, ist nicht in dieser Umgebung geprüft. Nutze nur einen lokalen Testbuild und prüfe dort.
+
+---
+
+## 7. Items und Waffen bearbeiten
+
+### 7.1 In der App (Item Studio)
+
+1. Öffne **Item Studio** und scanne deinen Exportordner (**SCAN FOLDER**).
+2. Wähle links ein Item aus der Inventarliste. Die Kopfzeile zeigt Name, ID, Seltenheit, Stats, Modell/Icon und die Beschreibung aus dem echten Asset (falls vorhanden).
+3. Wähle rechts einen Ansatz:
+   - **Edit properties:** Eigenschaft in der Mitte wählen (z. B. `DmgPB`, `Rarity`, `Tier`), neuen Wert eintragen, **ADD CHANGE**.
+   - **Replace item:** anderes unterstütztes Item als Ersatz wählen.
+   - **Import JSON:** Item-JSON exportieren, bearbeiten, wieder importieren.
+4. **COMPARE · OLD → NEW** zeigt jede Änderung: alte Zahl rot, neue Zahl gold. Zahlen außerhalb von Diffs folgen deiner Zahlenfarbe; Diff-Farben bleiben bewusst semantisch (alt rot, neu gold).
+5. **BUILD + DEPLOY** (oder **BUILD PACKAGE** / **DEPLOY NEW FILES**) baut das Paket, verifiziert es und deployt es in den Paks-Ordner. Originale werden gesichert und nie überschrieben.
+
+### 7.2 Zahlen ändern (Beispiel)
+
+- **DmgPB** = Schaden pro Kugel auf kurze Distanz (Float).
+- **DmgMid** / **DmgLong** = Schaden auf mittlere/weite Distanz.
+- **FiringRate** = Feuerrate, **ClipSize** = Magazingröße, **ReloadTime** = Nachladezeit, **MaxSpareAmmo** = Reserve-Munition.
+- **Spread** / **SpreadDownsights** = Streuung, **CartridgePerFire** / **BulletsPerCartridge** = Patronen/Geschosse pro Schuss, **Durability** = Haltbarkeit.
+
+In der UAsset Workbench kannst du dieselben Werte direkt im DataTable-Baum ändern: Zeile → Feld → Wert im Zahlenfeld → **APPLY VALUE**. In UAssetGUI geht es ebenso; Onyx Studio kann die bearbeitete Datei anschließend einlesen und bauen.
+
+### 7.3 In der UAsset Workbench
+
+- Öffne eine `.uasset` (und passende `.uexp`) über **OPEN ASSET**. `.umap` wird mit klarer Meldung abgelehnt; die Workbench parst und schreibt keine Levels.
+- Tabs: **PROPERTIES**, **JSON**, **DIFF**, **HEADER**, **NAMES**, **IMPORTS**, **EXPORTS**, **CONTAINER** (Package, NameMap, Imports, Exports, Soft Object Paths).
+- DataTable-Baum: Zeilen und Felder auswählen, Werte ändern, **+ ROW**, **+ COLUMN**, **ADD FIELD**, **DUPLICATE**, **DELETE**; Filter über Namen/Typen/Werte/Pfade.
+- **DATA TABLE TOOLS** (bei gewähltem DataTable-Export): **EXPORT CSV**, **IMPORT CSV**, **EXPORT TABLE JSON**, **IMPORT TABLE JSON**, **VALIDATE DATATABLE**, **RENAME COLUMN**, **DELETE COLUMN**, **RENAME ROW**, **DUPLICATE ROW**. Importe validieren zuerst (doppelte Zeilen, fehlende Spalten, falsche Typen) und ändern bei Fehlern nichts; `--add-columns`/`--create-rows` bzw. die Dialog-Häkchen erlauben neue Spalten/Zeilen.
+- **DIFF-Tab:** **COMPARE WITH…** vergleicht das geöffnete Asset mit einer anderen `.uasset`/`.uexp` (Header, Imports, Exports, kompletter Property-Baum). Textfilter und **Only changed** blenden gleiche Werte aus; **CLEAR** leert den Vergleich.
+- **BATCH REPLACE REFERENCES IN FOLDER…**: ersetzt alle `FName`-Vorkommen in allen Assets eines Ordners (rekursiv optional) und schreibt nur Dateien mit Treffern in einen getrennten Zielordner; Read-back pro Datei, Fehler pro Datei gesammelt.
+- **UNDO (Ctrl+Z)** / **REDO (Ctrl+Y)**: bis zu 20 Schritte pro geöffnetem Asset. Wertänderungen nutzen Delta-Snapshots (nur die geänderte Property), strukturelle Änderungen vollständige Snapshots. **HIDE READ-ONLY** blendet nur-lesbare Zeilen im Baum aus.
+- **COPY ENTRY / PASTE ENTRY**: Einträge, Felder, Map-Einträge und DataTable-Zeilen zwischen Assets über die Zwischenablage kopieren/einfügen (JSON-Format).
+- **REPLACE REFERENCES…**: alle `FName`-Vorkommen im Asset umbenennen (nicht `FString`-Texte). **EDIT MAP TYPE OVERRIDES…**: Map-Struct-Typen im Format `MapPropertyName=KeyStruct:ValueStruct` setzen (global in Settings oder pro CLI-Aufruf).
+- **PATCH .USMAP…**, **COMPARE .USMAP…**, **CHECK .USMAP AGAINST ASSET**: `.usmap` auf eine UE4-Version patchen (Kopie oder In-place mit `.bak`-Sicherung und Read-back-Prüfung), zwei Mappings vergleichen (Versionen, Namen, Enums, Schemas) oder prüfen, ob Mappings zum Header eines Assets passen.
+- **Härtung:** Abgeschnittene/kaputte Assets, unrealistische Header-Zähler, defekte NameMaps, ungültiges UTF-8, überlange Namen, zu tiefe Bäume und Pfad-Ausbrüche werden vor dem Einlesen mit klarer Meldung abgelehnt.
+- Typen: 27 hinzufügbare Kinds inkl. **SoftObjectPath**, **FieldPath**, **Delegate**, **MulticastDelegate**, **RawStruct** (Hex) und StringTableEntry-Text. Nur lesbar bleiben Format-/Transform-Text-Historien, unbekannte/rohe Property-Typen und Raw-Exports (JSON- oder UAssetGUI-Weg). **RawStruct-Hinweis:** Bei bekanntem Struct-Typ mit falscher Byte-Länge (z. B. `Guid` mit 4 Bytes) kann UAssetAPI Folge-Properties verlieren; nur die erwartete Länge oder unbekannte Struct-Typen verwenden.
+- **SETTINGS → UASSET WORKBENCH**: `EXPAND TREE WHEN AN ASSET OPENS` (`Default`/`All`/`Collapsed`), `Remember expand/collapse per asset (this session)`, `Hide read-only rows in the property tree`.
+- **SAVE COPY AS .UASSET** schreibt immer eine neue Datei; die Quelle bleibt unverändert. JSON-Export/Import bleibt als Austauschweg erhalten.
+- C#-Skripte (UAssetGUI) sind bewusst nicht nachgebaut (kein Roslyn, Sicherheit); Details und ehrliche Grenzen: `docs\UASSET_WORKBENCH_FEATURES.md`.
+
+---
+
+## 8. DataTables anlegen und verknüpfen
+
+Neue DataTables sind normale `.uasset`/`.uexp`-Dateien unter `/Game/Athena/Items/<Tabelle>`. Sie brauchen **kein Cooking und kein Paket** (Antwort auf Frage 3). Das Standard-Schema ist vorbefüllt:
+
+- **Waffen:** `FortRangedWeaponStats` mit 13 Spalten (`DmgPB` 25, `DmgMid` 24, `DmgLong` 22, `DmgMaxRange` 20, `FiringRate` 5.5, `ClipSize` 30, `ReloadTime` 2.2, `MaxSpareAmmo` 150, `Spread` 2, `SpreadDownsights` 1, `CartridgePerFire` 1, `BulletsPerCartridge` 1, `Durability` 150).
+- **Andere Items:** `FortItemRow` mit `MaxStackSize` 1, `UseDuration` 0, `bIsConsumable` false, `Category` Item, `Description` leer.
+
+### 8.1 Im Item Studio
+
+1. Item auswählen.
+2. **NEW DATATABLE:** Dialog mit Tabellenname (Vorschlag `<ItemId>_Stats` bzw. `_Data`), Row-Struct (`FortRangedWeaponStats` bzw. `FortItemRow`), Zeilenname (Vorschlag = Item-ID), Häkchen **Prefill standard schema columns** und **Also link this item to the new row**. Nach **CHOOSE FILE AND CREATE** wählst du den Speicherort. Die App legt die Tabelle an, verifiziert sie durch erneutes Öffnen und speichert – wenn gewählt – eine verknüpfte Item-Kopie unter `Linked\<ItemId>.uasset` neben der Tabelle. Das Original-Item wird nie überschrieben.
+3. **LINK DATATABLE ROW:** bestehende Tabelle wählen, Zeilenname, Handle-Name (Vorschlag `WeaponStatHandle` bzw. `ItemData`), Package-Pfad (Vorschlag `/Game/Athena/Items`) und optional **Create a new handle even if one already exists**. Die App speichert eine verknüpfte Kopie und prüft per Read-back, dass Handle, RowName und DataTable-Import stimmen.
+
+### 8.2 In der UAsset Workbench
+
+- **NEW DATATABLE (.UASSET):** Tabelle mit erstem Row-Namen anlegen; bekannte Row-Structs bekommen das Standardschema, wenn **Prefill standard schema columns** gesetzt ist.
+- **+ ROW** legt eine Zeile an, **+ COLUMN** fügt eine Spalte zu allen Zeilen hinzu, **ADD FIELD** ergänzt ein Feld in der ausgewählten Zeile.
+- **LINK DATATABLE ROW** verknüpft ein Item mit einer bestehenden Tabelle/Zeile (Handle, RowName, Package-Pfad).
+
+### 8.3 Per CLI
+
+```powershell
+# Neue Tabelle mit Standardschema anlegen und Item verknüpfen:
+dotnet src/OnyxStudio.Cli/bin/Release/net10.0-windows/OnyxStudio.Cli.dll items create-table "D:\Onyx\Export\WID_Assault.uasset" --out "D:\Onyx\Export\NewStats.uasset" --name NewStats --row New_Row
+
+# Ohne Schema / ohne Verknüpfung:
+... items create-table <item.uasset> --out <table.uasset> --no-schema --no-link
+
+# Item an bestehende Tabelle/Zeile verknüpfen:
+... items link-table <item.uasset> <table.uasset> <rowName> --out <linkedItem.uasset> --handle WeaponStatHandle --package /Game/Athena/Items
+
+# DataTable in der Workbench:
+... asset create-table --out <new.uasset> --name <Table> --row-struct FortRangedWeaponStats --first-row <rowName>
+
+# DataTable als CSV/JSON exportieren, prüfen, bearbeiten und importieren:
+... asset export-csv <table.uasset> 0 --out table.csv
+... asset validate-table <table.uasset> 0
+... asset import-csv <table.uasset> 0 table.csv --out <copy.uasset> --add-columns --create-rows
+... asset export-table-json <table.uasset> 0 --out table.json
+... asset import-table-json <table.uasset> 0 table.json --out <copy.uasset>
+... asset rename-column <table.uasset> 0 DmgPB DamageBase --out <copy.uasset>
+... asset delete-column <table.uasset> 0 Notes --out <copy.uasset>
+... asset rename-row <table.uasset> 0 Row_01 Row_Main --out <copy.uasset>
+... asset duplicate-row <table.uasset> 0 Row_01 --new-name Row_Copy --out <copy.uasset>
+
+# Vergleich, Batch-Replace und .usmap-Prüfung:
+... asset diff <left.uasset> <right.uasset> --changed-only --filter Dmg
+... asset replace-references-folder <folder> OldName NewName --out <outputFolder> [--no-recursive] [--overwrite]
+... asset usmap-compare <left.usmap> <right.usmap>
+... asset usmap-check <mappings.usmap> <asset.uasset> --engine 4.26
+```
+
+**Grenze:** Anlage, Schema, Verknüpfung und Read-back sind auf Fixtures getestet. Ob der echte 14.60-Client neu erzeugte Tabellen ohne weiteres Cooking lädt, ist nicht geprüft; teste es in deinem lokalen Testbuild.
+
+---
+
+## 9. Bauen, deployen und im Testbuild prüfen
+
+1. Trage **PAKS FOLDER (DEPLOY TARGET)** auf `...\FortniteGame\Content\Paks` deines lokalen Testbuilds ein und speichere.
+2. Wähle im Item Studio Container und Mod-Name (z. B. `AssaultRifle_Premium`; `_P` wird automatisch angehängt).
+3. **BUILD + DEPLOY** (oder **BUILD PACKAGE**, dann **DEPLOY NEW FILES**). Classic erzeugt `*_P.pak` (V8B, Zlib, Mount `../../../`), IoStore erzeugt `*_P.utoc`/`.ucas` über `retoc`.
+4. Die App prüft das Paket (eingebauter PakReader, bei Classic zusätzlich `repak`, falls installiert), sichert geänderte Originale im Workspace und verweigert das Überschreiben vorhandener Dateien im Paks-Ordner.
+5. Starte deinen lokalen 14.60-Testbuild und prüfe das Item im Inventar/Locker: Modell, Icon, Name, Beschreibung, Seltenheit und Werte (z. B. Schaden im Vergleich zum Original).
+6. Wenn das Item nicht erscheint: Prüfe, ob die `*_P.pak` direkt im `Paks`-Ordner liegt, ob der Name mit `_P` endet, ob eine ältere Datei gleichen Namens vorhanden ist (wird nicht überschrieben), ob der Container zum Build passt und ob das Log/Manifest Fehler zeigt. Entferne die neue Datei wieder, um den Testbuild auf den Ausgangszustand zurückzusetzen.
+
+---
+
+## 10. CLI-Überblick
+
+```text
+items scan <fileOrFolder> [--json <file>]
+items inspect <file.uasset>
+items viewport <fileOrFolder> [--item <id>] [--json <file>]
+items build <fileOrFolder> [--item <id>] [--item-json <file.json>]
+            [--set <[Role.]Property=Value> ...] [--replace-item <idOrFile> | --replace-custom <file.uasset>]
+            [--edited-wid <file.uasset>] [--edited-table <file.uasset>]
+            [--name <modName>] [--out <workspaceDir>] [--container classic|iostore]
+            [--build-folder <path>] [--paks <PaksFolder>]
+items export-model <file.uasset|folder|model> [--item <id>] [--out <dir>]
+items descriptions <assetOrFolder> [--out <descriptions.json>] [--install]
+items create-table <item.uasset> --out <table.uasset> [--name <Table>] [--row-struct <Struct>]
+                   [--row <rowName>] [--no-schema] [--no-link] [--link-out <itemCopy.uasset>]
+                   [--single|--split] [--overwrite]
+items link-table <item.uasset> <table.uasset> <rowName> --out <linkedItem.uasset>
+                 [--handle <name>] [--package <folderOrPackage>] [--new-handle]
+                 [--single|--split] [--overwrite]
+items cook [--project <file.uproject>] [--editor <UnrealEditor-Cmd.exe>] [--staging <dir>]
+           [--name <modName>] [--container classic|iostore] [--paks <folder>] [--deploy]
+           [--timeout <minutes>] [--json <file>] [--dry-run] [--no-iterate] [--platform <name>]
+items pak-info|pak-list|pak-extract|pak-pack|pak-verify ...
+items retoc-info|retoc-list|retoc-verify|retoc-to-legacy|retoc-to-zen ...
+items open-uassetgui <file.uasset>
+items fmodel [path]
+asset create-table --out <new.uasset> [--name <TableName>] [--row-struct <Struct>] [--first-row <rowName>] [--no-schema] [--single|--split] [--overwrite]
+asset tree|set|replace-references|copy-node|paste-node|patch-usmap|usmap-info ...   (Workbench; Details: asset help)
+asset export-csv|import-csv|export-table-json|import-table-json|validate-table|rename-column|delete-column|rename-row|duplicate-row ...
+asset diff|replace-references-folder|usmap-compare|usmap-check ...   (Diff, Batch und .usmap-Werkzeuge)
+selftest [--json <report.json>] [--keep]
+asset ...   (Asset Library, Workbench, DataTable- und Typbefehle; --map-overrides global, --hide-readonly bei tree)
+```
+
+Alle Pfadoptionen fallen auf die globalen Einstellungen zurück. Fehlt ein Pfad, nennt die CLI das betroffene Feld unter **Settings → PATHS & TOOLS**.
+
+---
+
+## 11. Fehlerbehebung
+
+| Meldung / Problem | Ursache | Lösung |
+|---|---|---|
+| `Unreal Editor executable (UnrealEditor-Cmd.exe) was not found` | Kein Editor eingetragen oder Pfad falsch | **SETTINGS → PATHS & TOOLS → UNREAL EDITOR** setzen (Datei oder Engine-Ordner) |
+| `No Unreal project (.uproject) is configured` | Projekt fehlt | **UNREAL PROJECT** auf die `.uproject` setzen |
+| `The Unreal project has no Content folder` | Projektordner enthält kein `Content` | Assets in Unreal Editor importieren oder Projekt prüfen |
+| `Unreal cook failed with exit code …` | Unreal-Cook-Fehler | `cook.log` öffnen; letzte Ausgabezeilen stehen in der Meldung |
+| `Unreal cook timed out` | Cook dauerte länger als das Limit | Log prüfen oder `--timeout` erhöhen |
+| `no cooked Content folder was found` | Cook endete mit 0, aber kein `Saved/Cooked/.../Content` | Projektname/Plattform prüfen, Log öffnen |
+| `Choose a Paks folder in Settings → PATHS & TOOLS → PAKS FOLDER` | Deploy ohne Paks-Ordner | **PAKS FOLDER** setzen oder `--paks` angeben |
+| `Not saved: path not found for …` | Eingetragener Pfad existiert nicht | Pfad korrigieren oder Feld leeren (Auto-Erkennung) |
+| `retoc was not found` | IoStore gewählt, aber `retoc.exe` fehlt | **RETOC.EXE** setzen oder Classic-Container wählen |
+| DataTable-Link schlägt fehl | Tabelle/Zeile/Handle fehlt oder Originalpfad gewählt | Tabelle und Zeile prüfen; neues Ausgabeziel für die verknüpfte Kopie wählen |
+| Item im Testbuild nicht sichtbar | Paket nicht im Paks-Ordner, falscher Name/Container oder Konflikt | Siehe Abschnitt 9, Schritt 6 |
+
+---
+
+## 12. Was geprüft ist und was nicht
+
+**Geprüft (Linux-Entwicklungsumgebung):**
+
+- Build von CLI und App-Stub (WinUI-Referenzen, XAML-Struktur, Code-Behind-Kompilierung); XAML-XML-Wohlgeformtheit.
+- Unit- und Integrationstests für Cooking-Kommandozeile, Fehlerfälle mit injizierbarem Prozess-Runner, Staging/Pak/Deploy mit Fake-Cook-Ausgabe, Pfad-Settings, DataTable-Schema/Anlage/Verknüpfung, Beschreibungs-Extraktion, UI-Settings-Logik, UAsset-Workbench (Editieren, Speichern, DataTables, JSON, neue Typen, Replace all references, Map-Overrides, Zwischenablage, Undo/Redo, Container-Baum, `.usmap`-Patcher, freundliche Fehler, große Tabelle 120×3) und Quell-Asserts für die App-Verdrahtung.
+- Runde-8-Tests: `DataTableToolsTests` (CSV/JSON, Validierung, Spalten/Zeilen), `DiffBatchTests` (Diff, changed-only, Batch-Replace), `UiLogicTests` (Expansion, Undo-Historie, Auswahl/Clipboard-Ziel, Filter, Refresh-Pläne), `HardeningTests` (kaputte/abgeschnittene Assets, Zähler, UTF-8, Tiefe, Pfad-Ausbruch, Fuzz), `PerformanceTests` (1.000/5.000 Zeilen × 13 Spalten), `PropertyTypeCatalogTests`, `RealisticFixtureTests` (Map/Struct/SoftObjectPath/FieldPath/Delegate/RawStruct/StringTableEntry/AssetObject), `UsmapToolsTests` (synthetische Mappings, Vergleich, Asset-Prüfung), `UndoDeltaTests`.
+- CLI-Läufe mit Fixtures: `selftest` (16/16, inkl. CSV/JSON-Import/-Export, Validierung, Diff, Batch-Replace, `.usmap`-Vergleich/-Prüfung und Guard-Fehlerfälle), `items cook --dry-run`, `items descriptions`, `items create-table`, `items link-table`, `items build`, `asset`-Befehle.
+- Gerenderte Vorschauen unter `docs/screenshots/` (keine echten App-Screenshots).
+- Windows-Schnelltest `scripts\windows-smoke.ps1`/`.cmd`: nur per Quell-/Testprüfung validiert (nicht unter echtem Windows ausgeführt).
+
+**Nicht geprüft (braucht Windows/Unreal/Fortnite):**
+
+- Echte WinUI-App, Dateiauswahl-Dialoge, echtes Windows-Clipboard, Tastaturereignisse, WebView2-Viewport, visuelle Darstellung der neuen Toolbar/Container-Ansicht und der Skalierung.
+- Echter Lauf von `UnrealEditor-Cmd.exe -run=Cook` und echtes Laden gekochter/gespeicherter Assets in Fortnite 14.60.
+- Echter Deploy in einen 14.60-Testbuild und Verhalten neu erzeugter DataTables im echten Client.
+- Echte 14.60-Assets und echte große `.usmap`-Dateien des Nutzers (nur synthetische Fixtures und eine minimale `.usmap` getestet).
+- UAssetAPI-Verhalten bei bekanntem Struct-Typ mit falscher RawStruct-Byte-Länge und bei UE5-`SoftObjectPathList` (dokumentierte Einschränkungen).
+- Windows-Schnelltest unter echter Windows-PowerShell (nur Syntax/Quell-Asserts geprüft).
+
+Details und Grenzen der Workbench: `docs\UASSET_WORKBENCH_FEATURES.md`; Windows-Test: `docs\WINDOWS_SMOKE_TEST.md`; Fehlerhilfe: `docs\TROUBLESHOOTING.md`.

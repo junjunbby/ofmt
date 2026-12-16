@@ -1,0 +1,3740 @@
+using System.Collections;
+using System.Globalization;
+using System.Reflection;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
+using System.Text.RegularExpressions;
+using OnyxStudio.Core.Text;
+using OnyxStudio.Weapons.Models;
+using UAssetAPI;
+using UAssetAPI.ExportTypes;
+using UAssetAPI.PropertyTypes.Objects;
+using UAssetAPI.PropertyTypes.Structs;
+using UAssetAPI.UnrealTypes;
+using UAssetAPI.Unversioned;
+
+namespace OnyxStudio.Weapons.Services;
+
+/// <summary>
+/// Generic UAsset workbench (the UAssetGUI core): reads .uasset/.uexp pairs and single-file assets,
+/// exposes header, name map, imports, exports and a recursive property tree, edits every common
+/// property type, and exports JSON or a verified binary copy. The source file is never overwritten.
+/// </summary>
+public sealed class UAssetWorkbench
+{
+    private static IReadOnlyList<string> AddPropertyKindList => UAssetPropertyTypeCatalog.AddPropertyKindList;
+
+    private UAsset _asset;
+    private readonly EngineVersion _requestedEngine;
+    private readonly Usmap? _mappings;
+    private readonly string? _mappingsPath;
+    private readonly Dictionary<string, string> _mapStructTypeOverrides = new(StringComparer.Ordinal);
+
+    private UAssetWorkbench(
+        UAsset asset,
+        string sourceAssetPath,
+        string? sourceUexpPath,
+        EngineVersion requestedEngine,
+        string? mappingsPath,
+        Usmap? mappings,
+        IReadOnlyDictionary<string, string> mapStructTypeOverrides)
+    {
+        _asset = asset;
+        SourceAssetPath = sourceAssetPath;
+        SourceUexpPath = sourceUexpPath;
+        _requestedEngine = requestedEngine;
+        _mappingsPath = mappingsPath;
+        _mappings = mappings;
+        foreach (var pair in mapStructTypeOverrides)
+        {
+            _mapStructTypeOverrides[pair.Key] = pair.Value;
+        }
+        AssetBytes = new FileInfo(sourceAssetPath).Length;
+        UexpBytes = sourceUexpPath is not null && File.Exists(sourceUexpPath) ? new FileInfo(sourceUexpPath).Length : 0;
+        SourceSha256 = Sha256OfFile(sourceAssetPath);
+    }
+
+    public string SourceAssetPath { get; }
+    public string? SourceUexpPath { get; }
+    public bool HasSeparateUexp => SourceUexpPath is not null && File.Exists(SourceUexpPath);
+    public long AssetBytes { get; }
+    public long UexpBytes { get; }
+    public string SourceSha256 { get; }
+    public EngineVersion RequestedEngineVersion => _requestedEngine;
+    public EngineVersion DetectedEngineVersion => _asset.GetEngineVersion();
+    public string? MappingsPath => _mappingsPath;
+    public IReadOnlyDictionary<string, string> MapStructTypeOverrides => _mapStructTypeOverrides;
+    public bool IsDirty { get; private set; }
+    public string? LastSavedPath { get; private set; }
+    public string SourceFileName => Path.GetFileName(SourceAssetPath);
+    public int ExportCount => _asset.Exports?.Count ?? 0;
+    public int ImportCount => _asset.Imports?.Count ?? 0;
+    public int NameCount => _asset.GetNameMapIndexList()?.Count ?? 0;
+    public UAsset Asset => _asset;
+    public static IReadOnlyList<string> AddPropertyKinds => AddPropertyKindList;
+
+    /// <summary>Central numeric-kind classification shared by the tree metadata and add dialogs.</summary>
+    public static bool IsNumericKind(string? kind) => UAssetPropertyTypeCatalog.IsNumericKind(kind);
+
+    public static UAssetWorkbench Open(
+        string path,
+        EngineVersion requestedEngine = EngineVersion.UNKNOWN,
+        string? mappingsPath = null,
+        IReadOnlyDictionary<string, string>? mapStructTypeOverrides = null)
+    {
+        if (string.IsNullOrWhiteSpace(path))
+        {
+            throw new InvalidOperationException("Choose a .uasset or .uexp file.");
+        }
+
+        var trimmed = path.Trim().Trim('"');
+        var full = SafeFullPath(trimmed, "asset");
+        if (full.EndsWith(".umap", StringComparison.OrdinalIgnoreCase))
+        {
+            throw new InvalidOperationException(
+                $"'{Path.GetFileName(full)}' is an Unreal map/level package (.umap). Onyx Studio's UAsset workbench reads and writes .uasset/.uexp assets only; it does not parse or modify maps. Open the level in Unreal Engine or UAssetGUI, or export individual assets (.uasset/.uexp) instead.");
+        }
+
+        if (!File.Exists(full))
+        {
+            throw new FileNotFoundException($"Asset file not found: {full}", full);
+        }
+
+        string assetPath;
+        string? uexpPath = null;
+        if (full.EndsWith(".uexp", StringComparison.OrdinalIgnoreCase))
+        {
+            uexpPath = full;
+            assetPath = Path.ChangeExtension(full, ".uasset");
+            if (!File.Exists(assetPath))
+            {
+                throw new InvalidOperationException(
+                    $"'{Path.GetFileName(full)}' has no matching '{Path.GetFileName(assetPath)}' in the same folder. UAssetAPI reads the .uasset header and appends the .uexp payload; copy both files together.");
+            }
+        }
+        else if (full.EndsWith(".uasset", StringComparison.OrdinalIgnoreCase))
+        {
+            assetPath = full;
+            var companion = Path.ChangeExtension(full, ".uexp");
+            if (File.Exists(companion))
+            {
+                uexpPath = companion;
+            }
+        }
+        else
+        {
+            throw new InvalidOperationException(
+                $"'{Path.GetFileName(full)}' is not a .uasset or .uexp file. Choose an exported asset file (with its .uexp companion when split) or a .usmap mappings file.");
+        }
+
+        var assetInfo = new FileInfo(assetPath);
+        if (assetInfo.Length == 0)
+        {
+            throw new InvalidDataException(
+                $"'{Path.GetFileName(assetPath)}' is empty (0 bytes), so it contains no UAsset package. Export the asset again from FModel or copy the original file; nothing was opened.");
+        }
+
+        if (uexpPath is not null && new FileInfo(uexpPath).Length == 0)
+        {
+            throw new InvalidDataException(
+                $"'{Path.GetFileName(uexpPath)}' is empty (0 bytes). A split asset needs its payload; export both .uasset and .uexp again or remove the broken .uexp if the asset is single-file.");
+        }
+
+        UAssetOpenGuard.ValidatePreflight(assetPath);
+        if (uexpPath is not null)
+        {
+            UAssetOpenGuard.ValidateAssetFile(uexpPath, isUexp: true);
+        }
+
+        string? fullMappings = null;
+        Usmap? mappings = null;
+        if (!string.IsNullOrWhiteSpace(mappingsPath))
+        {
+            fullMappings = SafeFullPath(mappingsPath.Trim().Trim('"'), "mappings");
+            if (!File.Exists(fullMappings))
+            {
+                throw new FileNotFoundException($"Mappings file not found: {fullMappings}", fullMappings);
+            }
+
+            try
+            {
+                mappings = new Usmap(fullMappings);
+            }
+            catch (Exception exception) when (exception is not OperationCanceledException and not OutOfMemoryException)
+            {
+                throw new InvalidDataException($"Mappings '{Path.GetFileName(fullMappings)}' could not be loaded: {exception.Message} Check that it is a complete .usmap file for this engine version.", exception);
+            }
+        }
+
+        var normalizedOverrides = new Dictionary<string, string>(StringComparer.Ordinal);
+        if (mapStructTypeOverrides is not null)
+        {
+            foreach (var pair in mapStructTypeOverrides)
+            {
+                var cleanName = (pair.Key ?? string.Empty).Trim();
+                var cleanValue = NormalizeMapStructOverrideValue(pair.Value);
+                if (cleanName.Length > 0 && cleanValue is not null)
+                {
+                    normalizedOverrides[cleanName] = cleanValue;
+                }
+            }
+        }
+
+        UAsset asset;
+        try
+        {
+            if (requestedEngine == EngineVersion.UNKNOWN)
+            {
+                try
+                {
+                    asset = CreateAndRead(assetPath, EngineVersion.UNKNOWN, mappings, normalizedOverrides);
+                }
+                catch (UnknownEngineVersionException)
+                {
+                    asset = CreateAndRead(assetPath, EngineVersion.VER_UE4_26, mappings, normalizedOverrides);
+                }
+            }
+            else
+            {
+                asset = CreateAndRead(assetPath, requestedEngine, mappings, normalizedOverrides);
+            }
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException and not OutOfMemoryException)
+        {
+            var hint = assetInfo.Length < 32
+                ? "The file is very small and may be truncated; export it again."
+                : "Check the engine version, add the matching .usmap mappings for unversioned assets, or keep both .uasset and .uexp together.";
+            throw new InvalidDataException(
+                $"Could not read '{Path.GetFileName(assetPath)}' with engine version {UAssetEngineVersions.Label(requestedEngine)}: {exception.Message} {hint}",
+                exception);
+        }
+
+        UAssetOpenGuard.ValidateHeaderCounts(
+            Path.GetFileName(assetPath),
+            assetInfo.Length,
+            asset.GetNameMapIndexList()?.Count ?? 0,
+            asset.Imports?.Count ?? 0,
+            asset.Exports?.Count ?? 0);
+        UAssetOpenGuard.ValidateNames(
+            asset.GetNameMapIndexList().Select(entry => entry?.ToString()),
+            Path.GetFileName(assetPath));
+
+        return new UAssetWorkbench(asset, assetPath, uexpPath, requestedEngine, fullMappings, mappings, normalizedOverrides);
+    }
+
+    private static UAsset CreateAndRead(
+        string assetPath,
+        EngineVersion engineVersion,
+        Usmap? mappings,
+        IReadOnlyDictionary<string, string> overrides)
+    {
+        var asset = new UAsset(engineVersion, mappings)
+        {
+            FilePath = assetPath,
+        };
+        ApplyMapStructTypeOverrides(asset, overrides);
+        asset.Read(asset.PathToReader(assetPath));
+        return asset;
+    }
+
+    /// <summary>
+    /// Parses UAssetGUI-style map struct type overrides. Accepts lines of the form
+    /// "MapPropertyName=KeyStruct:ValueStruct" (semicolon or newline separated). An empty side
+    /// is allowed, for example "Items=:LinearColor" or "Ids=Guid:".
+    /// </summary>
+    public static IReadOnlyDictionary<string, string> ParseMapStructOverrides(string? text) =>
+        UAssetClipboardCodec.ParseMapStructOverrides(text);
+
+    public static string FormatMapStructOverrides(IEnumerable<KeyValuePair<string, string>>? overrides) =>
+        UAssetClipboardCodec.FormatMapStructOverrides(overrides);
+
+    private static string? NormalizeMapStructOverrideValue(string? value) =>
+        UAssetClipboardCodec.NormalizeMapStructOverrideValue(value);
+
+    private static void ApplyMapStructTypeOverrides(UAsset asset, IReadOnlyDictionary<string, string> overrides) =>
+        UAssetClipboardCodec.ApplyMapStructTypeOverrides(asset, overrides);
+
+    private static string SafeFullPath(string path, string what)
+    {
+        try
+        {
+            return Path.GetFullPath(path);
+        }
+        catch (Exception exception) when (exception is ArgumentException or NotSupportedException or PathTooLongException)
+        {
+            throw new InvalidOperationException(
+                $"The {what} path '{path}' is not a valid file path: {exception.Message} Choose a shorter local path without invalid characters.", exception);
+        }
+    }
+
+    // ----------------------------------------------------------------- header / maps
+
+    public IReadOnlyList<UAssetHeaderField> ReadHeaderFields()
+    {
+        var fields = new List<UAssetHeaderField>();
+        void Add(string group, string label, string value)
+        {
+            var description = StudioDescriptions.HeaderDescription(label);
+            if (string.IsNullOrEmpty(description) && string.Equals(group, "Custom versions", StringComparison.Ordinal))
+            {
+                description = $"Custom version counter for {label}. It records which engine/game layout revision this asset was saved with; changing it can break reading.";
+            }
+
+            fields.Add(new UAssetHeaderField(group, label, value, NumberHighlighter.ContainsNumber(value)) { Description = description });
+        }
+
+        Add("File", "Source asset", SourceAssetPath);
+        Add("File", "Source .uexp", HasSeparateUexp ? SourceUexpPath! : "(single-file or no .uexp)");
+        Add("File", "Asset bytes", AssetBytes.ToString(CultureInfo.InvariantCulture));
+        Add("File", ".uexp bytes", UexpBytes.ToString(CultureInfo.InvariantCulture));
+        Add("File", "SHA-256", SourceSha256);
+        Add("File", "Requested engine", UAssetEngineVersions.Label(_requestedEngine));
+        Add("File", "Detected engine", UAssetEngineVersions.Label(DetectedEngineVersion));
+        Add("File", "Mappings", _mappingsPath ?? "(none)");
+
+        Add("Package", "Legacy file version", _asset.LegacyFileVersion.ToString(CultureInfo.InvariantCulture));
+        Add("Package", "Licensee UE version", _asset.FileVersionLicenseeUE.ToString(CultureInfo.InvariantCulture));
+        Add("Package", "Is unversioned", _asset.IsUnversioned.ToString());
+        Add("Package", "Object version UE4", ((int)_asset.ObjectVersion).ToString(CultureInfo.InvariantCulture));
+        Add("Package", "Object version UE5", ((int)_asset.ObjectVersionUE5).ToString(CultureInfo.InvariantCulture));
+        Add("Package", "Has unversioned properties", _asset.HasUnversionedProperties.ToString());
+        Add("Package", "Package flags", _asset.PackageFlags.ToString());
+        Add("Package", "Package GUID", _asset.PackageGuid.ToString());
+        Add("Package", "Package source", _asset.PackageSource.ToString(CultureInfo.InvariantCulture));
+        Add("Package", "Folder / package name", _asset.FolderName?.ToString() ?? "(none)");
+        Add("Package", "Info", string.IsNullOrEmpty(_asset.Info) ? "(empty)" : _asset.Info);
+        Add("Package", "Appended null bytes", _asset.AppendedNullBytes.ToString(CultureInfo.InvariantCulture));
+
+        Add("Counts", "Name map entries", NameCount.ToString(CultureInfo.InvariantCulture));
+        Add("Counts", "Imports", ImportCount.ToString(CultureInfo.InvariantCulture));
+        Add("Counts", "Exports", ExportCount.ToString(CultureInfo.InvariantCulture));
+        Add("Counts", "Soft object paths", (_asset.SoftObjectPathList?.Count ?? 0).ToString(CultureInfo.InvariantCulture));
+        Add("Counts", "Searchable names", (_asset.SearchableNames?.Count ?? 0).ToString(CultureInfo.InvariantCulture));
+        Add("Counts", "Thumbnails", (_asset.Thumbnails?.Count ?? 0).ToString(CultureInfo.InvariantCulture));
+        Add("Counts", "Gatherable text", (_asset.GatherableTextData?.Count ?? 0).ToString(CultureInfo.InvariantCulture));
+
+        Add("Custom versions", "Custom version count", (_asset.CustomVersionContainer?.Count ?? 0).ToString(CultureInfo.InvariantCulture));
+        if (_asset.CustomVersionContainer is not null)
+        {
+            foreach (var customVersion in _asset.CustomVersionContainer)
+            {
+                var label = customVersion.FriendlyName
+                    ?? (customVersion.Name is not null ? customVersion.Name.ToString() : customVersion.Key.ToString());
+                Add("Custom versions", label, customVersion.Version.ToString(CultureInfo.InvariantCulture));
+            }
+        }
+
+        return fields;
+    }
+
+    public IReadOnlyList<UAssetNameEntry> ReadNameMap()
+    {
+        var names = _asset.GetNameMapIndexList();
+        if (names is null)
+        {
+            return [];
+        }
+
+        return names.Select((name, index) => new UAssetNameEntry(index, name?.ToString() ?? string.Empty)).ToList();
+    }
+
+    public IReadOnlyList<UAssetImportEntry> ReadImports()
+    {
+        var imports = _asset.Imports;
+        if (imports is null)
+        {
+            return [];
+        }
+
+        var list = new List<UAssetImportEntry>(imports.Count);
+        for (var i = 0; i < imports.Count; i++)
+        {
+            var import = imports[i];
+            var className = import.ClassName?.ToString() ?? "?";
+            var objectName = import.ObjectName?.ToString() ?? "?";
+            var outer = DescribePackageIndex(import.OuterIndex);
+            var package = DescribePackagePath(i);
+            var summary = $"{className} '{objectName}' · Outer: {outer} · Package: {package}";
+            list.Add(new UAssetImportEntry(i, className, objectName, outer, package, summary));
+        }
+
+        return list;
+    }
+
+    public IReadOnlyList<UAssetExportEntry> ReadExports()
+    {
+        var exports = _asset.Exports;
+        if (exports is null)
+        {
+            return [];
+        }
+
+        var list = new List<UAssetExportEntry>(exports.Count);
+        for (var i = 0; i < exports.Count; i++)
+        {
+            var export = exports[i];
+            var objectName = export.ObjectName?.ToString() ?? "?";
+            var className = export.GetExportClassType()?.ToString() ?? "?";
+            var outer = DescribePackageIndex(export.OuterIndex);
+            var kind = export.GetType().Name;
+            int propertyCount = export switch
+            {
+                DataTableExport table => (table.Data?.Count ?? 0) + (table.Table?.Data?.Count ?? 0),
+                NormalExport normal => normal.Data?.Count ?? 0,
+                _ => 0,
+            };
+            var summary = export switch
+            {
+                DataTableExport table =>
+                    $"{className} '{objectName}' · {table.Table?.Data?.Count ?? 0} row(s) · {table.Data?.Count ?? 0} propert(ies) · Outer: {outer}",
+                NormalExport normal =>
+                    $"{className} '{objectName}' · {normal.Data?.Count ?? 0} propert(ies) · Outer: {outer}",
+                RawExport raw =>
+                    $"{className} '{objectName}' · raw export · {raw.Data?.Length ?? 0} byte(s) · Outer: {outer}",
+                _ => $"{className} '{objectName}' · {export.SerialSize} byte(s) · Outer: {outer}",
+            };
+            list.Add(new UAssetExportEntry(i, objectName, className, outer, export.SerialSize, export.SerialOffset, propertyCount, kind, summary));
+        }
+
+        return list;
+    }
+
+    private string DescribePackagePath(int importIndex)
+    {
+        try
+        {
+            var path = UAssetSession.ResolvePackagePathFromImport(_asset, FPackageIndex.FromImport(importIndex));
+            return string.IsNullOrWhiteSpace(path) ? "(none)" : path;
+        }
+        catch
+        {
+            return _asset.Imports[importIndex].PackageName?.ToString() ?? "(none)";
+        }
+    }
+
+    private string DescribePackageIndex(FPackageIndex? index)
+    {
+        if (index is null || index.IsNull())
+        {
+            return "(package)";
+        }
+
+        try
+        {
+            if (index.IsImport())
+            {
+                var import = index.ToImport(_asset);
+                return $"{import.ObjectName} (import)";
+            }
+
+            if (index.IsExport())
+            {
+                var export = index.ToExport(_asset);
+                return $"{export.ObjectName} (export)";
+            }
+        }
+        catch
+        {
+            // fall through to the raw index
+        }
+
+        return $"#{index.Index}";
+    }
+
+    // ----------------------------------------------------------------- tree
+
+    public IReadOnlyList<UAssetTreeNode> BuildExportTree(int exportIndex, string? filter = null, bool hideReadOnly = false)
+    {
+        var export = GetExport(exportIndex);
+        var nodes = BuildRootNodes(exportIndex, export);
+        if (hideReadOnly)
+        {
+            nodes = FilterReadOnlyLeaves(nodes);
+        }
+
+        if (!string.IsNullOrWhiteSpace(filter))
+        {
+            nodes = FilterNodes(nodes, filter.Trim());
+        }
+
+        return nodes;
+    }
+
+    private static List<UAssetTreeNode> FilterReadOnlyLeaves(IEnumerable<UAssetTreeNode> nodes)
+    {
+        var result = new List<UAssetTreeNode>();
+        foreach (var node in nodes)
+        {
+            var children = FilterReadOnlyLeaves(node.Children);
+            if (node.Editable || children.Count > 0 || node.ValueKind == UAssetValueKinds.Row)
+            {
+                result.Add(node with { Children = children });
+            }
+        }
+
+        return result;
+    }
+
+    private List<UAssetTreeNode> BuildRootNodes(int exportIndex, Export export)
+    {
+        var nodes = new List<UAssetTreeNode>();
+        if (export is DataTableExport table)
+        {
+            if (table.Table?.Data is not null)
+            {
+                for (var i = 0; i < table.Table.Data.Count; i++)
+                {
+                    nodes.Add(BuildRowNode(exportIndex, $"Rows[{i}]", table.Table.Data[i]));
+                }
+            }
+
+            if (table.Data is not null)
+            {
+                for (var i = 0; i < table.Data.Count; i++)
+                {
+                    nodes.Add(BuildNode(exportIndex, $"Data[{i}]", table.Data[i]));
+                }
+            }
+
+            return nodes;
+        }
+
+        if (export is NormalExport normal)
+        {
+            if (normal.Data is not null)
+            {
+                for (var i = 0; i < normal.Data.Count; i++)
+                {
+                    nodes.Add(BuildNode(exportIndex, $"Data[{i}]", normal.Data[i]));
+                }
+            }
+
+            return nodes;
+        }
+
+        if (export is RawExport raw)
+        {
+            var bytes = raw.Data?.Length ?? 0;
+            nodes.Add(new UAssetTreeNode(
+                exportIndex, "Raw", "Raw data", "RawExport", $"{bytes} byte(s)", string.Empty,
+                UAssetValueKinds.Raw, false, false, UAssetAddKinds.None, false, false,
+                "Raw binary export. Edit it in UAssetGUI or the source tool; Onyx Studio saves it unchanged.", []));
+            return nodes;
+        }
+
+        nodes.Add(new UAssetTreeNode(
+            exportIndex, "Raw", export.ObjectName?.ToString() ?? "Export", export.GetType().Name,
+            $"{export.SerialSize} byte(s)", string.Empty, UAssetValueKinds.Raw, false, false,
+            UAssetAddKinds.None, false, false,
+            "This export type is not a property container. Onyx Studio keeps it unchanged on save; use UAssetGUI for specialised editors.", []));
+        return nodes;
+    }
+
+    private UAssetTreeNode BuildRowNode(int exportIndex, string path, StructPropertyData row)
+    {
+        var fields = BuildListNodes(exportIndex, $"{path}/Fields", row.Value);
+        return new UAssetTreeNode(
+            exportIndex, path, row.Name?.ToString() ?? "(row)", $"Row · {row.StructType}",
+            fields.Count == 0 ? "(empty row)" : $"{fields.Count} field(s)",
+            string.Empty, UAssetValueKinds.Row, false, false, UAssetAddKinds.StructField,
+            true, true,
+            "DataTable row. Add, edit, duplicate or delete fields; delete the row to remove it from the table.",
+            fields);
+    }
+
+    private List<UAssetTreeNode> BuildListNodes(int exportIndex, string basePath, IEnumerable<PropertyData>? properties)
+    {
+        var nodes = new List<UAssetTreeNode>();
+        if (properties is null)
+        {
+            return nodes;
+        }
+
+        var index = 0;
+        foreach (var property in properties)
+        {
+            nodes.Add(BuildNode(exportIndex, $"{basePath}[{index}]", property));
+            index++;
+        }
+
+        return nodes;
+    }
+
+    private UAssetTreeNode BuildNode(int exportIndex, string path, PropertyData property, string? nameOverride = null)
+    {
+        UAssetOpenGuard.ValidateDepthFromPath(path);
+        var name = nameOverride ?? property.Name?.ToString() ?? "(unnamed)";
+        var hint = string.Empty;
+        var children = new List<UAssetTreeNode>();
+
+        switch (property)
+        {
+            case FloatPropertyData floatData:
+                return Leaf(exportIndex, path, name, "Float", FormatSingle(floatData.Value), UAssetValueKinds.Number, isNumeric: true);
+            case DoublePropertyData doubleData:
+                return Leaf(exportIndex, path, name, "Double", doubleData.Value.ToString("G17", CultureInfo.InvariantCulture), UAssetValueKinds.Number, isNumeric: true);
+            case Int8PropertyData int8Data:
+                return Leaf(exportIndex, path, name, "Int8", int8Data.Value.ToString(CultureInfo.InvariantCulture), UAssetValueKinds.Number, isNumeric: true);
+            case Int16PropertyData int16Data:
+                return Leaf(exportIndex, path, name, "Int16", int16Data.Value.ToString(CultureInfo.InvariantCulture), UAssetValueKinds.Number, isNumeric: true);
+            case IntPropertyData intData:
+                return Leaf(exportIndex, path, name, "Int", intData.Value.ToString(CultureInfo.InvariantCulture), UAssetValueKinds.Number, isNumeric: true);
+            case Int64PropertyData int64Data:
+                return Leaf(exportIndex, path, name, "Int64", int64Data.Value.ToString(CultureInfo.InvariantCulture), UAssetValueKinds.Number, isNumeric: true);
+            case UInt16PropertyData uint16Data:
+                return Leaf(exportIndex, path, name, "UInt16", uint16Data.Value.ToString(CultureInfo.InvariantCulture), UAssetValueKinds.Number, isNumeric: true);
+            case UInt32PropertyData uint32Data:
+                return Leaf(exportIndex, path, name, "UInt32", uint32Data.Value.ToString(CultureInfo.InvariantCulture), UAssetValueKinds.Number, isNumeric: true);
+            case UInt64PropertyData uint64Data:
+                return Leaf(exportIndex, path, name, "UInt64", uint64Data.Value.ToString(CultureInfo.InvariantCulture), UAssetValueKinds.Number, isNumeric: true);
+            case BoolPropertyData boolData:
+                return Leaf(exportIndex, path, name, "Bool", boolData.Value ? "true" : "false", UAssetValueKinds.Boolean);
+            case BytePropertyData byteData:
+                if (byteData.ByteType == BytePropertyType.FName)
+                {
+                    var rawEnum = byteData.EnumValue?.ToString() ?? "None";
+                    return Leaf(exportIndex, path, name, $"Byte · {byteData.EnumType}", ShortEnum(rawEnum), UAssetValueKinds.Enum, rawValue: rawEnum,
+                        hint: "Enum stored in a byte. Enter a value name (with or without Enum:: prefix).");
+                }
+
+                return Leaf(exportIndex, path, name, "Byte", byteData.Value.ToString(CultureInfo.InvariantCulture), UAssetValueKinds.Number, isNumeric: true);
+            case EnumPropertyData enumData:
+            {
+                var rawEnum = enumData.Value?.ToString() ?? "None";
+                return Leaf(exportIndex, path, name, $"Enum · {enumData.EnumType}", ShortEnum(rawEnum), UAssetValueKinds.Enum, rawValue: rawEnum,
+                    hint: "Enter the value name. The Enum:: prefix is kept when the original value uses one.");
+            }
+            case NamePropertyData nameData:
+                return Leaf(exportIndex, path, name, "Name", nameData.Value?.ToString() ?? "None", UAssetValueKinds.Name);
+            case StrPropertyData strData:
+                return Leaf(exportIndex, path, name, "String", strData.Value?.ToString() ?? string.Empty, UAssetValueKinds.String);
+            case TextPropertyData textData:
+            {
+                var raw = FormatText(textData);
+                var editable = IsEditableText(textData);
+                return Leaf(exportIndex, path, name, $"Text · {textData.HistoryType}", raw, UAssetValueKinds.Text, editable,
+                    rawValue: raw,
+                    hint: editable
+                        ? textData.HistoryType == TextHistoryType.StringTableEntry
+                            ? "String table text. Edit as TableId::Key (for example ItemNames::Rifle_01)."
+                            : "Editable text (Base / None history)."
+                        : "Format/transform text histories keep nested FText arguments (SourceFmt, Arguments/ArgumentsData, FormatOptions) that Onyx Studio does not edit yet; they stay unchanged on save. Use UAssetGUI or edit the JSON export.",
+                    children: BuildTextChildren(exportIndex, path, textData));
+            }
+            case SoftObjectPropertyData softData:
+            {
+                var raw = FormatSoftObjectPath(softData.Value);
+                var usesList = (_asset.SoftObjectPathList?.Count ?? 0) > 0;
+                return Leaf(exportIndex, path, name, "SoftObject", raw, UAssetValueKinds.SoftObject, true, rawValue: raw,
+                    hint: usesList
+                        ? "Asset path as /Game/Path/Asset.Asset[:SubObject]. This asset uses SoftObjectPathList: editing updates the shared list entry used by this property."
+                        : "Asset path as /Game/Path/Asset.Asset[:SubObject].");
+            }
+            case SoftObjectPathPropertyData softPathData:
+            {
+                var raw = FormatSoftObjectPathProperty(softPathData);
+                return Leaf(exportIndex, path, name, $"SoftObjectPath · {softPathData.PropertyType}", raw, UAssetValueKinds.SoftObjectPath, true, rawValue: raw,
+                    hint: "Asset path as /Game/Path/Asset.Asset[:SubObject] (legacy soft object path / soft class path). Empty or None clears it.");
+            }
+            case AssetObjectPropertyData assetObjectData:
+            {
+                var raw = assetObjectData.Value?.ToString() ?? string.Empty;
+                return Leaf(exportIndex, path, name, "AssetObject", raw, UAssetValueKinds.AssetObject, true, rawValue: raw,
+                    hint: "Asset object path string (legacy AssetObjectProperty). Edit as a plain path.");
+            }
+            case ObjectPropertyData objectData:
+            {
+                var rawIndex = objectData.Value?.Index ?? 0;
+                return Leaf(exportIndex, path, name, "Object", DescribePackageIndex(objectData.Value), UAssetValueKinds.Object,
+                    isNumeric: true,
+                    rawValue: rawIndex.ToString(CultureInfo.InvariantCulture),
+                    hint: "Package index: positive = export (1-based), negative = import (-1 = first import), 0 = null.");
+            }
+            case StructPropertyData structData:
+            {
+                children = BuildListNodes(exportIndex, $"{path}/Fields", structData.Value);
+                return new UAssetTreeNode(
+                    exportIndex, path, name, $"Struct · {structData.StructType}",
+                    children.Count == 0 ? "(empty struct)" : $"{children.Count} field(s)",
+                    string.Empty, UAssetValueKinds.Struct, false, false, UAssetAddKinds.StructField, true, true,
+                    "Struct container. Open it to edit fields, add a field, duplicate or delete it.", children);
+            }
+            case RawStructPropertyData rawStruct:
+            {
+                var bytes = rawStruct.Value ?? [];
+                return Leaf(exportIndex, path, name, $"RawStruct · {rawStruct.StructType}", $"{bytes.Length} byte(s)", UAssetValueKinds.RawStruct, true,
+                    rawValue: FormatHex(bytes),
+                    hint: "Raw struct bytes. Edit as hex bytes, for example 01 02 FF (spaces are optional). Keep the byte layout of the named struct type (for example Guid = 16 bytes, Vector = 12 bytes); if the bytes do not match a known engine struct, UAssetAPI may read the field back as raw data. Save a copy and read it back to verify.", children: []);
+            }
+            case SetPropertyData setData:
+            {
+                children = BuildListNodes(exportIndex, $"{path}/Elements", setData.Value);
+                return new UAssetTreeNode(
+                    exportIndex, path, name, $"Set · {setData.ArrayType}",
+                    children.Count == 0 ? "(empty set)" : $"{children.Count} element(s)",
+                    string.Empty, UAssetValueKinds.Set, false, false, UAssetAddKinds.SetElement, true, true,
+                    "Set container. Add an element, edit or delete existing elements.", children);
+            }
+            case ArrayPropertyData arrayData:
+            {
+                children = BuildListNodes(exportIndex, $"{path}/Elements", arrayData.Value);
+                return new UAssetTreeNode(
+                    exportIndex, path, name, $"Array · {arrayData.ArrayType}",
+                    children.Count == 0 ? "(empty array)" : $"{children.Count} element(s)",
+                    string.Empty, UAssetValueKinds.Array, false, false, UAssetAddKinds.ArrayElement, true, true,
+                    "Array container. Add an element, edit or delete existing elements.", children);
+            }
+            case MapPropertyData mapData:
+            {
+                var entryCount = mapData.Value?.Count ?? 0;
+                var entryKeys = mapData.Value?.Keys.ToList() ?? [];
+                for (var i = 0; i < entryCount; i++)
+                {
+                    var keyProperty = entryKeys[i];
+                    var valueProperty = mapData.Value![i];
+                    var entryPath = $"{path}/Entries[{i}]";
+                    var keyText = ShortDisplay(keyProperty);
+                    var valueText = ShortDisplay(valueProperty);
+                    var entryChildren = new List<UAssetTreeNode>
+                    {
+                        BuildNode(exportIndex, $"{entryPath}/Key", keyProperty, "Key"),
+                        BuildNode(exportIndex, $"{entryPath}/Value", valueProperty, "Value"),
+                    };
+                    children.Add(new UAssetTreeNode(
+                        exportIndex, entryPath, $"{keyText}", $"Map entry · {mapData.KeyType} → {mapData.ValueType}",
+                        $"{keyText} → {valueText}", string.Empty, UAssetValueKinds.MapEntry, false, false,
+                        UAssetAddKinds.None, true, true,
+                        "Map entry. Edit Key or Value below; duplicate or delete the whole entry here.", entryChildren));
+                }
+
+                return new UAssetTreeNode(
+                    exportIndex, path, name, $"Map · {mapData.KeyType} → {mapData.ValueType}",
+                    children.Count == 0 ? "(empty map)" : $"{children.Count} entry/entries",
+                    string.Empty, UAssetValueKinds.Map, false, false, UAssetAddKinds.MapEntry, true, true,
+                    "Map container. Add a key/value pair, or edit, duplicate and delete entries.", children);
+            }
+            case GameplayTagContainerPropertyData tagData:
+            {
+                var tags = tagData.Value ?? [];
+                var rawTags = string.Join(", ", tags.Select(tag => tag?.ToString() ?? string.Empty));
+                return Leaf(exportIndex, path, name, "GameplayTagContainer", rawTags.Length == 0 ? "(empty)" : rawTags,
+                    UAssetValueKinds.GameplayTagContainer, editable: true, rawValue: rawTags,
+                    hint: "Comma-separated gameplay tags, for example Damage.Type.Physical, Weapon.Rarity.Legendary.");
+            }
+            case DelegatePropertyData delegateData:
+            {
+                var formatted = FormatDelegate(delegateData.Value);
+                return Leaf(exportIndex, path, name, "Delegate", formatted, UAssetValueKinds.Delegate, true, rawValue: formatted,
+                    hint: "Delegate reference. Edit as Object=<packageIndex>; Delegate=<FunctionName>, for example Object=-1; Delegate=OnLegacy.");
+            }
+            case MulticastDelegatePropertyData multicastData:
+            {
+                var formatted = FormatMulticastDelegate(multicastData.Value);
+                return Leaf(exportIndex, path, name, "MulticastDelegate",
+                    multicastData.Value is { Length: > 0 } ? $"{multicastData.Value.Length} delegate(s)" : "(empty)",
+                    UAssetValueKinds.Delegate, true, rawValue: formatted,
+                    hint: "Multicast delegate list. Edit as one or more entries separated by '|', each Object=<packageIndex>; Delegate=<FunctionName>. Empty clears the list.");
+            }
+            case FieldPathPropertyData fieldPathData:
+            {
+                var formatted = FormatFieldPathEdit(fieldPathData.Value);
+                return Leaf(exportIndex, path, name, "FieldPath", FormatFieldPath(fieldPathData.Value), UAssetValueKinds.FieldPath, true, rawValue: formatted,
+                    hint: "Field path. Edit as Owner=<packageIndex>; InnerField:OuterField (field names from inner to outer, colon separated; leave the names empty for an empty path).");
+            }
+            default:
+                return Leaf(exportIndex, path, name, property.PropertyType?.ToString() ?? property.GetType().Name.Replace("PropertyData", string.Empty),
+                    property.RawValue?.ToString() ?? property.ToString() ?? "(value)", UAssetValueKinds.Raw, false,
+                    hint: "This property type has no structured editor in Onyx Studio and is kept unchanged on save. Use UAssetGUI or JSON for it.");
+        }
+
+        UAssetTreeNode Leaf(
+            int exportIndex,
+            string nodePath,
+            string nodeName,
+            string type,
+            string value,
+            string kind,
+            bool editable = true,
+            bool isNumeric = false,
+            string? rawValue = null,
+            string hint = "",
+            List<UAssetTreeNode>? children = null)
+        {
+            return new UAssetTreeNode(
+                exportIndex, nodePath, nodeName, type, value, rawValue ?? value, kind, editable, isNumeric,
+                UAssetAddKinds.None, true, true, hint, children ?? []);
+        }
+    }
+
+    private static UAssetTreeNode BuildTextChild(int exportIndex, string path, string name, string type, string value) =>
+        new(exportIndex, path, name, type, value, value, UAssetValueKinds.String, false, false,
+            UAssetAddKinds.None, false, false, "Text metadata is read-only.", []);
+
+    private List<UAssetTreeNode> BuildTextChildren(int exportIndex, string path, TextPropertyData text)
+    {
+        var children = new List<UAssetTreeNode>();
+        if (text.Namespace is not null)
+        {
+            children.Add(BuildTextChild(exportIndex, $"{path}/Fields[0]", "Namespace", "Name", text.Namespace.ToString()));
+        }
+
+        if (text.TableId is not null)
+        {
+            children.Add(BuildTextChild(exportIndex, $"{path}/Fields[{children.Count}]", "TableId", "Name", text.TableId.ToString()));
+        }
+
+        if (text.CultureInvariantString is not null)
+        {
+            children.Add(BuildTextChild(exportIndex, $"{path}/Fields[{children.Count}]", "SourceString", "String", text.CultureInvariantString.ToString()));
+        }
+
+        return children;
+    }
+
+    private static List<UAssetTreeNode> FilterNodes(IEnumerable<UAssetTreeNode> nodes, string filter)
+    {
+        var result = new List<UAssetTreeNode>();
+        foreach (var node in nodes)
+        {
+            var selfMatch =
+                node.Name.Contains(filter, StringComparison.OrdinalIgnoreCase) ||
+                node.Type.Contains(filter, StringComparison.OrdinalIgnoreCase) ||
+                node.Value.Contains(filter, StringComparison.OrdinalIgnoreCase) ||
+                node.Path.Contains(filter, StringComparison.OrdinalIgnoreCase);
+            var matchingChildren = FilterNodes(node.Children, filter);
+            if (selfMatch || matchingChildren.Count > 0)
+            {
+                result.Add(node with { Children = matchingChildren });
+            }
+        }
+
+        return result;
+    }
+
+    // ----------------------------------------------------------------- value edits
+
+    public string SetValue(int exportIndex, string path, string newValue)
+    {
+        var property = ResolveProperty(exportIndex, path);
+        var displayName = PropertyDisplayName(path, property);
+        var before = ShortDisplay(property);
+        try
+        {
+            ApplyLeafValue(property, newValue ?? string.Empty, path);
+        }
+        catch (Exception exception) when (exception is FormatException or OverflowException)
+        {
+            throw new InvalidOperationException($"'{newValue}' is not a valid value for {displayName}: {exception.Message}", exception);
+        }
+
+        IsDirty = true;
+        return $"{displayName}: {before} → {ShortDisplay(property)}";
+    }
+
+    private void ApplyLeafValue(PropertyData property, string input, string path)
+    {
+        var text = input.Trim();
+        switch (property)
+        {
+            case FloatPropertyData data:
+                data.Value = ParseSingle(text);
+                break;
+            case DoublePropertyData data:
+                data.Value = ParseDouble(text);
+                break;
+            case Int8PropertyData data:
+                data.Value = sbyte.Parse(RequireText(text, "Int8"), NumberStyles.Integer, CultureInfo.InvariantCulture);
+                break;
+            case Int16PropertyData data:
+                data.Value = short.Parse(RequireText(text, "Int16"), NumberStyles.Integer, CultureInfo.InvariantCulture);
+                break;
+            case IntPropertyData data:
+                data.Value = int.Parse(RequireText(text, "Int"), NumberStyles.Integer, CultureInfo.InvariantCulture);
+                break;
+            case Int64PropertyData data:
+                data.Value = long.Parse(RequireText(text, "Int64"), NumberStyles.Integer, CultureInfo.InvariantCulture);
+                break;
+            case UInt16PropertyData data:
+                data.Value = ushort.Parse(RequireText(text, "UInt16"), NumberStyles.Integer, CultureInfo.InvariantCulture);
+                break;
+            case UInt32PropertyData data:
+                data.Value = uint.Parse(RequireText(text, "UInt32"), NumberStyles.Integer, CultureInfo.InvariantCulture);
+                break;
+            case UInt64PropertyData data:
+                data.Value = ulong.Parse(RequireText(text, "UInt64"), NumberStyles.Integer, CultureInfo.InvariantCulture);
+                break;
+            case BoolPropertyData data:
+                data.Value = ParseBool(text);
+                break;
+            case BytePropertyData data:
+                if (data.ByteType == BytePropertyType.FName)
+                {
+                    data.EnumValue = NewName(NormalizeEnumValue(text, data.EnumValue?.ToString()));
+                }
+                else
+                {
+                    data.Value = byte.Parse(RequireText(text, "Byte (0-255)"), NumberStyles.Integer, CultureInfo.InvariantCulture);
+                }
+
+                break;
+            case EnumPropertyData data:
+                data.Value = NewName(NormalizeEnumValue(text, data.Value?.ToString()));
+                break;
+            case NamePropertyData data:
+                data.Value = NewName(RequireText(text, "Name"));
+                break;
+            case StrPropertyData data:
+                data.Value = new FString(input);
+                break;
+            case TextPropertyData data:
+                ApplyText(data, input, path);
+                break;
+            case ObjectPropertyData data:
+            {
+                var indexText = RequireText(text, "Object package index");
+                if (!int.TryParse(indexText, NumberStyles.Integer, CultureInfo.InvariantCulture, out var index))
+                {
+                    throw new InvalidOperationException($"'{input}' is not a package index. Use 0 (null), a positive export index or a negative import index (for example -1).");
+                }
+
+                if (index > (_asset.Exports?.Count ?? 0) || -index > (_asset.Imports?.Count ?? 0))
+                {
+                    throw new InvalidOperationException(
+                        $"Package index {index} is outside this asset (exports: {_asset.Exports?.Count ?? 0}, imports: {_asset.Imports?.Count ?? 0}).");
+                }
+
+                data.Value = FPackageIndex.FromRawIndex(index);
+                break;
+            }
+            case SoftObjectPropertyData data:
+            {
+                var oldPath = data.Value;
+                var parsed = ParseSoftObjectPath(text);
+                if ((_asset.SoftObjectPathList?.Count ?? 0) > 0)
+                {
+                    UpdateSoftObjectPathListEntry(oldPath, parsed);
+                }
+
+                data.Value = parsed;
+                break;
+            }
+            case SoftObjectPathPropertyData data:
+                ApplySoftObjectPathProperty(data, input);
+                break;
+            case AssetObjectPropertyData data:
+                data.Value = new FString(text.Trim().Trim('"'));
+                break;
+            case RawStructPropertyData data:
+                data.Value = ParseHexBytes(text);
+                break;
+            case DelegatePropertyData data:
+                data.Value = ParseDelegateEntry(text);
+                break;
+            case MulticastDelegatePropertyData data:
+                data.Value = ParseMulticastDelegates(text);
+                break;
+            case FieldPathPropertyData data:
+                data.Value = ParseFieldPath(text);
+                break;
+            case GameplayTagContainerPropertyData data:
+                data.Value = text.Length == 0
+                    ? []
+                    : text.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Select(NewName).ToArray();
+                break;
+            case StructPropertyData:
+            case ArrayPropertyData:
+            case MapPropertyData:
+                throw new NotSupportedException($"'{path}' is a container. Edit its fields or elements instead of the container itself.");
+            default:
+                throw new NotSupportedException($"'{property.PropertyType}' has no editable value in Onyx Studio ({path}). The value stays unchanged on save; use UAssetGUI or edit the JSON export for this property type.");
+        }
+    }
+
+    private void ApplyText(TextPropertyData data, string input, string path)
+    {
+        if (!IsEditableText(data))
+        {
+            throw new NotSupportedException(
+                $"'{path}' uses Text history '{data.HistoryType}', which keeps nested FText arguments (SourceFmt, Arguments/ArgumentsData, FormatOptions) that Onyx Studio does not edit yet. The value stays unchanged on save; use UAssetGUI or edit the JSON export.");
+        }
+
+        if (data.HistoryType == TextHistoryType.StringTableEntry)
+        {
+            var raw = input.Trim();
+            var separator = raw.IndexOf("::", StringComparison.Ordinal);
+            if (separator <= 0 || separator + 2 >= raw.Length)
+            {
+                throw new InvalidOperationException(
+                    $"'{input}' is not a string-table text. Use TableId::Key, for example ItemNames::Rifle_01.");
+            }
+
+            var tableId = raw[..separator].Trim();
+            var key = raw[(separator + 2)..].Trim();
+            if (tableId.Length == 0 || key.Length == 0)
+            {
+                throw new InvalidOperationException("A string-table text needs both a table id and a key: TableId::Key.");
+            }
+
+            data.TableId = NewName(tableId);
+            data.Value = new FString(key);
+            return;
+        }
+
+        if (data.HistoryType == TextHistoryType.None)
+        {
+            // HistoryType.None serializes CultureInvariantString (with a has-string flag) in UE4.26+.
+            data.Value = new FString(input);
+            data.CultureInvariantString = new FString(input);
+            return;
+        }
+
+        if (data.CultureInvariantString is not null || data.Value is null)
+        {
+            data.CultureInvariantString = new FString(input);
+        }
+        else
+        {
+            data.Value = new FString(input);
+        }
+    }
+
+    private static bool IsEditableText(TextPropertyData data) =>
+        data.HistoryType is TextHistoryType.None or TextHistoryType.Base or TextHistoryType.StringTableEntry;
+
+    // ----------------------------------------------------------------- add / duplicate / delete
+
+    public string AddProperty(int exportIndex, string name, string kind, string? value = null, string? structType = null)
+    {
+        if (GetExport(exportIndex) is not NormalExport normal)
+        {
+            throw new NotSupportedException("Only property exports (NormalExport / DataTableExport) can get new properties.");
+        }
+
+        var cleanName = ValidateMemberName(name);
+        normal.Data ??= [];
+        if (normal.Data.Any(property => string.Equals(property.Name?.ToString(), cleanName, StringComparison.Ordinal)))
+        {
+            throw new InvalidOperationException($"A property named '{cleanName}' already exists in this export. Choose a different name.");
+        }
+
+        var created = CreateProperty(cleanName, kind, value, structType);
+        normal.Data.Add(created);
+        IsDirty = true;
+        var path = $"Data[{normal.Data.Count - 1}]";
+        return $"Added {created.PropertyType} '{cleanName}' at {path}";
+    }
+
+    public string AddStructField(int exportIndex, string structPath, string name, string kind, string? value = null, string? structType = null)
+    {
+        var container = ResolveProperty(exportIndex, structPath) as StructPropertyData
+            ?? throw new InvalidOperationException($"'{structPath}' is not a struct, so it cannot get a field.");
+        var cleanName = ValidateMemberName(name);
+        if (container.Value is null)
+        {
+            container.Value = [];
+        }
+
+        if (container.Value.Any(field => string.Equals(field.Name?.ToString(), cleanName, StringComparison.Ordinal)))
+        {
+            throw new InvalidOperationException($"A field named '{cleanName}' already exists in '{structPath}'.");
+        }
+
+        var created = CreateProperty(cleanName, kind, value, structType);
+        container.Value.Add(created);
+        IsDirty = true;
+        return $"Added {created.PropertyType} '{cleanName}' at {structPath}/Fields[{container.Value.Count - 1}]";
+    }
+
+    public string AddArrayElement(int exportIndex, string arrayPath, string? value = null, string? structType = null)
+    {
+        var container = ResolveProperty(exportIndex, arrayPath);
+        ArrayPropertyData array = container as SetPropertyData
+            ?? container as ArrayPropertyData
+            ?? throw new InvalidOperationException($"'{arrayPath}' is not an array or set, so it cannot get an element.");
+
+        var typeName = NextNonEmpty(array.ArrayType?.ToString(), container is SetPropertyData ? "NameProperty" : "IntProperty");
+        var kind = KindFromPropertyType(typeName);
+        if (kind is null)
+        {
+            throw new NotSupportedException($"Elements of type '{typeName}' cannot be added here. Use UAssetGUI or JSON for this element type.");
+        }
+
+        var effectiveStructType = structType;
+        if (kind == "Struct" && string.IsNullOrWhiteSpace(effectiveStructType))
+        {
+            effectiveStructType = array.DummyStruct?.StructType?.ToString();
+        }
+
+        var element = CreateProperty("Element", kind, value, effectiveStructType);
+        var list = (array.Value ?? []).ToList();
+        list.Add(element);
+        array.Value = list.ToArray();
+        IsDirty = true;
+        return $"Added {typeName} element at {arrayPath}/Elements[{list.Count - 1}]";
+    }
+
+    public string AddMapEntry(int exportIndex, string mapPath, string? keyValue = null, string? valueValue = null,
+        string? keyType = null, string? valueType = null, string? keyStructType = null, string? valueStructType = null)
+    {
+        var map = ResolveProperty(exportIndex, mapPath) as MapPropertyData
+            ?? throw new InvalidOperationException($"'{mapPath}' is not a map, so it cannot get an entry.");
+        map.Value ??= new TMap<PropertyData, PropertyData>();
+
+        var keyTypeName = NextNonEmpty(keyType, map.KeyType?.ToString(), "IntProperty");
+        var valueTypeName = NextNonEmpty(valueType, map.ValueType?.ToString(), "IntProperty");
+        var keyKind = KindFromPropertyType(keyTypeName)
+            ?? throw new NotSupportedException($"Map key type '{keyTypeName}' is not supported by the add dialog. Use UAssetGUI or JSON.");
+        var valueKind = KindFromPropertyType(valueTypeName)
+            ?? throw new NotSupportedException($"Map value type '{valueTypeName}' is not supported by the add dialog. Use UAssetGUI or JSON.");
+
+        var keyProperty = CreateProperty("Key", keyKind, keyValue, keyStructType);
+        var valueProperty = CreateProperty("Value", valueKind, valueValue, valueStructType);
+        map.Value.Add(keyProperty, valueProperty);
+        IsDirty = true;
+        return $"Added map entry at {mapPath}/Entries[{map.Value.Count - 1}]";
+    }
+
+    public string AddTableRow(int exportIndex, string rowName, string? copyFromPath = null, string? structType = null)
+    {
+        if (GetExport(exportIndex) is not DataTableExport table || table.Table is null)
+        {
+            throw new InvalidOperationException($"Export {exportIndex} is not a DataTable export with rows.");
+        }
+
+        var cleanName = ValidateMemberName(rowName);
+        var existingNames = table.Table.Data.Select(row => row.Name?.ToString() ?? string.Empty).ToList();
+        if (existingNames.Any(existing => string.Equals(existing, cleanName, StringComparison.Ordinal)))
+        {
+            throw new InvalidOperationException($"A row named '{cleanName}' already exists in this DataTable.");
+        }
+
+        StructPropertyData row;
+        if (!string.IsNullOrWhiteSpace(copyFromPath))
+        {
+            var source = ResolveProperty(exportIndex, copyFromPath) as StructPropertyData
+                ?? throw new InvalidOperationException($"'{copyFromPath}' is not a DataTable row.");
+            row = (StructPropertyData)source.Clone();
+            row.Name = NewName(cleanName);
+        }
+        else
+        {
+            var rowType = structType ?? table.Table.Data.FirstOrDefault()?.StructType?.ToString() ?? "Row";
+            row = new StructPropertyData(NewName(cleanName))
+            {
+                StructType = NewName(rowType),
+                Value = [],
+            };
+        }
+
+        table.Table.Data.Add(row);
+        IsDirty = true;
+        return $"Added row '{cleanName}' at Rows[{table.Table.Data.Count - 1}]";
+    }
+
+    /// <summary>
+    /// Adds one column to every row of a DataTable. All rows get a fresh property instance with the
+    /// same kind, type hint and initial value, so the table stays consistent before it is saved.
+    /// </summary>
+    public string AddTableColumn(int exportIndex, string name, string kind, string? value = null, string? structType = null)
+    {
+        if (GetExport(exportIndex) is not DataTableExport table || table.Table?.Data is null)
+        {
+            throw new InvalidOperationException($"Export {exportIndex} is not a DataTable export with rows.");
+        }
+
+        var cleanName = ValidateMemberName(name);
+        if (table.Table.Data.Count == 0)
+        {
+            throw new InvalidOperationException("Add at least one row before adding a column, so the column has a row layout to attach to.");
+        }
+
+        foreach (var existingRow in table.Table.Data)
+        {
+            if (existingRow.Value?.Any(field => string.Equals(field.Name?.ToString(), cleanName, StringComparison.Ordinal)) == true)
+            {
+                throw new InvalidOperationException($"A column named '{cleanName}' already exists in row '{existingRow.Name}'.");
+            }
+        }
+
+        // Create every property before touching the rows: a bad value or type leaves the table unchanged.
+        var columns = new List<PropertyData>(table.Table.Data.Count);
+        foreach (var _ in table.Table.Data)
+        {
+            columns.Add(CreateProperty(cleanName, kind, value, structType));
+        }
+
+        var fieldIndex = 0;
+        for (var i = 0; i < table.Table.Data.Count; i++)
+        {
+            var row = table.Table.Data[i];
+            row.Value ??= [];
+            row.Value.Add(columns[i]);
+            fieldIndex = row.Value.Count - 1;
+        }
+
+        IsDirty = true;
+        var created = columns[0];
+        return $"Added {created.PropertyType} column '{cleanName}' to {table.Table.Data.Count} row(s) at Rows[0]/Fields[{fieldIndex}]";
+    }
+
+    /// <summary>
+    /// Links an item/export to a DataTable row. The handle is a DataTableRowHandle struct with
+    /// DataTable (object reference to the table asset) and RowName (row key). An existing handle is
+    /// updated in place; if none exists, a new handle property is created on this export.
+    /// </summary>
+    public string LinkDataTableRow(int exportIndex, string tablePath, string rowName, string? handleName = null, string? packagePath = null, bool forceNewHandle = false)
+    {
+        if (string.IsNullOrWhiteSpace(tablePath))
+        {
+            throw new InvalidOperationException("Choose the DataTable .uasset file to link.");
+        }
+
+        var tableFull = Path.GetFullPath(tablePath.Trim().Trim('"'));
+        if (tableFull.EndsWith(".uexp", StringComparison.OrdinalIgnoreCase))
+        {
+            tableFull = Path.ChangeExtension(tableFull, ".uasset");
+        }
+
+        if (!tableFull.EndsWith(".uasset", StringComparison.OrdinalIgnoreCase))
+        {
+            throw new InvalidOperationException("The linked DataTable must be a .uasset file.");
+        }
+
+        if (!File.Exists(tableFull))
+        {
+            throw new FileNotFoundException($"DataTable file not found: {tableFull}", tableFull);
+        }
+
+        var tableStem = Path.GetFileNameWithoutExtension(tableFull);
+        var target = Open(tableFull);
+        var targetTable = target._asset.Exports?.OfType<DataTableExport>().FirstOrDefault()
+            ?? throw new InvalidOperationException($"'{Path.GetFileName(tableFull)}' contains no DataTable export.");
+        var cleanRow = ValidateMemberName(rowName);
+        var targetRows = targetTable.Table?.Data ?? [];
+        if (!targetRows.Any(row => string.Equals(row.Name?.ToString(), cleanRow, StringComparison.Ordinal)))
+        {
+            throw new InvalidOperationException(
+                $"DataTable '{tableStem}' has no row named '{cleanRow}'. Add that row first, then link the item to it.");
+        }
+
+        if (GetExport(exportIndex) is not NormalExport export)
+        {
+            throw new InvalidOperationException($"Export {exportIndex} cannot hold a DataTableRowHandle.");
+        }
+
+        export.Data ??= [];
+        StructPropertyData? handle = null;
+        if (!forceNewHandle && !string.IsNullOrWhiteSpace(handleName))
+        {
+            var cleanHandle = ValidateMemberName(handleName);
+            handle = export.Data.OfType<StructPropertyData>()
+                .FirstOrDefault(property => string.Equals(property.Name?.ToString(), cleanHandle, StringComparison.Ordinal));
+            if (handle is not null && !string.Equals(handle.StructType?.ToString(), "DataTableRowHandle", StringComparison.Ordinal))
+            {
+                throw new InvalidOperationException(
+                    $"Property '{cleanHandle}' already exists but is a '{handle.StructType}' struct, not a DataTableRowHandle.");
+            }
+        }
+        else if (!forceNewHandle)
+        {
+            handle = export.Data.OfType<StructPropertyData>()
+                .FirstOrDefault(property => string.Equals(property.StructType?.ToString(), "DataTableRowHandle", StringComparison.Ordinal));
+        }
+
+        var createdHandle = false;
+        if (handle is null)
+        {
+            var cleanHandle = string.IsNullOrWhiteSpace(handleName) ? "ItemData" : ValidateMemberName(handleName);
+            if (export.Data.Any(property => string.Equals(property.Name?.ToString(), cleanHandle, StringComparison.Ordinal)))
+            {
+                throw new InvalidOperationException($"A property named '{cleanHandle}' already exists in this export.");
+            }
+
+            handle = new StructPropertyData(NewName(cleanHandle))
+            {
+                StructType = NewName("DataTableRowHandle"),
+                Value = [],
+            };
+            export.Data.Add(handle);
+            createdHandle = true;
+        }
+
+        handle.Value ??= [];
+        var dataTableField = handle.Value.OfType<ObjectPropertyData>()
+            .FirstOrDefault(property => string.Equals(property.Name?.ToString(), "DataTable", StringComparison.Ordinal));
+        if (dataTableField is null)
+        {
+            dataTableField = new ObjectPropertyData(NewName("DataTable")) { Value = FPackageIndex.FromRawIndex(0) };
+            handle.Value.Add(dataTableField);
+        }
+
+        var rowNameField = handle.Value.OfType<NamePropertyData>()
+            .FirstOrDefault(property => string.Equals(property.Name?.ToString(), "RowName", StringComparison.Ordinal));
+        if (rowNameField is null)
+        {
+            rowNameField = new NamePropertyData(NewName("RowName")) { Value = NewName("None") };
+            handle.Value.Add(rowNameField);
+        }
+
+        _asset.Imports ??= [];
+        var existingImport = dataTableField.Value is { } importIndex && importIndex.IsImport()
+            ? importIndex.ToImport(_asset)
+            : null;
+        string effectivePackage;
+        if (existingImport is not null && string.Equals(existingImport.ClassName?.ToString(), "DataTable", StringComparison.Ordinal))
+        {
+            existingImport.ObjectName = NewName(tableStem);
+            var outerPackage = existingImport.OuterIndex is { } outerIndex && outerIndex.IsImport()
+                ? outerIndex.ToImport(_asset)
+                : null;
+            if (outerPackage is not null)
+            {
+                if (!string.IsNullOrWhiteSpace(packagePath))
+                {
+                    effectivePackage = NormalizePackagePath(packagePath, tableStem);
+                }
+                else
+                {
+                    var oldPackage = outerPackage.ObjectName?.ToString() ?? string.Empty;
+                    var slash = oldPackage.LastIndexOf('/');
+                    effectivePackage = slash >= 0 ? oldPackage[..(slash + 1)] + tableStem : $"/Game/Athena/Items/{tableStem}";
+                }
+
+                outerPackage.ObjectName = NewName(effectivePackage);
+            }
+            else
+            {
+                effectivePackage = string.IsNullOrWhiteSpace(packagePath) ? $"/Game/Athena/Items/{tableStem}" : NormalizePackagePath(packagePath, tableStem);
+            }
+
+            // Keep the import's optional PackageName field in sync for assets that serialize it.
+            if (existingImport.PackageName is not null)
+            {
+                existingImport.PackageName = NewName(effectivePackage);
+            }
+        }
+        else
+        {
+            effectivePackage = string.IsNullOrWhiteSpace(packagePath)
+                ? $"/Game/Athena/Items/{tableStem}"
+                : NormalizePackagePath(packagePath, tableStem);
+            var packageImport = new Import("/Script/CoreUObject", "Package", FPackageIndex.FromRawIndex(0), effectivePackage, false, _asset);
+            _asset.Imports.Add(packageImport);
+            var tableImport = new Import("/Script/Engine", "DataTable", FPackageIndex.FromImport(_asset.Imports.Count - 1), tableStem, false, _asset);
+            _asset.Imports.Add(tableImport);
+            dataTableField.Value = FPackageIndex.FromImport(_asset.Imports.Count - 1);
+        }
+
+        rowNameField.Value = NewName(cleanRow);
+        IsDirty = true;
+        var dataIndex = export.Data.IndexOf(handle);
+        var action = createdHandle ? "Created handle and linked" : "Linked";
+        return $"{action} '{handle.Name}' to DataTable '{tableStem}' row '{cleanRow}' ({effectivePackage}) at Data[{dataIndex}]";
+    }
+
+    private static string NormalizePackagePath(string packagePath, string tableStem)
+    {
+        var clean = packagePath.Trim().Replace('\\', '/');
+        if (!clean.StartsWith('/'))
+        {
+            clean = "/" + clean;
+        }
+
+        if (!clean.EndsWith("/" + tableStem, StringComparison.Ordinal))
+        {
+            clean = clean.TrimEnd('/') + "/" + tableStem;
+        }
+
+        return clean;
+    }
+
+    /// <summary>
+    /// Creates a brand-new UE 4.26 DataTable asset from scratch: imports, DataTableExport, RowStruct
+    /// reference and optionally a first empty row. The file is written to a staging folder, read
+    /// back and only then moved to the target path, so a failed creation never leaves a broken file.
+    /// </summary>
+    public static UAssetBinarySaveResult CreateDataTable(
+        string outputAssetPath,
+        string? tableName = null,
+        string rowStructName = "FortItemRow",
+        string? firstRowName = null,
+        bool splitExports = true,
+        bool overwrite = false,
+        IReadOnlyList<DataTableColumnTemplate>? columns = null)
+    {
+        if (string.IsNullOrWhiteSpace(outputAssetPath))
+        {
+            throw new InvalidOperationException("Choose an output .uasset path for the new DataTable.");
+        }
+
+        var full = Path.GetFullPath(outputAssetPath.Trim().Trim('"'));
+        if (full.EndsWith(".uexp", StringComparison.OrdinalIgnoreCase))
+        {
+            full = Path.ChangeExtension(full, ".uasset");
+        }
+
+        if (!full.EndsWith(".uasset", StringComparison.OrdinalIgnoreCase))
+        {
+            full += ".uasset";
+        }
+
+        var cleanTable = ValidateMemberName(string.IsNullOrWhiteSpace(tableName) ? Path.GetFileNameWithoutExtension(full) : tableName);
+        var cleanStruct = ValidateMemberName(string.IsNullOrWhiteSpace(rowStructName) ? "FortItemRow" : rowStructName);
+        var cleanFirstRow = string.IsNullOrWhiteSpace(firstRowName) ? null : ValidateMemberName(firstRowName);
+        if (columns is { Count: > 0 } && cleanFirstRow is null)
+        {
+            throw new InvalidOperationException("Choose a first row name before adding schema columns to a new DataTable.");
+        }
+
+        var candidates = new[] { full, Path.ChangeExtension(full, ".uexp"), Path.ChangeExtension(full, ".ubulk"), Path.ChangeExtension(full, ".uptnl") };
+        var existing = candidates.Where(File.Exists).ToList();
+        if (existing.Count > 0 && !overwrite)
+        {
+            throw new InvalidOperationException(
+                $"Output already exists ({string.Join(", ", existing.Select(Path.GetFileName))}). Choose a new path so existing files are never overwritten, or enable overwrite for your own output copy. Nothing was written.");
+        }
+
+        var asset = new UAsset(EngineVersion.VER_UE4_26)
+        {
+            LegacyFileVersion = -7,
+            PackageFlags = EPackageFlags.PKG_Cooked | EPackageFlags.PKG_FilterEditorOnly,
+        };
+        asset.ClearNameIndexList();
+        var flags = BindingFlags.NonPublic | BindingFlags.Instance;
+        typeof(UAsset).GetField("AdditionalPackagesToCook", flags)?.SetValue(asset, new List<FString>());
+        typeof(UAsset).GetField("doWeHaveAssetRegistryData", flags)?.SetValue(asset, false);
+        typeof(UAsset).GetField("doWeHaveWorldTileInfo", flags)?.SetValue(asset, false);
+        asset.AdditionalFiles = [];
+        asset.Generations = [new FGenerationInfo(0, 0)];
+        asset.ChunkIDs = [];
+        asset.Imports = [];
+        asset.UseSeparateBulkDataFiles = splitExports;
+
+        Import AddImport(string classPackage, string className, FPackageIndex outer, string name)
+        {
+            var import = new Import(classPackage, className, outer, name, false, asset);
+            asset.Imports.Add(import);
+            return import;
+        }
+
+        AddImport("/Script/CoreUObject", "Package", FPackageIndex.FromRawIndex(0), "/Script/Engine");
+        AddImport("/Script/CoreUObject", "Class", FPackageIndex.FromImport(0), "DataTable");
+        AddImport("/Script/CoreUObject", "Package", FPackageIndex.FromRawIndex(0), "/Script/FortniteGame");
+        AddImport("/Script/CoreUObject", "ScriptStruct", FPackageIndex.FromImport(2), cleanStruct);
+
+        var export = new DataTableExport
+        {
+            Asset = asset,
+            Extras = [],
+            ObjectName = new FName(asset, cleanTable),
+            ClassIndex = FPackageIndex.FromImport(1),
+            OuterIndex = FPackageIndex.FromRawIndex(0),
+            Table = new UDataTable(),
+        };
+        export.Data =
+        [
+            new ObjectPropertyData(new FName(asset, "RowStruct")) { Value = FPackageIndex.FromImport(3) },
+        ];
+
+        if (cleanFirstRow is not null)
+        {
+            var firstRow = new StructPropertyData(new FName(asset, cleanFirstRow))
+            {
+                StructType = new FName(asset, cleanStruct),
+                Value = [],
+            };
+            if (columns is { Count: > 0 })
+            {
+                foreach (var column in columns)
+                {
+                    var cleanColumn = ValidateMemberName(column.Name);
+                    if (firstRow.Value.Any(field => string.Equals(field.Name?.ToString(), cleanColumn, StringComparison.Ordinal)))
+                    {
+                        throw new InvalidOperationException($"The schema contains the column '{cleanColumn}' more than once.");
+                    }
+
+                    firstRow.Value.Add(CreateSchemaProperty(asset, column with { Name = cleanColumn }));
+                }
+            }
+
+            export.Table.Data.Add(firstRow);
+        }
+
+        asset.Exports = [export];
+        foreach (var name in new[]
+                 {
+                     "None", "ObjectProperty", "StructProperty", "IntProperty", "FloatProperty", "BoolProperty",
+                     "NameProperty", "StrProperty", "TextProperty", "DataTable", "RowStruct", "Package",
+                     cleanTable, cleanStruct, cleanFirstRow ?? "None",
+                 }.Distinct(StringComparer.Ordinal))
+        {
+            asset.AddNameReference(new FString(name));
+        }
+
+        Directory.CreateDirectory(Path.GetDirectoryName(full)!);
+        var stagingDir = Path.Combine(Path.GetTempPath(), "onyxstudio-uasset-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(stagingDir);
+        var stagedFull = Path.Combine(stagingDir, Path.GetFileName(full));
+        try
+        {
+            EnsureSerializationNames(asset);
+            asset.UseSeparateBulkDataFiles = splitExports;
+            try
+            {
+                asset.Write(stagedFull);
+            }
+            catch (Exception exception) when (exception is not OperationCanceledException and not OutOfMemoryException)
+            {
+                throw new InvalidDataException($"UAssetAPI could not write the new DataTable '{cleanTable}': {exception.Message}", exception);
+            }
+
+            if (!File.Exists(stagedFull) || new FileInfo(stagedFull).Length == 0)
+            {
+                throw new InvalidDataException("UAssetAPI did not create a non-empty .uasset file for the new DataTable.");
+            }
+
+            var stagedUexp = Path.ChangeExtension(stagedFull, ".uexp");
+            if (splitExports && (!File.Exists(stagedUexp) || new FileInfo(stagedUexp).Length == 0))
+            {
+                throw new InvalidDataException("Split creation did not create a non-empty .uexp file for the new DataTable.");
+            }
+
+            UAssetWorkbench reopened;
+            try
+            {
+                reopened = Open(stagedFull, EngineVersion.VER_UE4_26);
+            }
+            catch (Exception exception) when (exception is not OperationCanceledException and not OutOfMemoryException)
+            {
+                throw new InvalidDataException($"The new DataTable could not be read back: {exception.Message}", exception);
+            }
+
+            if (!reopened._asset.Exports.OfType<DataTableExport>().Any())
+            {
+                throw new InvalidDataException("The new DataTable did not read back as a DataTable export.");
+            }
+
+            CommitStagedAsset(stagingDir, full, overwrite);
+        }
+        finally
+        {
+            TryDeleteDirectory(stagingDir);
+        }
+
+        var outputs = candidates.Where(File.Exists).ToList();
+        var bytes = new FileInfo(full).Length;
+        var rowCount = cleanFirstRow is null ? 0 : 1;
+        return new UAssetBinarySaveResult(
+            full,
+            splitExports,
+            outputs,
+            bytes,
+            outputs.Sum(path => new FileInfo(path).Length),
+            Sha256OfFile(full),
+            $"Created DataTable '{cleanTable}' (struct {cleanStruct}, {rowCount} row(s), {(splitExports ? "split .uasset + .uexp" : "single .uasset")}): {string.Join(", ", outputs.Select(Path.GetFileName))}. Read-back check passed.");
+    }
+
+    public string DuplicateNode(int exportIndex, string path)
+    {
+        var (tokens, lastKind, index) = ParsePathTail(path);
+        var parentPath = string.Join('/', tokens.Take(tokens.Length - 1));
+        var export = GetExport(exportIndex);
+
+        switch (lastKind)
+        {
+            case "Data":
+            {
+                var normal = export as NormalExport ?? throw new InvalidOperationException("This export has no Data list.");
+                var clone = DeepClone(normal.Data[index]);
+                normal.Data.Insert(index + 1, clone);
+                IsDirty = true;
+                return $"Duplicated '{normal.Data[index + 1].Name}' at Data[{index + 1}]";
+            }
+            case "Rows":
+            {
+                var table = export as DataTableExport ?? throw new InvalidOperationException("This export is not a DataTable export.");
+                var source = table.Table.Data[index];
+                var clone = (StructPropertyData)DeepClone(source);
+                var baseName = source.Name?.ToString() ?? "Row";
+                var unique = MakeUniqueName(baseName + "_Copy", table.Table.Data.Select(row => row.Name?.ToString() ?? string.Empty));
+                clone.Name = NewName(unique);
+                table.Table.Data.Insert(index + 1, clone);
+                IsDirty = true;
+                return $"Duplicated row as '{unique}' at Rows[{index + 1}]";
+            }
+            case "Fields":
+            {
+                var parent = ResolveProperty(exportIndex, parentPath) as StructPropertyData
+                    ?? throw new InvalidOperationException("Parent path is not a struct.");
+                var clone = DeepClone(parent.Value[index]);
+                var unique = MakeUniqueName(parent.Value[index].Name + "_Copy", parent.Value.Select(field => field.Name?.ToString() ?? string.Empty));
+                clone.Name = NewName(unique);
+                parent.Value.Insert(index + 1, clone);
+                IsDirty = true;
+                return $"Duplicated field as '{unique}' at {parentPath}/Fields[{index + 1}]";
+            }
+            case "Elements":
+            {
+                var parent = ResolveProperty(exportIndex, parentPath) as ArrayPropertyData
+                    ?? throw new InvalidOperationException("Parent path is not an array or set.");
+                var clone = DeepClone(parent.Value[index]);
+                var list = parent.Value.ToList();
+                list.Insert(index + 1, clone);
+                parent.Value = list.ToArray();
+                IsDirty = true;
+                return $"Duplicated element at {parentPath}/Elements[{index + 1}]";
+            }
+            case "Entries":
+            {
+                var map = ResolveProperty(exportIndex, parentPath) as MapPropertyData
+                    ?? throw new InvalidOperationException("Parent path is not a map.");
+                var key = map.Value.Keys.ElementAt(index);
+                var value = map.Value[index];
+                map.Value.Add(DeepClone(key), DeepClone(value));
+                IsDirty = true;
+                return $"Duplicated map entry at {parentPath}/Entries[{map.Value.Count - 1}]";
+            }
+            default:
+                throw new NotSupportedException("Only properties, struct fields, array/set elements, map entries and DataTable rows can be duplicated. Duplicate the whole map entry instead of its Key or Value.");
+        }
+    }
+
+    private static PropertyData DeepClone(PropertyData property)
+    {
+        switch (property)
+        {
+            case StructPropertyData structure:
+                return new StructPropertyData((FName)structure.Name.Clone())
+                {
+                    StructType = structure.StructType is null ? null! : new FName(structure.StructType.Asset, structure.StructType.Value, structure.StructType.Number),
+                    Value = (structure.Value ?? []).Select(DeepClone).ToList(),
+                };
+            case SetPropertyData set:
+                return new SetPropertyData((FName)set.Name.Clone())
+                {
+                    ArrayType = set.ArrayType is null ? null! : new FName(set.ArrayType.Asset, set.ArrayType.Value, set.ArrayType.Number),
+                    Value = (set.Value ?? []).Select(DeepClone).ToArray(),
+                    DummyStruct = set.DummyStruct is null ? null! : (StructPropertyData)DeepClone(set.DummyStruct),
+                    ElementsToRemove = set.ElementsToRemove is null ? null! : set.ElementsToRemove.Select(DeepClone).ToArray(),
+                };
+            case ArrayPropertyData array:
+                return new ArrayPropertyData((FName)array.Name.Clone())
+                {
+                    ArrayType = array.ArrayType is null ? null! : new FName(array.ArrayType.Asset, array.ArrayType.Value, array.ArrayType.Number),
+                    Value = (array.Value ?? []).Select(DeepClone).ToArray(),
+                    DummyStruct = array.DummyStruct is null ? null! : (StructPropertyData)DeepClone(array.DummyStruct),
+                };
+            case MapPropertyData map:
+            {
+                var clone = new MapPropertyData((FName)map.Name.Clone())
+                {
+                    KeyType = map.KeyType,
+                    ValueType = map.ValueType,
+                    Value = new TMap<PropertyData, PropertyData>(),
+                    KeysToRemove = map.KeysToRemove is null ? null! : map.KeysToRemove.Select(DeepClone).ToArray(),
+                };
+                if (map.Value is not null)
+                {
+                    foreach (var key in map.Value.Keys)
+                    {
+                        clone.Value.Add(DeepClone(key), DeepClone(map.Value[key]));
+                    }
+                }
+
+                return clone;
+            }
+            default:
+                return (PropertyData)property.Clone();
+        }
+    }
+
+    public string DeleteNode(int exportIndex, string path)
+    {
+        var (tokens, lastKind, index) = ParsePathTail(path);
+        var parentPath = string.Join('/', tokens.Take(tokens.Length - 1));
+        var export = GetExport(exportIndex);
+
+        switch (lastKind)
+        {
+            case "Data":
+            {
+                var normal = export as NormalExport ?? throw new InvalidOperationException("This export has no Data list.");
+                var removed = normal.Data[index];
+                normal.Data.RemoveAt(index);
+                IsDirty = true;
+                return $"Deleted '{removed.Name}' from {path}";
+            }
+            case "Rows":
+            {
+                var table = export as DataTableExport ?? throw new InvalidOperationException("This export is not a DataTable export.");
+                var removed = table.Table.Data[index];
+                table.Table.Data.RemoveAt(index);
+                IsDirty = true;
+                return $"Deleted row '{removed.Name}' from {path}";
+            }
+            case "Fields":
+            {
+                var parent = ResolveProperty(exportIndex, parentPath) as StructPropertyData
+                    ?? throw new InvalidOperationException("Parent path is not a struct.");
+                var removed = parent.Value[index];
+                parent.Value.RemoveAt(index);
+                IsDirty = true;
+                return $"Deleted field '{removed.Name}' from {path}";
+            }
+            case "Elements":
+            {
+                var parent = ResolveProperty(exportIndex, parentPath) as ArrayPropertyData
+                    ?? throw new InvalidOperationException("Parent path is not an array or set.");
+                var list = parent.Value.ToList();
+                list.RemoveAt(index);
+                parent.Value = list.ToArray();
+                IsDirty = true;
+                return $"Deleted element at {path}";
+            }
+            case "Entries":
+            {
+                var map = ResolveProperty(exportIndex, parentPath) as MapPropertyData
+                    ?? throw new InvalidOperationException("Parent path is not a map.");
+                var key = map.Value.Keys.ElementAt(index);
+                map.Value.Remove(key);
+                IsDirty = true;
+                return $"Deleted map entry at {path}";
+            }
+            default:
+                throw new NotSupportedException("Delete the containing property, array/set element, map entry or DataTable row; individual map Key/Value rows cannot be deleted.");
+        }
+    }
+
+    // ----------------------------------------------------------------- name references / clipboard / undo
+
+    /// <summary>
+    /// Renames every FName reference in the loaded asset whose name equals <paramref name="oldName"/>.
+    /// This is the same operation as UAssetGUI "Replace all references in name map".
+    /// </summary>
+    public UAssetReplaceReferencesResult ReplaceAllReferences(string oldName, string newName)
+    {
+        var cleanOld = (oldName ?? string.Empty).Trim();
+        var cleanNew = (newName ?? string.Empty).Trim();
+        if (cleanOld.Length == 0)
+        {
+            throw new InvalidOperationException("Enter the existing name to replace. Open the NAME MAP tab to see all names in this asset.");
+        }
+
+        if (cleanNew.Length == 0)
+        {
+            throw new InvalidOperationException("Enter the new name. The name map cannot contain an empty name.");
+        }
+
+        if (string.Equals(cleanOld, cleanNew, StringComparison.Ordinal))
+        {
+            throw new InvalidOperationException($"The new name '{cleanNew}' is identical to the old name. Enter a different name.");
+        }
+
+        if (cleanNew.Length > 1024)
+        {
+            throw new InvalidOperationException($"The new name is {cleanNew.Length} characters long. FName entries above 1024 characters are not supported by Unreal Engine; choose a shorter name.");
+        }
+
+        var allNames = CollectFNames(_asset);
+        var replaced = 0;
+        foreach (var fname in allNames)
+        {
+            if (fname is null)
+            {
+                continue;
+            }
+
+            string? currentValue = null;
+            try
+            {
+                currentValue = fname.Value?.Value;
+            }
+            catch (InvalidOperationException)
+            {
+                continue;
+            }
+            catch (NullReferenceException)
+            {
+                continue;
+            }
+
+            if (!string.Equals(currentValue, cleanOld, StringComparison.Ordinal))
+            {
+                continue;
+            }
+
+            if (fname.Asset is null)
+            {
+                fname.Asset = _asset;
+            }
+
+            fname.Value = new FString(cleanNew);
+            replaced++;
+        }
+
+        if (replaced > 0)
+        {
+            IsDirty = true;
+        }
+
+        var summary = replaced > 0
+            ? $"Replaced {replaced} reference(s) to '{cleanOld}' with '{cleanNew}'. Save, then read the asset back and verify gameplay; references built at runtime from strings (for example DataTable keys kept in code) are not part of the package."
+            : $"No FName reference in this asset uses '{cleanOld}'. Nothing was changed. Check the exact spelling in the NAME MAP tab (names are case-sensitive).";
+        return new UAssetReplaceReferencesResult(cleanOld, cleanNew, replaced, summary);
+    }
+
+    public IReadOnlyList<UAssetSoftObjectPathEntry> ReadSoftObjectPaths()
+    {
+        var list = _asset.SoftObjectPathList;
+        if (list is null || list.Count == 0)
+        {
+            return [];
+        }
+
+        return list.Select((path, index) => new UAssetSoftObjectPathEntry(index, FormatSoftObjectPath(path))).ToList();
+    }
+
+    /// <summary>Read-only flattened overview of package header, name map, soft paths, imports and exports.</summary>
+    public IReadOnlyList<UAssetContainerRow> BuildContainerTree()
+    {
+        var rows = new List<UAssetContainerRow>
+        {
+            new(0, "Package", Path.GetFileName(SourceAssetPath), $"{ExportCount} export(s), {ImportCount} import(s), {NameCount} name(s)"),
+        };
+
+        foreach (var field in ReadHeaderFields())
+        {
+            rows.Add(new UAssetContainerRow(1, field.Group, field.Label, field.Value));
+        }
+
+        rows.Add(new UAssetContainerRow(0, "Map", $"Name Map ({NameCount})", ""));
+        foreach (var entry in ReadNameMap())
+        {
+            rows.Add(new UAssetContainerRow(1, "Name", entry.IndexLabel, entry.Value));
+        }
+
+        var softPaths = ReadSoftObjectPaths();
+        rows.Add(new UAssetContainerRow(0, "Map", $"Soft Object Path List ({softPaths.Count})", softPaths.Count == 0 ? "not stored for this asset" : ""));
+        foreach (var entry in softPaths)
+        {
+            rows.Add(new UAssetContainerRow(1, "SoftObjectPath", $"#{entry.Index}", entry.Path));
+        }
+
+        var imports = ReadImports();
+        rows.Add(new UAssetContainerRow(0, "Map", $"Imports ({imports.Count})", ""));
+        foreach (var entry in imports)
+        {
+            rows.Add(new UAssetContainerRow(1, "Import", $"{entry.IndexLabel} {entry.ObjectName}", $"{entry.ClassName} · {entry.Summary}"));
+        }
+
+        var exports = ReadExports();
+        rows.Add(new UAssetContainerRow(0, "Map", $"Exports ({exports.Count})", ""));
+        foreach (var entry in exports)
+        {
+            rows.Add(new UAssetContainerRow(1, "Export", $"{entry.IndexLabel} {entry.ObjectName}", $"{entry.ClassName} · {entry.Summary}"));
+        }
+
+        return rows;
+    }
+
+    /// <summary>Counts rows and columns of a DataTable export without building its full property tree.</summary>
+    public UAssetDataTableShape GetDataTableShape(int exportIndex)
+    {
+        var export = GetExport(exportIndex);
+        if (export is not DataTableExport table || table.Table?.Data is null)
+        {
+            throw new InvalidOperationException($"Export +{exportIndex + 1} '{export.ObjectName}' is not a DataTable export with rows.");
+        }
+
+        var rows = table.Table.Data;
+        var columnNames = new List<string>();
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        var maxColumns = 0;
+        foreach (var row in rows)
+        {
+            if (row.Value is null)
+            {
+                continue;
+            }
+
+            maxColumns = Math.Max(maxColumns, row.Value.Count);
+            foreach (var field in row.Value)
+            {
+                var name = field.Name?.ToString() ?? string.Empty;
+                if (name.Length > 0 && seen.Add(name))
+                {
+                    columnNames.Add(name);
+                }
+            }
+        }
+
+        return new UAssetDataTableShape(rows.Count, Math.Max(maxColumns, columnNames.Count), columnNames);
+    }
+
+    // ----------------------------------------------------------------- clipboard / undo
+
+    /// <summary>
+    /// Copies one property, DataTable row, struct field, array/set element or map entry into a
+    /// self-contained clipboard payload that can be pasted into this asset or another asset.
+    /// </summary>
+    public UAssetClipboardPayload CopyNodeToClipboard(int exportIndex, string path)
+    {
+        var export = GetExport(exportIndex);
+        var (_, lastKind, index) = ParsePathTail(path);
+        if (lastKind == "Entries")
+        {
+            var parentPath = ParentPath(path);
+            var map = ResolveProperty(exportIndex, parentPath) as MapPropertyData
+                ?? throw new InvalidOperationException($"'{path}' is not a map entry.");
+            var key = map.Value.Keys.ElementAt(index);
+            var value = map.Value[index];
+            return new UAssetClipboardPayload
+            {
+                Kind = UAssetClipboardKinds.MapEntry,
+                SourceAsset = Path.GetFileName(SourceAssetPath),
+                SourceExport = $"+{exportIndex + 1} {export.ObjectName}",
+                SourcePath = path,
+                Summary = $"map entry {index} ({key.PropertyType} -> {value.PropertyType})",
+                KeyJson = _asset.SerializeJsonObject(key, false),
+                ValueJson = _asset.SerializeJsonObject(value, false),
+            };
+        }
+
+        var property = ResolveProperty(exportIndex, path);
+        return new UAssetClipboardPayload
+        {
+            Kind = UAssetClipboardKinds.Property,
+            SourceAsset = Path.GetFileName(SourceAssetPath),
+            SourceExport = $"+{exportIndex + 1} {export.ObjectName}",
+            SourcePath = path,
+            Summary = $"{property.PropertyType} property '{property.Name}'",
+            PropertyJson = _asset.SerializeJsonObject(property, false),
+        };
+    }
+
+    public static string SerializeClipboard(UAssetClipboardPayload payload) =>
+        UAssetClipboardCodec.SerializeClipboard(payload);
+
+    public static UAssetClipboardPayload ParseClipboard(string? clipboardText) =>
+        UAssetClipboardCodec.ParseClipboard(clipboardText);
+
+    /// <summary>
+    /// Pastes a clipboard payload. An empty <paramref name="targetPath"/> appends to the export root
+    /// (Data list or DataTable rows); a struct/row appends a field, an array/set appends an element
+    /// and a map appends an entry. The returned message ends with " at &lt;path&gt;" so callers can
+    /// select the new row.
+    /// </summary>
+    public string PasteClipboard(int exportIndex, string? targetPath, UAssetClipboardPayload payload)
+    {
+        if (payload is null)
+        {
+            throw new InvalidOperationException("Nothing is on the clipboard. Copy a property, row, element or map entry first.");
+        }
+
+        var export = GetExport(exportIndex);
+        var target = (targetPath ?? string.Empty).Trim();
+        if (target.Length > 0)
+        {
+            var entryMatch = Regex.Match(target, @"^(.*)/Entries\[\d+\]$");
+            if (entryMatch.Success)
+            {
+                target = entryMatch.Groups[1].Value;
+            }
+        }
+
+        if (target.Length == 0)
+        {
+            if (payload.Kind != UAssetClipboardKinds.Property)
+            {
+                throw new InvalidOperationException(
+                    "Select a map to paste a map entry. Select a struct, DataTable row, array or set to paste a normal property.");
+            }
+
+            var rootProperty = DeserializeClipboardProperty(payload.PropertyJson, "property");
+            AdoptImportedNames(rootProperty);
+            if (export is DataTableExport table && table.Table?.Data is not null)
+            {
+                if (rootProperty is not StructPropertyData rowStruct)
+                {
+                    throw new InvalidOperationException(
+                        "The root of a DataTable export holds rows (structs). Copy a DataTable row, or select a row/struct/array/map in the target asset and paste this property there. Nothing was changed.");
+                }
+
+                var baseName = rootProperty.Name?.ToString() ?? "Row";
+                var unique = MakeUniqueName(baseName, table.Table.Data.Select(row => row.Name?.ToString() ?? string.Empty));
+                rowStruct.Name = NewName(unique);
+                table.Table.Data.Add(rowStruct);
+                IsDirty = true;
+                return $"Pasted row '{unique}' from clipboard at Rows[{table.Table.Data.Count - 1}]";
+            }
+
+            if (export is NormalExport normal)
+            {
+                var baseName = rootProperty.Name?.ToString() ?? "Property";
+                var unique = MakeUniqueName(baseName, normal.Data.Select(item => item.Name?.ToString() ?? string.Empty));
+                rootProperty.Name = NewName(unique);
+                normal.Data.Add(rootProperty);
+                IsDirty = true;
+                return $"Pasted property '{unique}' from clipboard at Data[{normal.Data.Count - 1}]";
+            }
+
+            throw new InvalidOperationException(
+                $"Export +{exportIndex + 1} '{export.ObjectName}' ({export.GetType().Name}) has no editable property list. Select an export with Data or DataTable rows.");
+        }
+
+        var container = ResolveProperty(exportIndex, target);
+        switch (container)
+        {
+            case StructPropertyData structure:
+            {
+                if (payload.Kind != UAssetClipboardKinds.Property)
+                {
+                    throw new InvalidOperationException("A map entry can only be pasted into a map. Copy a normal property instead.");
+                }
+
+                var imported = DeserializeClipboardProperty(payload.PropertyJson, "property");
+                AdoptImportedNames(imported);
+                var baseName = imported.Name?.ToString() ?? "Field";
+                var unique = MakeUniqueName(baseName, structure.Value.Select(field => field.Name?.ToString() ?? string.Empty));
+                imported.Name = NewName(unique);
+                structure.Value.Add(imported);
+                IsDirty = true;
+                return $"Pasted field '{unique}' from clipboard at {target}/Fields[{structure.Value.Count - 1}]";
+            }
+            case ArrayPropertyData array:
+            {
+                if (payload.Kind != UAssetClipboardKinds.Property)
+                {
+                    throw new InvalidOperationException("A map entry can only be pasted into a map. Copy a normal property instead.");
+                }
+
+                var imported = DeserializeClipboardProperty(payload.PropertyJson, "element");
+                AdoptImportedNames(imported);
+                var list = array.Value.ToList();
+                list.Add(imported);
+                array.Value = list.ToArray();
+                IsDirty = true;
+                return $"Pasted element '{imported.Name}' from clipboard at {target}/Elements[{list.Count - 1}]";
+            }
+            case MapPropertyData map:
+            {
+                if (payload.Kind != UAssetClipboardKinds.MapEntry)
+                {
+                    throw new InvalidOperationException(
+                        "Paste into a map needs a copied map entry. Select an entry row in the source asset and copy it, or select a struct, DataTable row, array or set for a normal property.");
+                }
+
+                var key = DeserializeClipboardProperty(payload.KeyJson, "map key");
+                var value = DeserializeClipboardProperty(payload.ValueJson, "map value");
+                AdoptImportedNames(key);
+                AdoptImportedNames(value);
+                map.Value.Add(key, value);
+                IsDirty = true;
+                return $"Pasted map entry from clipboard at {target}/Entries[{map.Value.Count - 1}]";
+            }
+            default:
+                throw new InvalidOperationException(
+                    $"'{target}' is a {container.PropertyType} leaf, not a container. Select a struct, DataTable row, array, set or map to paste into.");
+        }
+    }
+
+    private PropertyData DeserializeClipboardProperty(string? json, string label)
+    {
+        if (string.IsNullOrWhiteSpace(json))
+        {
+            throw new InvalidOperationException($"The clipboard entry has no {label} data. Copy it again inside Onyx Studio.");
+        }
+
+        try
+        {
+            var property = _asset.DeserializeJsonObject<PropertyData>(json);
+            if (property is null)
+            {
+                throw new InvalidOperationException("Deserialization returned no property.");
+            }
+
+            return property;
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException and not OutOfMemoryException)
+        {
+            throw new InvalidOperationException(
+                $"The clipboard {label} could not be read for this asset: {exception.Message} Copy the entry again in Onyx Studio.",
+                exception);
+        }
+    }
+
+    private void AdoptImportedNames(PropertyData imported)
+    {
+        foreach (var fname in CollectFNames(imported))
+        {
+            if (fname is null)
+            {
+                continue;
+            }
+
+            string? value;
+            try
+            {
+                value = fname.Value?.Value;
+            }
+            catch (InvalidOperationException)
+            {
+                continue;
+            }
+            catch (NullReferenceException)
+            {
+                continue;
+            }
+
+            if (string.IsNullOrEmpty(value))
+            {
+                continue;
+            }
+
+            try
+            {
+                if (fname.IsDummy || fname.Asset != _asset)
+                {
+                    fname.Asset = _asset;
+                    fname.Value = new FString(value);
+                }
+                else
+                {
+                    _asset.AddNameReference(new FString(value));
+                }
+            }
+            catch (ArgumentException)
+            {
+            }
+            catch (InvalidOperationException)
+            {
+            }
+        }
+    }
+
+    /// <summary>
+    /// Collects every FName reachable from a root object. Unlike a plain reflection walk this
+    /// skips properties whose getters are unsupported (for example indexers or write-only helpers),
+    /// stops at FName/FString/primitives and guards against cycles, so it also works for assets
+    /// with new/raw property types.
+    /// </summary>
+    private static List<FName> CollectFNames(object? root)
+    {
+        var found = new List<FName>();
+        var visited = new HashSet<object>(ReferenceEqualityComparer.Instance);
+
+        void Visit(object? value)
+        {
+            if (value is null)
+            {
+                return;
+            }
+
+            if (value is FName name)
+            {
+                found.Add(name);
+                return;
+            }
+
+            var type = value.GetType();
+            if (type.IsPrimitive || type.IsEnum || value is string or decimal or FString or Type)
+            {
+                return;
+            }
+
+            if (value is IEnumerable enumerable)
+            {
+                if (!visited.Add(value))
+                {
+                    return;
+                }
+
+                try
+                {
+                    foreach (var item in enumerable)
+                    {
+                        Visit(item);
+                    }
+                }
+                catch (NotSupportedException)
+                {
+                }
+                catch (InvalidOperationException)
+                {
+                }
+
+                return;
+            }
+
+            if (!type.IsValueType && !visited.Add(value))
+            {
+                return;
+            }
+
+            foreach (var property in type.GetProperties(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic))
+            {
+                if (property.GetIndexParameters().Length > 0)
+                {
+                    continue;
+                }
+
+                if (value is PropertyData && property.Name is "PropertyType" or "HasCustomStructSerialization")
+                {
+                    continue;
+                }
+
+                try
+                {
+                    Visit(property.GetValue(value));
+                }
+                catch (Exception exception) when (exception is TargetInvocationException or NotSupportedException or InvalidOperationException or ArgumentException)
+                {
+                }
+            }
+
+            foreach (var field in type.GetFields(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic))
+            {
+                try
+                {
+                    Visit(field.GetValue(value));
+                }
+                catch (Exception exception) when (exception is TargetInvocationException or NotSupportedException or InvalidOperationException or ArgumentException)
+                {
+                }
+            }
+        }
+
+        Visit(root);
+        return found;
+    }
+
+    private static string ParentPath(string path)
+    {
+        var slash = path.LastIndexOf('/');
+        return slash > 0 ? path[..slash] : string.Empty;
+    }
+
+    /// <summary>Captures the complete asset state as JSON for the undo/redo history.</summary>
+    public UAssetUndoSnapshot CaptureUndoSnapshot(string description)
+    {
+        EnsureSerializationNames(_asset);
+        var json = _asset.SerializeJson(false);
+        return new UAssetUndoSnapshot(json, IsDirty, (description ?? string.Empty).Trim());
+    }
+
+    /// <summary>
+    /// Captures the undo state before an edit. Simple leaf edits (a field, array element or top-level
+    /// property value) store only that one property as a delta snapshot, which keeps undo history
+    /// fast and small for large DataTables; everything else falls back to a full asset snapshot.
+    /// </summary>
+    public UAssetUndoSnapshot CaptureEditUndoSnapshot(int exportIndex, string? path, string description)
+    {
+        var clean = (description ?? string.Empty).Trim();
+        if (!string.IsNullOrWhiteSpace(path) && TryCapturePropertyDelta(exportIndex, path, out var deltaJson))
+        {
+            return new UAssetUndoSnapshot(deltaJson, IsDirty, clean, exportIndex, path);
+        }
+
+        return CaptureUndoSnapshot(description);
+    }
+
+    private bool TryCapturePropertyDelta(int exportIndex, string path, out string json)
+    {
+        json = string.Empty;
+        try
+        {
+            var tokens = path.Split('/', StringSplitOptions.RemoveEmptyEntries);
+            if (tokens.Length == 0)
+            {
+                return false;
+            }
+
+            var last = tokens[^1];
+            var supported = tokens.Length == 1
+                ? TryParseIndexedToken(last, out var rootKind, out _) && rootKind is "Data"
+                : TryParseIndexedToken(last, out var leafKind, out _) && leafKind is "Fields" or "Elements";
+            if (!supported)
+            {
+                return false;
+            }
+
+            EnsureSerializationNames(_asset);
+            var property = ResolveProperty(exportIndex, path);
+            json = _asset.SerializeJsonObject(property, false);
+            return !string.IsNullOrWhiteSpace(json);
+        }
+        catch (Exception exception) when (exception is not OutOfMemoryException)
+        {
+            return false;
+        }
+    }
+
+    private void ReplaceLeafProperty(int exportIndex, string path, PropertyData replacement)
+    {
+        var tokens = path.Split('/', StringSplitOptions.RemoveEmptyEntries);
+        if (tokens.Length == 0)
+        {
+            throw new InvalidDataException($"The undo delta path '{path}' is empty. Nothing was restored.");
+        }
+
+        var export = GetExport(exportIndex);
+        if (tokens.Length == 1)
+        {
+            if (!TryParseIndexedToken(tokens[0], out var rootKind, out var rootIndex))
+            {
+                throw new InvalidDataException($"The undo delta path '{path}' is not a property path. Nothing was restored.");
+            }
+
+            if (rootKind == "Data" && export is NormalExport normal && normal.Data is not null && rootIndex >= 0 && rootIndex < normal.Data.Count)
+            {
+                normal.Data[rootIndex] = replacement;
+                return;
+            }
+
+            if (rootKind == "Rows" && export is DataTableExport table && table.Table?.Data is not null && rootIndex >= 0 && rootIndex < table.Table.Data.Count)
+            {
+                if (replacement is not StructPropertyData row)
+                {
+                    throw new InvalidDataException($"The undo delta for '{path}' is not a DataTable row. Nothing was restored.");
+                }
+
+                table.Table.Data[rootIndex] = row;
+                return;
+            }
+
+            throw new InvalidDataException($"The undo delta path '{path}' no longer exists in this asset. Nothing was restored.");
+        }
+
+        var last = tokens[^1];
+        if (!TryParseIndexedToken(last, out var kind, out var index))
+        {
+            throw new InvalidDataException($"The undo delta path '{path}' does not point to an editable leaf property. Nothing was restored.");
+        }
+
+        var parentPath = string.Join('/', tokens[..^1]);
+        var parent = ResolveProperty(exportIndex, parentPath);
+        if (kind == "Fields" && parent is StructPropertyData structure && structure.Value is not null)
+        {
+            if (index < 0 || index >= structure.Value.Count)
+            {
+                throw new InvalidDataException($"The undo delta path '{path}' no longer exists (field index {index}). Nothing was restored.");
+            }
+
+            structure.Value[index] = replacement;
+            return;
+        }
+
+        if (kind == "Elements" && parent is ArrayPropertyData array && array.Value is not null)
+        {
+            if (index < 0 || index >= array.Value.Length)
+            {
+                throw new InvalidDataException($"The undo delta path '{path}' no longer exists (element index {index}). Nothing was restored.");
+            }
+
+            array.Value[index] = replacement;
+            return;
+        }
+
+        throw new InvalidDataException($"The undo delta path '{path}' no longer matches the property tree. Nothing was restored.");
+    }
+
+    /// <summary>Restores an undo/redo snapshot into the live workbench.</summary>
+    public string RestoreUndoSnapshot(UAssetUndoSnapshot snapshot)
+    {
+        if (snapshot is null || string.IsNullOrWhiteSpace(snapshot.Json))
+        {
+            throw new InvalidOperationException("The undo snapshot is empty. Nothing was restored.");
+        }
+
+        if (snapshot.IsDelta)
+        {
+            try
+            {
+                var replacement = DeserializeClipboardProperty(snapshot.Json, "undo property");
+                AdoptImportedNames(replacement);
+                ReplaceLeafProperty(snapshot.DeltaExportIndex!.Value, snapshot.DeltaPath!, replacement);
+                IsDirty = snapshot.IsDirty;
+                var deltaLabel = string.IsNullOrWhiteSpace(snapshot.Description) ? "previous value" : snapshot.Description;
+                return $"Restored {deltaLabel} at {snapshot.DeltaPath} (delta undo, export +{snapshot.DeltaExportIndex + 1}). Save the asset to write this state.";
+            }
+            catch (Exception exception) when (exception is not OperationCanceledException and not OutOfMemoryException)
+            {
+                throw new InvalidDataException(
+                    $"The undo delta could not be restored: {exception.Message} Save your work as a copy and reopen the asset if this repeats.", exception);
+            }
+        }
+
+        UAsset restored;
+        try
+        {
+            restored = UAsset.DeserializeJson(snapshot.Json);
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException and not OutOfMemoryException)
+        {
+            throw new InvalidDataException(
+                $"The undo snapshot could not be restored: {exception.Message} Save your work as a copy and reopen the asset if this repeats.", exception);
+        }
+
+        if (restored is null)
+        {
+            throw new InvalidDataException("The undo snapshot produced no asset. Nothing was restored.");
+        }
+
+        restored.FilePath = SourceAssetPath;
+        restored.Mappings = _mappings;
+        restored.UseSeparateBulkDataFiles = _asset.UseSeparateBulkDataFiles;
+        ApplyMapStructTypeOverrides(restored, _mapStructTypeOverrides);
+        _asset = restored;
+        IsDirty = snapshot.IsDirty;
+        var label = string.IsNullOrWhiteSpace(snapshot.Description) ? "previous state" : snapshot.Description;
+        return $"Restored {label} ({ExportCount} export(s)). Save the asset to write this state.";
+    }
+
+    // ----------------------------------------------------------------- JSON / binary
+
+    public string GetJson(bool formatted = true)
+    {
+        EnsureSerializationNames(_asset);
+        return _asset.SerializeJson(formatted);
+    }
+
+    public UAssetJsonExportResult ExportJson(string outputJsonPath, bool formatted = true)
+    {
+        if (string.IsNullOrWhiteSpace(outputJsonPath))
+        {
+            throw new InvalidOperationException("Choose an output .json path.");
+        }
+
+        var full = Path.GetFullPath(outputJsonPath.Trim().Trim('"'));
+        if (!full.EndsWith(".json", StringComparison.OrdinalIgnoreCase))
+        {
+            full += ".json";
+        }
+
+        GuardNotSource(full, "JSON");
+        var parent = Path.GetDirectoryName(full)!;
+        Directory.CreateDirectory(parent);
+        var json = GetJson(formatted);
+        File.WriteAllText(full, json, new UTF8Encoding(false));
+        var bytes = new FileInfo(full).Length;
+        LastSavedPath = full;
+        return new UAssetJsonExportResult(full, bytes, Sha256OfFile(full),
+            $"Exported JSON ({ExportCount} export(s), {bytes} bytes): {full}");
+    }
+
+    public UAssetBinarySaveResult SaveBinary(string outputAssetPath, bool splitExports = true, bool overwrite = false)
+    {
+        if (string.IsNullOrWhiteSpace(outputAssetPath))
+        {
+            throw new InvalidOperationException("Choose an output .uasset path.");
+        }
+
+        var full = Path.GetFullPath(outputAssetPath.Trim().Trim('"'));
+        if (full.EndsWith(".uexp", StringComparison.OrdinalIgnoreCase))
+        {
+            throw new InvalidOperationException("Save the asset as .uasset. UAssetAPI writes the matching .uexp itself when split export is enabled.");
+        }
+
+        if (!full.EndsWith(".uasset", StringComparison.OrdinalIgnoreCase))
+        {
+            full += ".uasset";
+        }
+
+        GuardNotSource(full, "binary asset");
+        var uexp = Path.ChangeExtension(full, ".uexp");
+        var ubulk = Path.ChangeExtension(full, ".ubulk");
+        var uptnl = Path.ChangeExtension(full, ".uptnl");
+        var candidates = new[] { full, uexp, ubulk, uptnl }.Where(File.Exists).ToList();
+        if (candidates.Count > 0 && !overwrite)
+        {
+            throw new InvalidOperationException(
+                $"Output already exists ({string.Join(", ", candidates.Select(Path.GetFileName))}). Choose a new path so existing files are never overwritten, or enable overwrite for your own output copy. Nothing was written.");
+        }
+
+        Directory.CreateDirectory(Path.GetDirectoryName(full)!);
+        var stagingDir = Path.Combine(Path.GetTempPath(), "onyxstudio-uasset-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(stagingDir);
+        var stagedFull = Path.Combine(stagingDir, Path.GetFileName(full));
+        try
+        {
+            EnsureSerializationNames(_asset);
+            _asset.UseSeparateBulkDataFiles = splitExports;
+            try
+            {
+                _asset.Write(stagedFull);
+            }
+            catch (Exception exception) when (exception is not OperationCanceledException and not OutOfMemoryException)
+            {
+                throw new InvalidDataException(
+                    $"UAssetAPI could not write '{Path.GetFileName(full)}' ({UAssetEngineVersions.Label(DetectedEngineVersion)}, split={splitExports}): {exception.Message}",
+                    exception);
+            }
+
+            if (!File.Exists(stagedFull) || new FileInfo(stagedFull).Length == 0)
+            {
+                throw new InvalidDataException("UAssetAPI did not create a non-empty .uasset file.");
+            }
+
+            var stagedUexp = Path.ChangeExtension(stagedFull, ".uexp");
+            if (splitExports && (!File.Exists(stagedUexp) || new FileInfo(stagedUexp).Length == 0))
+            {
+                throw new InvalidDataException("Split save did not create a non-empty .uexp file.");
+            }
+
+            try
+            {
+                Open(stagedFull, _requestedEngine, _mappingsPath);
+            }
+            catch (Exception exception) when (exception is not OperationCanceledException and not OutOfMemoryException)
+            {
+                throw new InvalidDataException(
+                    $"Saved files could not be read back: {exception.Message}", exception);
+            }
+
+            CommitStagedAsset(stagingDir, full, overwrite);
+        }
+        finally
+        {
+            TryDeleteDirectory(stagingDir);
+        }
+
+        var outputs = new[] { full, uexp, ubulk, uptnl }.Where(File.Exists).ToList();
+        IsDirty = false;
+        LastSavedPath = full;
+        var assetBytes = new FileInfo(full).Length;
+        var totalBytes = outputs.Sum(file => new FileInfo(file).Length);
+        return new UAssetBinarySaveResult(full, splitExports, outputs, assetBytes, totalBytes, Sha256OfFile(full),
+            $"Saved {Path.GetFileName(full)} ({(splitExports ? "split .uasset + .uexp" : "single .uasset")}, engine {UAssetEngineVersions.Label(DetectedEngineVersion)}, " +
+            $"{ExportCount} export(s)): {string.Join(", ", outputs.Select(Path.GetFileName))}. Source untouched; read-back check passed.");
+    }
+
+    public static UAssetJsonImportResult ImportJson(string jsonPath, string outputAssetPath, bool splitExports = true, bool overwrite = false)
+    {
+        if (string.IsNullOrWhiteSpace(jsonPath))
+        {
+            throw new InvalidOperationException("Choose a .json file to import.");
+        }
+
+        var fullJson = Path.GetFullPath(jsonPath.Trim().Trim('"'));
+        if (!File.Exists(fullJson))
+        {
+            throw new FileNotFoundException($"JSON file not found: {fullJson}", fullJson);
+        }
+
+        if (string.IsNullOrWhiteSpace(outputAssetPath))
+        {
+            throw new InvalidOperationException("Choose an output .uasset path.");
+        }
+
+        var fullOutput = Path.GetFullPath(outputAssetPath.Trim().Trim('"'));
+        if (fullOutput.EndsWith(".uexp", StringComparison.OrdinalIgnoreCase))
+        {
+            throw new InvalidOperationException("Import the JSON to a .uasset path; the matching .uexp is written automatically in split mode.");
+        }
+
+        if (!fullOutput.EndsWith(".uasset", StringComparison.OrdinalIgnoreCase))
+        {
+            fullOutput += ".uasset";
+        }
+
+        if (string.Equals(fullOutput, fullJson, StringComparison.OrdinalIgnoreCase))
+        {
+            throw new InvalidOperationException("Output asset path equals the JSON input path. Nothing was written.");
+        }
+
+        UAsset asset;
+        try
+        {
+            asset = UAsset.DeserializeJson(File.ReadAllText(fullJson));
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException and not OutOfMemoryException)
+        {
+            throw new InvalidDataException($"JSON import failed: {exception.Message}", exception);
+        }
+
+        if (asset.Exports is null || asset.Exports.Count == 0)
+        {
+            throw new InvalidDataException($"'{Path.GetFileName(fullJson)}' contains no UAsset exports.");
+        }
+
+        var uexp = Path.ChangeExtension(fullOutput, ".uexp");
+        var outputsCandidates = new[] { fullOutput, uexp, Path.ChangeExtension(fullOutput, ".ubulk"), Path.ChangeExtension(fullOutput, ".uptnl") };
+        var existing = outputsCandidates.Where(File.Exists).ToList();
+        if (existing.Count > 0 && !overwrite)
+        {
+            throw new InvalidOperationException(
+                $"Output already exists ({string.Join(", ", existing.Select(Path.GetFileName))}). Choose a new output path or overwrite your own copy. Nothing was written.");
+        }
+
+        Directory.CreateDirectory(Path.GetDirectoryName(fullOutput)!);
+        var stagingDir = Path.Combine(Path.GetTempPath(), "onyxstudio-uasset-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(stagingDir);
+        var stagedOutput = Path.Combine(stagingDir, Path.GetFileName(fullOutput));
+        try
+        {
+            EnsureSerializationNames(asset);
+            asset.UseSeparateBulkDataFiles = splitExports;
+            try
+            {
+                asset.Write(stagedOutput);
+            }
+            catch (Exception exception) when (exception is not OperationCanceledException and not OutOfMemoryException)
+            {
+                throw new InvalidDataException(
+                    $"UAssetAPI could not write '{Path.GetFileName(fullOutput)}' from JSON: {exception.Message}", exception);
+            }
+
+            if (!File.Exists(stagedOutput) || new FileInfo(stagedOutput).Length == 0)
+            {
+                throw new InvalidDataException("UAssetAPI did not create a non-empty .uasset file from the JSON.");
+            }
+
+            var stagedUexp = Path.ChangeExtension(stagedOutput, ".uexp");
+            if (splitExports && (!File.Exists(stagedUexp) || new FileInfo(stagedUexp).Length == 0))
+            {
+                throw new InvalidDataException("Split JSON import did not create a non-empty .uexp file.");
+            }
+
+            try
+            {
+                Open(stagedOutput, EngineVersion.UNKNOWN);
+            }
+            catch (Exception exception) when (exception is not OperationCanceledException and not OutOfMemoryException)
+            {
+                throw new InvalidDataException($"Imported asset could not be read back: {exception.Message}", exception);
+            }
+
+            CommitStagedAsset(stagingDir, fullOutput, overwrite);
+        }
+        finally
+        {
+            TryDeleteDirectory(stagingDir);
+        }
+
+        var outputs = outputsCandidates.Where(File.Exists).ToList();
+        var bytes = new FileInfo(fullOutput).Length;
+        return new UAssetJsonImportResult(fullJson, fullOutput, splitExports, outputs, bytes,
+            $"Imported JSON to {Path.GetFileName(fullOutput)} ({(splitExports ? "split .uasset + .uexp" : "single .uasset")}, {asset.Exports.Count} export(s)): {string.Join(", ", outputs.Select(Path.GetFileName))}. Read-back check passed.");
+    }
+
+    private static void CommitStagedAsset(string stagingDirectory, string finalAssetPath, bool overwrite)
+    {
+        var finalDirectory = Path.GetDirectoryName(finalAssetPath)!;
+        Directory.CreateDirectory(finalDirectory);
+        var candidates = new[]
+        {
+            finalAssetPath,
+            Path.ChangeExtension(finalAssetPath, ".uexp"),
+            Path.ChangeExtension(finalAssetPath, ".ubulk"),
+            Path.ChangeExtension(finalAssetPath, ".uptnl"),
+        };
+        var existing = candidates.Where(File.Exists).ToList();
+        if (existing.Count > 0 && !overwrite)
+        {
+            throw new InvalidOperationException(
+                $"Output already exists ({string.Join(", ", existing.Select(Path.GetFileName))}). Choose a new path so existing files are never overwritten, or enable overwrite for your own output copy. Nothing was written.");
+        }
+
+        foreach (var stale in existing)
+        {
+            File.Delete(stale);
+        }
+
+        foreach (var staged in Directory.GetFiles(stagingDirectory))
+        {
+            File.Move(staged, Path.Combine(finalDirectory, Path.GetFileName(staged)), overwrite: true);
+        }
+    }
+
+    private static void TryDeleteDirectory(string directory)
+    {
+        try
+        {
+            if (Directory.Exists(directory))
+            {
+                Directory.Delete(directory, recursive: true);
+            }
+        }
+        catch (IOException)
+        {
+        }
+        catch (UnauthorizedAccessException)
+        {
+        }
+    }
+
+    /// <summary>
+    /// UAssetAPI writes property type tags as FName values and refuses to add names while it
+    /// serializes. Newly created properties therefore register their type names (and nested
+    /// struct/array/map type names) in the name map before the binary write starts.
+    /// </summary>
+    private static void EnsureSerializationNames(UAsset asset)
+    {
+        void Add(string? value)
+        {
+            if (string.IsNullOrWhiteSpace(value) || value == "None" || value == "null")
+            {
+                return;
+            }
+
+            try
+            {
+                asset.AddNameReference(new FString(value));
+            }
+            catch (ArgumentException)
+            {
+                // Names that cannot be stored (for example empty after trimming) stay as they are.
+            }
+        }
+
+        void AddFName(FName? fname)
+        {
+            if (fname is null)
+            {
+                return;
+            }
+
+            try
+            {
+                Add(fname.Value?.ToString());
+            }
+            catch (InvalidOperationException)
+            {
+            }
+
+            Add(fname.ToString());
+        }
+
+        void Visit(PropertyData? property)
+        {
+            if (property is null)
+            {
+                return;
+            }
+
+            Add(property.PropertyType?.ToString());
+            switch (property)
+            {
+                case StructPropertyData structure:
+                    Add(structure.StructType?.ToString());
+                    foreach (var field in structure.Value ?? [])
+                    {
+                        Visit(field);
+                    }
+                    break;
+                case ArrayPropertyData array:
+                    Add(array.ArrayType?.ToString());
+                    foreach (var element in array.Value ?? [])
+                    {
+                        Visit(element);
+                    }
+                    if (array.DummyStruct is not null)
+                    {
+                        Visit(array.DummyStruct);
+                    }
+                    if (array is SetPropertyData set)
+                    {
+                        foreach (var removed in set.ElementsToRemove ?? [])
+                        {
+                            Visit(removed);
+                        }
+                    }
+                    break;
+                case MapPropertyData map:
+                    Add(map.KeyType?.ToString());
+                    Add(map.ValueType?.ToString());
+                    if (map.Value is not null)
+                    {
+                        foreach (var key in map.Value.Keys)
+                        {
+                            Visit(key);
+                            Visit(map.Value[key]);
+                        }
+                    }
+                    foreach (var removed in map.KeysToRemove ?? [])
+                    {
+                        Visit(removed);
+                    }
+                    break;
+                case BytePropertyData byteData:
+                    Add(byteData.EnumType?.ToString());
+                    Add(byteData.EnumValue?.ToString());
+                    break;
+                case EnumPropertyData enumData:
+                    Add(enumData.EnumType?.ToString());
+                    break;
+                case GameplayTagContainerPropertyData tags:
+                    foreach (var tag in tags.Value ?? [])
+                    {
+                        Add(tag?.ToString());
+                    }
+                    break;
+                case NamePropertyData nameData:
+                    AddFName(nameData.Value);
+                    break;
+                case TextPropertyData textData:
+                    Add(textData.TableId?.ToString());
+                    Add(textData.Namespace?.ToString());
+                    break;
+            }
+        }
+
+        if (asset.Exports is null)
+        {
+            return;
+        }
+
+        foreach (var export in asset.Exports)
+        {
+            if (export is DataTableExport table && table.Table?.Data is not null)
+            {
+                foreach (var row in table.Table.Data)
+                {
+                    AddFName(row.Name);
+                    Visit(row);
+                }
+            }
+
+            if (export is NormalExport normal && normal.Data is not null)
+            {
+                foreach (var property in normal.Data)
+                {
+                    Visit(property);
+                }
+            }
+        }
+    }
+
+    // ----------------------------------------------------------------- DataTable bulk tools
+
+    public UAssetDataTableDocument ReadDataTableDocument(int exportIndex) =>
+        UAssetDataTableTools.ReadDocument(this, exportIndex);
+
+    public UAssetDataTableValidationResult ValidateDataTable(int exportIndex) =>
+        UAssetDataTableTools.Validate(this, exportIndex);
+
+    public UAssetDataTableExportResult ExportDataTableCsv(int exportIndex, string outputPath, bool overwrite = false) =>
+        UAssetDataTableTools.ExportCsvFile(this, exportIndex, outputPath, overwrite);
+
+    public UAssetDataTableExportResult ExportDataTableJson(int exportIndex, string outputPath, bool overwrite = false) =>
+        UAssetDataTableTools.ExportJsonFile(this, exportIndex, outputPath, overwrite);
+
+    public UAssetDataTableImportResult ImportDataTableCsv(int exportIndex, string csvText, UAssetDataTableImportOptions? options = null)
+    {
+        var result = UAssetDataTableTools.ImportCsv(this, exportIndex, csvText, options);
+        MarkDirtyAfterImport(result);
+        return result;
+    }
+
+    public UAssetDataTableImportResult ImportDataTableCsvFile(int exportIndex, string inputPath, UAssetDataTableImportOptions? options = null)
+    {
+        var result = UAssetDataTableTools.ImportCsvFile(this, exportIndex, inputPath, options);
+        MarkDirtyAfterImport(result);
+        return result;
+    }
+
+    public UAssetDataTableImportResult ImportDataTableJson(int exportIndex, string jsonText, UAssetDataTableImportOptions? options = null)
+    {
+        var result = UAssetDataTableTools.ImportJson(this, exportIndex, jsonText, options);
+        MarkDirtyAfterImport(result);
+        return result;
+    }
+
+    public UAssetDataTableImportResult ImportDataTableJsonFile(int exportIndex, string inputPath, UAssetDataTableImportOptions? options = null)
+    {
+        var result = UAssetDataTableTools.ImportJsonFile(this, exportIndex, inputPath, options);
+        MarkDirtyAfterImport(result);
+        return result;
+    }
+
+    public string RenameDataTableColumn(int exportIndex, string oldName, string newName)
+    {
+        var message = UAssetDataTableTools.RenameColumn(this, exportIndex, oldName, newName);
+        IsDirty = true;
+        return message;
+    }
+
+    public string DeleteDataTableColumn(int exportIndex, string name)
+    {
+        var message = UAssetDataTableTools.DeleteColumn(this, exportIndex, name);
+        IsDirty = true;
+        return message;
+    }
+
+    public string RenameDataTableRow(int exportIndex, string oldRowName, string newRowName)
+    {
+        var message = UAssetDataTableTools.RenameRow(this, exportIndex, oldRowName, newRowName);
+        IsDirty = true;
+        return message;
+    }
+
+    public string DuplicateDataTableRow(int exportIndex, string rowName, string? newRowName = null) =>
+        UAssetDataTableTools.DuplicateRow(this, exportIndex, rowName, newRowName);
+
+    private void MarkDirtyAfterImport(UAssetDataTableImportResult result)
+    {
+        if (result.RowsUpdated + result.RowsAdded + result.ColumnsAdded > 0)
+        {
+            IsDirty = true;
+        }
+    }
+
+    /// <summary>Compares this asset with another opened asset.</summary>
+    public UAssetDiffResult CompareWith(UAssetWorkbench other, bool changedOnly = false, string? filter = null) =>
+        UAssetDiffService.Compare(this, other, changedOnly, filter);
+
+    private void GuardNotSource(string fullOutput, string what)
+    {
+        var protectedPaths = new List<string> { SourceAssetPath };
+        if (SourceUexpPath is not null)
+        {
+            protectedPaths.Add(SourceUexpPath);
+        }
+
+        foreach (var extension in new[] { ".uexp", ".ubulk", ".uptnl", ".json" })
+        {
+            protectedPaths.Add(Path.ChangeExtension(SourceAssetPath, extension));
+        }
+
+        if (protectedPaths.Any(path => string.Equals(Path.GetFullPath(path), fullOutput, StringComparison.OrdinalIgnoreCase)))
+        {
+            throw new InvalidOperationException(
+                $"Refusing to overwrite the source file with the {what} export. Choose another output path; the loaded asset stays untouched on disk.");
+        }
+    }
+
+    // ----------------------------------------------------------------- helpers
+
+    private Export GetExport(int exportIndex)
+    {
+        var exports = _asset.Exports;
+        if (exports is null || exportIndex < 0 || exportIndex >= exports.Count)
+        {
+            throw new ArgumentOutOfRangeException(nameof(exportIndex), $"Export {exportIndex} does not exist (exports: {exports?.Count ?? 0}).");
+        }
+
+        return exports[exportIndex];
+    }
+
+    private PropertyData ResolveProperty(int exportIndex, string path)
+    {
+        if (string.IsNullOrWhiteSpace(path))
+        {
+            throw new InvalidOperationException("No property path was given.");
+        }
+
+        if (!TryParseIndexedToken(path.Split('/', 2)[0], out var rootKind, out var rootIndex))
+        {
+            throw new InvalidOperationException($"'{path}' does not point to a property.");
+        }
+
+        var export = GetExport(exportIndex);
+        PropertyData current;
+        switch (rootKind)
+        {
+            case "Data":
+                var normal = export as NormalExport ?? throw new InvalidOperationException("This export has no property Data list.");
+                current = normal.Data[rootIndex];
+                break;
+            case "Rows":
+                var table = export as DataTableExport ?? throw new InvalidOperationException("This export is not a DataTable export.");
+                current = table.Table.Data[rootIndex];
+                break;
+            default:
+                throw new InvalidOperationException($"'{rootKind}' is not an editable property list.");
+        }
+
+        var tokens = path.Split('/', StringSplitOptions.RemoveEmptyEntries);
+        for (var i = 1; i < tokens.Length; i++)
+        {
+            var token = tokens[i];
+            if (TryParseIndexedToken(token, out var kind, out var index))
+            {
+                switch (kind)
+                {
+                    case "Fields":
+                    {
+                        var fields = AsStruct(current, token).Value;
+                        if (index < 0 || index >= fields.Count)
+                        {
+                            throw new ArgumentOutOfRangeException(nameof(path), $"Struct field index {index} does not exist in '{path}'.");
+                        }
+
+                        current = fields[index];
+                        break;
+                    }
+                    case "Elements":
+                    {
+                        var elements = AsArray(current, token).Value;
+                        if (index < 0 || index >= elements.Length)
+                        {
+                            throw new ArgumentOutOfRangeException(nameof(path), $"Array/set element index {index} does not exist in '{path}'.");
+                        }
+
+                        current = elements[index];
+                        break;
+                    }
+                    case "Entries":
+                    {
+                        var map = current as MapPropertyData ?? throw new InvalidOperationException($"'{tokens[i - 1]}' is not a map, so '{token}' cannot be resolved.");
+                        if (index < 0 || index >= map.Value.Count)
+                        {
+                            throw new ArgumentOutOfRangeException(nameof(path), $"Map entry index {index} does not exist.");
+                        }
+
+                        if (i + 1 >= tokens.Length || (tokens[i + 1] != "Key" && tokens[i + 1] != "Value"))
+                        {
+                            throw new InvalidOperationException("Map values are edited through Entries[i]/Key or Entries[i]/Value. Use the entry row to duplicate or delete it.");
+                        }
+
+                        i++;
+                        current = tokens[i] == "Key" ? map.Value.Keys.ElementAt(index) : map.Value[index];
+                        break;
+                    }
+                    default:
+                        throw new InvalidOperationException($"Unknown path segment '{token}' in '{path}'.");
+                }
+            }
+            else
+            {
+                throw new InvalidOperationException($"Unknown path segment '{token}' in '{path}'.");
+            }
+        }
+
+        return current;
+    }
+
+    private static StructPropertyData AsStruct(PropertyData property, string token)
+    {
+        return property as StructPropertyData
+            ?? throw new InvalidOperationException($"'{token}' requires a struct at that position, but found {property.PropertyType}.");
+    }
+
+    private static ArrayPropertyData AsArray(PropertyData property, string token)
+    {
+        return property as ArrayPropertyData
+            ?? throw new InvalidOperationException($"'{token}' requires an array or set at that position, but found {property.PropertyType}.");
+    }
+
+    private static (string[] Tokens, string LastKind, int Index) ParsePathTail(string path)
+    {
+        var tokens = path.Split('/', StringSplitOptions.RemoveEmptyEntries);
+        if (tokens.Length == 0 || !TryParseIndexedToken(tokens[^1], out var kind, out var index))
+        {
+            throw new NotSupportedException($"'{path}' is not a removable or duplicable property, field, element, map entry or row.");
+        }
+
+        return (tokens, kind, index);
+    }
+
+    private static bool TryParseIndexedToken(string token, out string kind, out int index)
+    {
+        kind = string.Empty;
+        index = 0;
+        var match = Regex.Match(token, "^(Data|Rows|Fields|Elements|Entries)\\[(\\d+)\\]$");
+        if (!match.Success)
+        {
+            return false;
+        }
+
+        kind = match.Groups[1].Value;
+        return int.TryParse(match.Groups[2].Value, NumberStyles.Integer, CultureInfo.InvariantCulture, out index);
+    }
+
+    private PropertyData CreateProperty(string name, string kind, string? value, string? structType)
+    {
+        var cleanKind = NormalizeKind(kind);
+        var fname = NewName(name);
+        switch (cleanKind)
+        {
+            case "Bool":
+            {
+                var property = new BoolPropertyData(fname);
+                if (!string.IsNullOrWhiteSpace(value))
+                {
+                    property.Value = ParseBool(value.Trim());
+                }
+
+                return property;
+            }
+            case "Byte":
+            {
+                var property = new BytePropertyData(fname) { ByteType = BytePropertyType.Byte, EnumType = NewName("None") };
+                if (!string.IsNullOrWhiteSpace(value))
+                {
+                    property.Value = byte.Parse(value.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture);
+                }
+
+                return property;
+            }
+            case "Int8":
+                return new Int8PropertyData(fname) { Value = string.IsNullOrWhiteSpace(value) ? (sbyte)0 : sbyte.Parse(value.Trim(), CultureInfo.InvariantCulture) };
+            case "Int16":
+                return new Int16PropertyData(fname) { Value = string.IsNullOrWhiteSpace(value) ? (short)0 : short.Parse(value.Trim(), CultureInfo.InvariantCulture) };
+            case "Int":
+                return new IntPropertyData(fname) { Value = string.IsNullOrWhiteSpace(value) ? 0 : int.Parse(value.Trim(), CultureInfo.InvariantCulture) };
+            case "Int64":
+                return new Int64PropertyData(fname) { Value = string.IsNullOrWhiteSpace(value) ? 0L : long.Parse(value.Trim(), CultureInfo.InvariantCulture) };
+            case "UInt16":
+                return new UInt16PropertyData(fname) { Value = string.IsNullOrWhiteSpace(value) ? (ushort)0 : ushort.Parse(value.Trim(), CultureInfo.InvariantCulture) };
+            case "UInt32":
+                return new UInt32PropertyData(fname) { Value = string.IsNullOrWhiteSpace(value) ? 0u : uint.Parse(value.Trim(), CultureInfo.InvariantCulture) };
+            case "UInt64":
+                return new UInt64PropertyData(fname) { Value = string.IsNullOrWhiteSpace(value) ? 0ul : ulong.Parse(value.Trim(), CultureInfo.InvariantCulture) };
+            case "Float":
+                return new FloatPropertyData(fname) { Value = string.IsNullOrWhiteSpace(value) ? 0f : ParseSingle(value.Trim()) };
+            case "Double":
+                return new DoublePropertyData(fname) { Value = string.IsNullOrWhiteSpace(value) ? 0d : ParseDouble(value.Trim()) };
+            case "Enum":
+            {
+                if (string.IsNullOrWhiteSpace(structType))
+                {
+                    throw new InvalidOperationException("Adding an Enum property needs the enum type (for example EFortRarity).");
+                }
+
+                var enumType = NewName(structType.Trim());
+                var enumValue = string.IsNullOrWhiteSpace(value) ? NewName("None") : NewName(value.Trim());
+                return new EnumPropertyData(fname) { EnumType = enumType, Value = enumValue };
+            }
+            case "Name":
+                return new NamePropertyData(fname) { Value = NewName(string.IsNullOrWhiteSpace(value) ? "None" : value.Trim()) };
+            case "String":
+                return new StrPropertyData(fname) { Value = new FString(value ?? string.Empty) };
+            case "Text":
+            {
+                var text = value ?? string.Empty;
+                return new TextPropertyData(fname)
+                {
+                    HistoryType = TextHistoryType.Base,
+                    Flags = 0,
+                    Value = new FString(string.Empty),
+                    CultureInvariantString = new FString(text),
+                };
+            }
+            case "Object":
+            {
+                var index = string.IsNullOrWhiteSpace(value) ? 0 : int.Parse(value.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture);
+                if (index > (_asset.Exports?.Count ?? 0) || -index > (_asset.Imports?.Count ?? 0))
+                {
+                    throw new InvalidOperationException($"Package index {index} is outside this asset.");
+                }
+
+                return new ObjectPropertyData(fname) { Value = FPackageIndex.FromRawIndex(index) };
+            }
+            case "SoftObject":
+            {
+                var property = new SoftObjectPropertyData(fname);
+                property.Value = ParseSoftObjectPath(string.IsNullOrWhiteSpace(value) ? "None" : value.Trim());
+                return property;
+            }
+            case "SoftObjectPath":
+            {
+                if (_asset.ObjectVersion < ObjectVersion.VER_UE4_ADDED_SOFT_OBJECT_PATH)
+                {
+                    var pathText = string.IsNullOrWhiteSpace(value) ? string.Empty : value.Trim();
+                    return new SoftObjectPathPropertyData(fname) { Path = new FString(pathText.Equals("None", StringComparison.OrdinalIgnoreCase) ? string.Empty : pathText) };
+                }
+
+                return new SoftObjectPathPropertyData(fname) { Value = ParseSoftObjectPath(string.IsNullOrWhiteSpace(value) ? "None" : value.Trim()) };
+            }
+            case "Struct":
+            {
+                if (string.IsNullOrWhiteSpace(structType))
+                {
+                    throw new InvalidOperationException("Adding a Struct property needs a struct type (for example WIDItemDefinition).");
+                }
+
+                return new StructPropertyData(fname) { StructType = NewName(structType.Trim()), Value = [] };
+            }
+            case "RawStruct":
+            {
+                if (string.IsNullOrWhiteSpace(structType))
+                {
+                    throw new InvalidOperationException("Adding a RawStruct property needs a struct type (for example Vector or Guid). The struct is stored as raw bytes without a schema.");
+                }
+
+                return new RawStructPropertyData(fname)
+                {
+                    StructType = NewName(structType.Trim()),
+                    Value = ParseHexBytes(value ?? string.Empty),
+                };
+            }
+            case "Delegate":
+                return new DelegatePropertyData(fname) { Value = ParseDelegateEntry(string.IsNullOrWhiteSpace(value) ? "Object=0; Delegate=None" : value) };
+            case "MulticastDelegate":
+                return new MulticastDelegatePropertyData(fname) { Value = ParseMulticastDelegates(value ?? string.Empty) };
+            case "FieldPath":
+                return new FieldPathPropertyData(fname) { Value = ParseFieldPath(value ?? string.Empty) };
+            case "Array":
+                return new ArrayPropertyData(fname) { ArrayType = NewName(NextNonEmpty(structType, "IntProperty")), Value = [] };
+            case "Set":
+                return new SetPropertyData(fname) { ArrayType = NewName(NextNonEmpty(structType, "IntProperty")), Value = [], ElementsToRemove = [] };
+            case "Map":
+            {
+                var separator = (structType ?? string.Empty).Split(':', 2, StringSplitOptions.TrimEntries);
+                var keyType = separator.Length == 2 && separator[0].Length > 0 ? separator[0] : "IntProperty";
+                var valueType = separator.Length == 2 && separator[1].Length > 0 ? separator[1] : "IntProperty";
+                return new MapPropertyData(fname) { KeyType = NewName(keyType), ValueType = NewName(valueType), Value = new TMap<PropertyData, PropertyData>() };
+            }
+            case "GameplayTagContainer":
+            {
+                var tags = new GameplayTagContainerPropertyData(fname);
+                if (!string.IsNullOrWhiteSpace(value))
+                {
+                    tags.Value = value.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Select(NewName).ToArray();
+                }
+
+                return tags;
+            }
+            default:
+                throw new NotSupportedException($"Property kind '{kind}' is not supported. Supported kinds: {string.Join(", ", AddPropertyKindList)}.");
+        }
+    }
+
+    private static PropertyData CreateSchemaProperty(UAsset asset, DataTableColumnTemplate column)
+    {
+        var kind = NormalizeKind(column.Kind);
+        var name = column.Name;
+        var value = column.Value;
+        asset.AddNameReference(new FString(name));
+        var fname = new FName(asset, name);
+        switch (kind)
+        {
+            case "Bool":
+                return new BoolPropertyData(fname)
+                {
+                    Value = !string.IsNullOrWhiteSpace(value) && ParseBool(value.Trim()),
+                };
+            case "Int":
+                return new IntPropertyData(fname)
+                {
+                    Value = string.IsNullOrWhiteSpace(value) ? 0 : int.Parse(value.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture),
+                };
+            case "Float":
+                return new FloatPropertyData(fname)
+                {
+                    Value = string.IsNullOrWhiteSpace(value) ? 0f : ParseSingle(value.Trim()),
+                };
+            case "Double":
+                return new DoublePropertyData(fname)
+                {
+                    Value = string.IsNullOrWhiteSpace(value) ? 0d : ParseDouble(value.Trim()),
+                };
+            case "Name":
+            {
+                var nameValue = string.IsNullOrWhiteSpace(value) ? "None" : value.Trim();
+                asset.AddNameReference(new FString(nameValue));
+                return new NamePropertyData(fname) { Value = new FName(asset, nameValue) };
+            }
+            case "String":
+                return new StrPropertyData(fname) { Value = new FString(value ?? string.Empty) };
+            case "Text":
+                return new TextPropertyData(fname)
+                {
+                    HistoryType = TextHistoryType.Base,
+                    Flags = 0,
+                    Value = new FString(string.Empty),
+                    CultureInvariantString = new FString(value ?? string.Empty),
+                };
+            default:
+                throw new NotSupportedException($"Schema column '{name}' uses kind '{column.Kind}', which is not supported in a standard schema.");
+        }
+    }
+
+    private static string NormalizeKind(string kind) => UAssetPropertyTypeCatalog.NormalizeKind(kind);
+
+    private static string? KindFromPropertyType(string? typeName) => UAssetPropertyTypeCatalog.KindFromPropertyType(typeName);
+
+    private FName NewName(string value)
+    {
+        var clean = (value ?? string.Empty).Trim();
+        if (clean.Length == 0)
+        {
+            throw new InvalidOperationException("A name cannot be empty.");
+        }
+
+        _asset.AddNameReference(new FString(clean));
+        return new FName(_asset, clean);
+    }
+
+    private static string ValidateMemberName(string? name)
+    {
+        var clean = (name ?? string.Empty).Trim();
+        if (clean.Length == 0)
+        {
+            throw new InvalidOperationException("Enter a name first.");
+        }
+
+        if (clean.Length > 1024)
+        {
+            throw new InvalidOperationException(
+                $"The name is {clean.Length} characters long. UAssetAPI supports names with up to 1024 characters; use a shorter name. Nothing was changed.");
+        }
+
+        if (clean.Contains('/') || clean.Contains('[') || clean.Contains(']'))
+        {
+            throw new InvalidOperationException("Names cannot contain '/', '[' or ']' because those characters separate tree paths.");
+        }
+
+        return clean;
+    }
+
+    private static string MakeUniqueName(string candidate, IEnumerable<string> existing)
+    {
+        var taken = existing.ToHashSet(StringComparer.Ordinal);
+        if (!taken.Contains(candidate))
+        {
+            return candidate;
+        }
+
+        for (var i = 2; ; i++)
+        {
+            var next = $"{candidate}{i}";
+            if (!taken.Contains(next))
+            {
+                return next;
+            }
+        }
+    }
+
+    private static string RequireText(string text, string label)
+    {
+        if (text.Length == 0)
+        {
+            throw new InvalidOperationException($"Enter a {label} value.");
+        }
+
+        return text;
+    }
+
+    private static float ParseSingle(string text)
+    {
+        if (!float.TryParse(RequireText(text, "number"), NumberStyles.Float, CultureInfo.InvariantCulture, out var result) || float.IsNaN(result) || float.IsInfinity(result))
+        {
+            throw new InvalidOperationException($"'{text}' is not a valid Float. Use a plain number such as 35 or 25.07.");
+        }
+
+        return result;
+    }
+
+    private static double ParseDouble(string text)
+    {
+        if (!double.TryParse(RequireText(text, "number"), NumberStyles.Float, CultureInfo.InvariantCulture, out var result) || double.IsNaN(result) || double.IsInfinity(result))
+        {
+            throw new InvalidOperationException($"'{text}' is not a valid Double. Use a plain number such as 35 or 25.07.");
+        }
+
+        return result;
+    }
+
+    private static bool ParseBool(string text) => text.Trim().ToLowerInvariant() switch
+    {
+        "true" or "1" or "yes" or "on" => true,
+        "false" or "0" or "no" or "off" => false,
+        _ => throw new InvalidOperationException($"'{text}' is not a Bool. Use true or false."),
+    };
+
+    private static string NormalizeEnumValue(string input, string? current)
+    {
+        var text = RequireText(input.Trim(), "enum value");
+        if (text.Contains("::", StringComparison.Ordinal))
+        {
+            return text;
+        }
+
+        if (current is not null)
+        {
+            var separator = current.LastIndexOf("::", StringComparison.Ordinal);
+            if (separator > 0)
+            {
+                return current[..(separator + 2)] + text;
+            }
+        }
+
+        return text;
+    }
+
+    private FSoftObjectPath ParseSoftObjectPath(string input)
+    {
+        var text = input.Trim().Trim('"');
+        if (text.Length == 0 || text.Equals("None", StringComparison.OrdinalIgnoreCase) || text.Equals("null", StringComparison.OrdinalIgnoreCase))
+        {
+            return new FSoftObjectPath(null!, null!, new FString(string.Empty));
+        }
+
+        var subPath = string.Empty;
+        var colon = text.IndexOf(':');
+        if (colon >= 0)
+        {
+            subPath = text[(colon + 1)..];
+            text = text[..colon];
+        }
+
+        string packageName;
+        string assetName;
+        var lastSlash = text.LastIndexOf('/');
+        var lastDot = text.LastIndexOf('.');
+        if (lastDot > lastSlash && lastDot < text.Length - 1)
+        {
+            packageName = text[..lastDot];
+            assetName = text[(lastDot + 1)..];
+        }
+        else
+        {
+            packageName = text;
+            assetName = lastSlash >= 0 ? text[(lastSlash + 1)..] : text;
+        }
+
+        if (packageName.Length == 0 || assetName.Length == 0)
+        {
+            throw new InvalidOperationException($"'{input}' is not a soft object path. Use /Game/Path/Asset.Asset or /Game/Path/Asset.Asset:SubObject.");
+        }
+
+        // UE5.1+ stores PackageName and AssetName separately; older UE4/UE5.0 assets store the full
+        // top-level object path ("/Game/Path/Asset.Asset") in the single AssetName field.
+        if (_asset.ObjectVersionUE5 >= ObjectVersionUE5.FSOFTOBJECTPATH_REMOVE_ASSET_PATH_FNAMES)
+        {
+            return new FSoftObjectPath(NewName(packageName), NewName(assetName), new FString(subPath));
+        }
+
+        var fullPath = lastDot > lastSlash ? text : $"{packageName}.{assetName}";
+        return new FSoftObjectPath(null!, NewName(fullPath), new FString(subPath));
+    }
+
+    private static string FormatSingle(float value) => value.ToString("G9", CultureInfo.InvariantCulture);
+    private static string FormatDouble(double value) => value.ToString("G17", CultureInfo.InvariantCulture);
+
+    private static string ShortEnum(string raw)
+    {
+        var separator = raw.LastIndexOf("::", StringComparison.Ordinal);
+        return separator >= 0 ? raw[(separator + 2)..] : raw;
+    }
+
+    private static string FormatSoftObjectPath(FSoftObjectPath value)
+    {
+        try
+        {
+            var packageName = value.AssetPath.PackageName?.ToString();
+            var assetName = value.AssetPath.AssetName?.ToString();
+            string path;
+            if (!string.IsNullOrEmpty(packageName) && !string.IsNullOrEmpty(assetName))
+            {
+                path = packageName.EndsWith('/') ? packageName + assetName : $"{packageName}.{assetName}";
+            }
+            else
+            {
+                path = assetName ?? packageName ?? "None";
+            }
+
+            var sub = value.SubPathString?.ToString();
+            if (!string.IsNullOrEmpty(sub) && sub != "null")
+            {
+                path += ":" + sub;
+            }
+
+            return string.IsNullOrEmpty(path) ? "None" : path;
+        }
+        catch
+        {
+            return "None";
+        }
+    }
+
+    private static string FormatFieldPath(FFieldPath? path)
+    {
+        if (path?.Path is null || path.Path.Length == 0)
+        {
+            return "(empty)";
+        }
+
+        var names = string.Join(":", path.Path.Select(name => name?.ToString() ?? "?"));
+        return $"Owner {path.ResolvedOwner?.Index ?? 0} · {names}";
+    }
+
+    private static string FormatFieldPathEdit(FFieldPath? path)
+    {
+        var owner = path?.ResolvedOwner?.Index ?? 0;
+        var names = path?.Path is { Length: > 0 }
+            ? string.Join(":", path.Path.Select(name => name?.ToString() ?? string.Empty))
+            : string.Empty;
+        return $"Owner={owner}; {names}";
+    }
+
+    private FFieldPath ParseFieldPath(string input)
+    {
+        var text = input.Trim();
+        if (text.Length == 0)
+        {
+            return new FFieldPath();
+        }
+
+        var match = Regex.Match(text, @"^Owner\s*=\s*(-?\d+)\s*;?\s*(.*)$", RegexOptions.IgnoreCase | RegexOptions.Singleline);
+        if (!match.Success)
+        {
+            throw new InvalidOperationException(
+                $"'{input}' is not a field path. Use Owner=<packageIndex>; InnerField:OuterField, for example Owner=-1; Health:Current.");
+        }
+
+        var owner = int.Parse(match.Groups[1].Value, NumberStyles.Integer, CultureInfo.InvariantCulture);
+        ValidatePackageIndex(owner, "FieldPath owner");
+        var namesPart = match.Groups[2].Value.Trim();
+        var names = namesPart.Length == 0
+            ? []
+            : namesPart.Split([':', '/'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Select(NewName).ToArray();
+        return new FFieldPath(names, FPackageIndex.FromRawIndex(owner));
+    }
+
+    private static string FormatDelegate(FDelegate? value)
+    {
+        if (value is null)
+        {
+            return "Object=0; Delegate=None";
+        }
+
+        return $"Object={value.Object?.Index ?? 0}; Delegate={value.Delegate?.ToString() ?? "None"}";
+    }
+
+    private FDelegate ParseDelegateEntry(string input)
+    {
+        var text = input.Trim();
+        if (text.Length == 0)
+        {
+            throw new InvalidOperationException("Enter a delegate as Object=<packageIndex>; Delegate=<FunctionName>, for example Object=-1; Delegate=OnLegacy.");
+        }
+
+        var match = Regex.Match(
+            text,
+            @"^(?:Object\s*=\s*)?(-?\d+)\s*(?:(?:;|,)\s*Delegate\s*=\s*|:\s*|\s+)(.+)$",
+            RegexOptions.IgnoreCase | RegexOptions.Singleline);
+        if (!match.Success)
+        {
+            throw new InvalidOperationException(
+                $"'{input}' is not a delegate. Use Object=<packageIndex>; Delegate=<FunctionName>, for example Object=-1; Delegate=OnLegacy.");
+        }
+
+        var index = int.Parse(match.Groups[1].Value, NumberStyles.Integer, CultureInfo.InvariantCulture);
+        ValidatePackageIndex(index, "Delegate object");
+        var functionName = match.Groups[2].Value.Trim();
+        if (functionName.Length == 0)
+        {
+            throw new InvalidOperationException("A delegate needs a function name after Object=<packageIndex>; Delegate=.");
+        }
+
+        return new FDelegate(FPackageIndex.FromRawIndex(index), NewName(functionName));
+    }
+
+    private static string FormatMulticastDelegate(FDelegate[]? value)
+    {
+        if (value is null || value.Length == 0)
+        {
+            return string.Empty;
+        }
+
+        return string.Join(" | ", value.Select(FormatDelegate));
+    }
+
+    private FDelegate[] ParseMulticastDelegates(string input)
+    {
+        var text = input.Trim();
+        if (text.Length == 0)
+        {
+            return [];
+        }
+
+        var entries = text.Split('|', StringSplitOptions.TrimEntries);
+        if (entries.Any(entry => entry.Length == 0))
+        {
+            throw new InvalidOperationException("Multicast delegates are separated by '|'. Remove empty entries, for example Object=-1; Delegate=A | Object=0; Delegate=B.");
+        }
+
+        return entries.Select(ParseDelegateEntry).ToArray();
+    }
+
+    private static string FormatHex(byte[]? bytes) =>
+        bytes is null || bytes.Length == 0 ? string.Empty : Convert.ToHexString(bytes).Chunk(2).Select(chunk => new string(chunk)).Aggregate((left, right) => left + " " + right);
+
+    private static byte[] ParseHexBytes(string input)
+    {
+        var clean = new string((input ?? string.Empty).Where(character => !char.IsWhiteSpace(character) && character != ',' && character != '-' && character != '_').ToArray());
+        if (clean.StartsWith("0x", StringComparison.OrdinalIgnoreCase))
+        {
+            clean = clean[2..];
+        }
+
+        if (clean.Length == 0)
+        {
+            return [];
+        }
+
+        if (clean.Length % 2 != 0)
+        {
+            throw new InvalidOperationException(
+                $"Hex bytes need an even number of digits (got {clean.Length}). Enter pairs such as 01 02 FF; spaces are optional.");
+        }
+
+        if (clean.Any(character => !Uri.IsHexDigit(character)))
+        {
+            throw new InvalidOperationException(
+                "RawStruct accepts hex bytes only (0-9, A-F), for example 01 02 FF.");
+        }
+
+        return Convert.FromHexString(clean);
+    }
+
+    private static string FormatSoftObjectPathProperty(SoftObjectPathPropertyData data)
+    {
+        if (data.Path is not null)
+        {
+            var text = data.Path.ToString();
+            return string.IsNullOrEmpty(text) ? "None" : text;
+        }
+
+        return FormatSoftObjectPath(data.Value);
+    }
+
+    private void ApplySoftObjectPathProperty(SoftObjectPathPropertyData data, string input)
+    {
+        var text = input.Trim().Trim('"');
+        if (_asset.ObjectVersion < ObjectVersion.VER_UE4_ADDED_SOFT_OBJECT_PATH)
+        {
+            data.Path = new FString(text.Equals("None", StringComparison.OrdinalIgnoreCase) ? string.Empty : text);
+            return;
+        }
+
+        var oldPath = data.Value;
+        var parsed = ParseSoftObjectPath(text);
+        if ((_asset.SoftObjectPathList?.Count ?? 0) > 0)
+        {
+            UpdateSoftObjectPathListEntry(oldPath, parsed);
+        }
+
+        data.Value = parsed;
+    }
+
+    private void UpdateSoftObjectPathListEntry(FSoftObjectPath oldPath, FSoftObjectPath newPath)
+    {
+        var list = _asset.SoftObjectPathList;
+        if (list is null || list.Count == 0)
+        {
+            return;
+        }
+
+        var oldText = FormatSoftObjectPath(oldPath);
+        var index = -1;
+        for (var i = 0; i < list.Count; i++)
+        {
+            if (string.Equals(FormatSoftObjectPath(list[i]), oldText, StringComparison.Ordinal))
+            {
+                index = i;
+                break;
+            }
+        }
+
+        if (index < 0)
+        {
+            throw new InvalidOperationException(
+                $"The current path '{oldText}' was not found in this asset's SoftObjectPathList ({list.Count} entries), so the shared entry cannot be updated safely. Nothing was changed.");
+        }
+
+        list[index] = newPath;
+    }
+
+    private void ValidatePackageIndex(int index, string label)
+    {
+        if (index > (_asset.Exports?.Count ?? 0) || -index > (_asset.Imports?.Count ?? 0))
+        {
+            throw new InvalidOperationException(
+                $"{label} package index {index} is outside this asset (exports: {_asset.Exports?.Count ?? 0}, imports: {_asset.Imports?.Count ?? 0}). Use 0 (null), a positive export index or a negative import index (for example -1).");
+        }
+    }
+
+    private static string FormatText(TextPropertyData text)
+    {
+        try
+        {
+            return text.HistoryType switch
+            {
+                TextHistoryType.None => text.CultureInvariantString?.ToString() ?? text.Value?.ToString() ?? string.Empty,
+                TextHistoryType.Base => text.CultureInvariantString?.ToString() ?? text.Value?.ToString() ?? string.Empty,
+                TextHistoryType.StringTableEntry => $"{text.TableId}::{text.Value}",
+                _ => text.CultureInvariantString?.ToString() ?? text.Value?.ToString() ?? $"({text.HistoryType})",
+            };
+        }
+        catch
+        {
+            return $"({text.HistoryType})";
+        }
+    }
+
+    private static string ShortDisplay(PropertyData property)
+    {
+        switch (property)
+        {
+            case FloatPropertyData data:
+                return FormatSingle(data.Value);
+            case DoublePropertyData data:
+                return FormatDouble(data.Value);
+            case Int8PropertyData data:
+                return data.Value.ToString(CultureInfo.InvariantCulture);
+            case Int16PropertyData data:
+                return data.Value.ToString(CultureInfo.InvariantCulture);
+            case IntPropertyData data:
+                return data.Value.ToString(CultureInfo.InvariantCulture);
+            case Int64PropertyData data:
+                return data.Value.ToString(CultureInfo.InvariantCulture);
+            case UInt16PropertyData data:
+                return data.Value.ToString(CultureInfo.InvariantCulture);
+            case UInt32PropertyData data:
+                return data.Value.ToString(CultureInfo.InvariantCulture);
+            case UInt64PropertyData data:
+                return data.Value.ToString(CultureInfo.InvariantCulture);
+            case BoolPropertyData data:
+                return data.Value ? "true" : "false";
+            case BytePropertyData data:
+                return data.ByteType == BytePropertyType.FName
+                    ? ShortEnum(data.EnumValue?.ToString() ?? "None")
+                    : data.Value.ToString(CultureInfo.InvariantCulture);
+            case EnumPropertyData data:
+                return ShortEnum(data.Value?.ToString() ?? "None");
+            case NamePropertyData data:
+                return data.Value?.ToString() ?? "None";
+            case StrPropertyData data:
+                return Truncate(data.Value?.ToString() ?? string.Empty);
+            case TextPropertyData data:
+                return Truncate(FormatText(data));
+            case ObjectPropertyData data:
+                return (data.Value?.Index ?? 0).ToString(CultureInfo.InvariantCulture);
+            case SoftObjectPropertyData data:
+                return FormatSoftObjectPath(data.Value);
+            case GameplayTagContainerPropertyData data:
+                return string.Join(", ", (data.Value ?? []).Select(tag => tag?.ToString() ?? string.Empty));
+            case StructPropertyData data:
+                return $"{data.StructType}: {data.Value?.Count ?? 0} field(s)";
+            case ArrayPropertyData data:
+                return $"{data.ArrayType}[{data.Value?.Length ?? 0}]";
+            case MapPropertyData data:
+                return $"{data.Value?.Count ?? 0} entry/entries";
+            case RawStructPropertyData data:
+                return $"{data.Value?.Length ?? 0} byte(s)";
+            default:
+                return property.PropertyType?.ToString() ?? property.GetType().Name;
+        }
+
+        static string Truncate(string text) => text.Length <= 90 ? text : text[..87] + "...";
+    }
+
+    private static string PropertyDisplayName(string path, PropertyData property)
+    {
+        var name = property.Name?.ToString();
+        return string.IsNullOrWhiteSpace(name) ? path : $"{name} ({path})";
+    }
+
+    private static string NextNonEmpty(params string?[] values) => values.FirstOrDefault(value => !string.IsNullOrWhiteSpace(value))?.Trim() ?? string.Empty;
+
+    private static string Sha256OfFile(string path)
+    {
+        using var stream = File.OpenRead(path);
+        return Convert.ToHexString(SHA256.HashData(stream)).ToLowerInvariant();
+    }
+}

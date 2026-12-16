@@ -1,0 +1,210 @@
+{
+  "schemaVersion": "1.0",
+  "reportId": "1cd3fe69b9984e10bf1aeb13e5beb106",
+  "startedUtc": "2026-12-12T15:32:35.327449+00:00",
+  "finishedUtc": "2026-12-12T15:32:42.0701149+00:00",
+  "durationMs": 6742,
+  "request": {
+    "assetPath": "C:\\Users\\junis\\Downloads\\Ultimate-Fortnite-Modding-Tool-1.6.2\\assets\\test\\cube_textured\\cube_textured.obj",
+    "outputDirectory": "C:\\Users\\junis\\Downloads\\Ultimate-Fortnite-Modding-Tool-1.6.2\\artifacts\\phase2\\runs\\cube_textured",
+    "fbxScale": 1,
+    "exportTextures": true
+  },
+  "outputDirectory": "C:\\Users\\junis\\Downloads\\Ultimate-Fortnite-Modding-Tool-1.6.2\\artifacts\\phase2\\runs\\cube_textured",
+  "mesh": {
+    "sourcePath": "C:\\Users\\junis\\Downloads\\Ultimate-Fortnite-Modding-Tool-1.6.2\\assets\\test\\cube_textured\\cube_textured.obj",
+    "fileName": "cube_textured.obj",
+    "format": "obj",
+    "sizeBytes": 1133,
+    "sha256": "5a154a3ec4b3cb0705bf5524d35bcea48e00554bf8a721363adc4d57fa14bc31",
+    "vertexCount": 24,
+    "triangleCount": 12,
+    "uvChannelCount": 1,
+    "normalCount": 24,
+    "materialSlotCount": 1,
+    "bounds": {
+      "min": {
+        "x": -1,
+        "y": -1,
+        "z": -1
+      },
+      "max": {
+        "x": 1,
+        "y": 1,
+        "z": 1
+      },
+      "isValid": true,
+      "size": {
+        "x": 2,
+        "y": 2,
+        "z": 2
+      },
+      "center": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      }
+    },
+    "materials": [
+      {
+        "name": "M_Cube",
+        "textures": [
+          {
+            "slot": "Diffuse",
+            "path": "C:\\Users\\junis\\Downloads\\Ultimate-Fortnite-Modding-Tool-1.6.2\\assets\\test\\cube_textured\\T_Cube_D.png",
+            "exists": true,
+            "fileName": "T_Cube_D.png"
+          },
+          {
+            "slot": "Normal",
+            "path": "C:\\Users\\junis\\Downloads\\Ultimate-Fortnite-Modding-Tool-1.6.2\\assets\\test\\cube_textured\\T_Cube_N.png",
+            "exists": true,
+            "fileName": "T_Cube_N.png"
+          },
+          {
+            "slot": "Specular",
+            "exists": false,
+            "fileName": "(none)"
+          },
+          {
+            "slot": "Opacity",
+            "exists": false,
+            "fileName": "(none)"
+          }
+        ],
+        "existingTextureCount": 2
+      }
+    ],
+    "warnings": [],
+    "hasUvs": true,
+    "hasNormals": true,
+    "textureBindingCount": 2
+  },
+  "textures": [
+    {
+      "source": {
+        "sourcePath": "C:\\Users\\junis\\Downloads\\Ultimate-Fortnite-Modding-Tool-1.6.2\\assets\\test\\cube_textured\\T_Cube_D.png",
+        "fileName": "T_Cube_D.png",
+        "format": "Png",
+        "width": 128,
+        "height": 128,
+        "depth": 8,
+        "hasAlpha": false,
+        "hasTransparentPixels": false,
+        "sizeBytes": 853,
+        "sha256": "1fa02f6c5ed76778443627b6e289a8d9935ba3dd8e55170408d97994e52ea79f",
+        "previewPath": "C:\\Users\\junis\\Downloads\\Ultimate-Fortnite-Modding-Tool-1.6.2\\artifacts\\phase2\\runs\\cube_textured\\previews\\T_Cube_D_1fa02f6c_preview.png"
+      },
+      "exportedPath": "C:\\Users\\junis\\Downloads\\Ultimate-Fortnite-Modding-Tool-1.6.2\\artifacts\\phase2\\runs\\cube_textured\\textures\\T_Cube_D_1fa02f6c.png",
+      "exportedSha256": "9f6046fd0d93f689293f4e627ae277c0c91a13d2fe41151e5f1067ab696d454b",
+      "warnings": [],
+      "exported": true
+    },
+    {
+      "source": {
+        "sourcePath": "C:\\Users\\junis\\Downloads\\Ultimate-Fortnite-Modding-Tool-1.6.2\\assets\\test\\cube_textured\\T_Cube_N.png",
+        "fileName": "T_Cube_N.png",
+        "format": "Png",
+        "width": 128,
+        "height": 128,
+        "depth": 8,
+        "hasAlpha": false,
+        "hasTransparentPixels": false,
+        "sizeBytes": 1942,
+        "sha256": "67bdb74c43feb96085d884e1c2e10382e5cc50b8fe9c19eab3aef3be7598c871",
+        "previewPath": "C:\\Users\\junis\\Downloads\\Ultimate-Fortnite-Modding-Tool-1.6.2\\artifacts\\phase2\\runs\\cube_textured\\previews\\T_Cube_N_67bdb74c_preview.png"
+      },
+      "exportedPath": "C:\\Users\\junis\\Downloads\\Ultimate-Fortnite-Modding-Tool-1.6.2\\artifacts\\phase2\\runs\\cube_textured\\textures\\T_Cube_N_67bdb74c.png",
+      "exportedSha256": "de5e385134f7439528e2933d9e2a03e33ff3bf0650226e0b1d03f3204ed4782e",
+      "warnings": [],
+      "exported": true
+    }
+  ],
+  "fbx": {
+    "fbxPath": "C:\\Users\\junis\\Downloads\\Ultimate-Fortnite-Modding-Tool-1.6.2\\artifacts\\phase2\\runs\\cube_textured\\mesh\\cube_textured_e1047310.fbx",
+    "sizeBytes": 20300,
+    "sha256": "551ca67e9af282067718ca83d06f96e658580e0829e31c0cc4381bea8733e61c",
+    "blenderRun": {
+      "exitCode": 0,
+      "stdOut": "S9STUDIO_STAGE importing OBJ\r\nS9STUDIO_STAGE exporting FBX\r\n\r\nFBX export starting... \u0027C:\\\\Users\\\\junis\\\\Downloads\\\\Ultimate-Fortnite-Modding-Tool-1.6.2\\\\artifacts\\\\phase2\\\\runs\\\\cube_textured\\\\mesh\\\\cube_textured_e1047310.fbx\u0027\r\nexport finished in 0.0077 sec.\r\nS9STUDIO_EXPORT_OK {\u0022objectCount\u0022: 1, \u0022triangleCount\u0022: 12, \u0022boundsBefore\u0022: {\u0022min\u0022: [-1.0, -1.0000001192092896, -1.0000001192092896], \u0022max\u0022: [1.0, 1.0000001192092896, 1.0000001192092896]}, \u0022outputBytes\u0022: 20300}\r\nBlender 5.2.0 LTS (hash fbe6228777e7 built 2026-07-14 01:35:40)\r\nOBJ import of \u0027cube_textured.obj\u0027 took 21.16 ms\r\n\r\nBlender quit\r\n",
+      "stdErr": "",
+      "timedOut": false,
+      "canceled": false,
+      "duration": "00:00:03.3310501",
+      "outputLines": [
+        "S9STUDIO_STAGE importing OBJ",
+        "S9STUDIO_STAGE exporting FBX",
+        "",
+        "FBX export starting... \u0027C:\\\\Users\\\\junis\\\\Downloads\\\\Ultimate-Fortnite-Modding-Tool-1.6.2\\\\artifacts\\\\phase2\\\\runs\\\\cube_textured\\\\mesh\\\\cube_textured_e1047310.fbx\u0027",
+        "export finished in 0.0077 sec.",
+        "S9STUDIO_EXPORT_OK {\u0022objectCount\u0022: 1, \u0022triangleCount\u0022: 12, \u0022boundsBefore\u0022: {\u0022min\u0022: [-1.0, -1.0000001192092896, -1.0000001192092896], \u0022max\u0022: [1.0, 1.0000001192092896, 1.0000001192092896]}, \u0022outputBytes\u0022: 20300}",
+        "Blender 5.2.0 LTS (hash fbe6228777e7 built 2026-07-14 01:35:40)",
+        "OBJ import of \u0027cube_textured.obj\u0027 took 21.16 ms",
+        "",
+        "Blender quit"
+      ],
+      "succeeded": true
+    },
+    "inspection": {
+      "objectCount": 1,
+      "meshCount": 1,
+      "vertexCount": 24,
+      "triangleCount": 12,
+      "materialCount": 1,
+      "bounds": {
+        "min": {
+          "x": -1,
+          "y": -1.0000001,
+          "z": -1.0000001
+        },
+        "max": {
+          "x": 1,
+          "y": 1.0000001,
+          "z": 1.0000001
+        },
+        "isValid": true,
+        "size": {
+          "x": 2,
+          "y": 2.0000002,
+          "z": 2.0000002
+        },
+        "center": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "materialNames": [
+        "M_Cube"
+      ],
+      "warnings": []
+    },
+    "warnings": []
+  },
+  "unreal": {
+    "isAvailable": false,
+    "status": "blocked",
+    "message": "UE 4.23 is not installed in the checked locations. The FBX was not imported into an engine.",
+    "checkedPaths": [
+      "C:\\Program Files\\Epic Games\\UE_4.23",
+      "C:\\Program Files\\Epic Games\\UE_4.23.0",
+      "C:\\Program Files\\Epic Games\\UE_4.23.1"
+    ]
+  },
+  "environment": {
+    "operatingSystem": "Microsoft Windows 10.0.26200",
+    "architecture": "X64",
+    "dotNetVersion": ".NET 10.0.12",
+    "appVersion": "1.0.0.0"
+  },
+  "warnings": [
+    {
+      "code": "ue423.blocked",
+      "message": "UE 4.23 is not installed in the checked locations. The FBX was not imported into an engine."
+    }
+  ],
+  "errors": [],
+  "status": "completedWithWarnings",
+  "manifestPath": "C:\\Users\\junis\\Downloads\\Ultimate-Fortnite-Modding-Tool-1.6.2\\artifacts\\phase2\\runs\\cube_textured\\reports\\manifest.json",
+  "reportPath": "C:\\Users\\junis\\Downloads\\Ultimate-Fortnite-Modding-Tool-1.6.2\\artifacts\\phase2\\runs\\cube_textured\\reports\\pipeline-report.json"
+}

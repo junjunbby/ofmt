@@ -1,0 +1,154 @@
+{
+  "schemaVersion": "1.0",
+  "exportId": "85c3b56d3d684164812dc953d5025ce3",
+  "createdUtc": "2026-12-12T15:32:48.5445591+00:00",
+  "sourcePath": "C:\\Users\\junis\\Downloads\\Ultimate-Fortnite-Modding-Tool-1.6.2\\assets\\test\\multi_material\\multi_material.obj",
+  "sourceSha256": "c8323db358d3823775f88924ba458ff88ca793c90e6a3c0150ab9705121b3c70",
+  "mesh": {
+    "sourcePath": "C:\\Users\\junis\\Downloads\\Ultimate-Fortnite-Modding-Tool-1.6.2\\assets\\test\\multi_material\\multi_material.obj",
+    "fileName": "multi_material.obj",
+    "format": "obj",
+    "sizeBytes": 2420,
+    "sha256": "c8323db358d3823775f88924ba458ff88ca793c90e6a3c0150ab9705121b3c70",
+    "vertexCount": 48,
+    "triangleCount": 24,
+    "uvChannelCount": 1,
+    "normalCount": 48,
+    "materialSlotCount": 2,
+    "bounds": {
+      "min": {
+        "x": -1.75,
+        "y": 0,
+        "z": -0.5
+      },
+      "max": {
+        "x": 1.75,
+        "y": 1,
+        "z": 0.5
+      },
+      "isValid": true,
+      "size": {
+        "x": 3.5,
+        "y": 1,
+        "z": 1
+      },
+      "center": {
+        "x": 0,
+        "y": 0.5,
+        "z": 0
+      }
+    },
+    "materials": [
+      {
+        "name": "M_Red",
+        "textures": [
+          {
+            "slot": "Diffuse",
+            "path": "C:\\Users\\junis\\Downloads\\Ultimate-Fortnite-Modding-Tool-1.6.2\\assets\\test\\multi_material\\T_Red_D.png",
+            "exists": true,
+            "fileName": "T_Red_D.png"
+          },
+          {
+            "slot": "Normal",
+            "exists": false,
+            "fileName": "(none)"
+          },
+          {
+            "slot": "Specular",
+            "exists": false,
+            "fileName": "(none)"
+          },
+          {
+            "slot": "Opacity",
+            "exists": false,
+            "fileName": "(none)"
+          }
+        ],
+        "existingTextureCount": 1
+      },
+      {
+        "name": "M_Blue",
+        "textures": [
+          {
+            "slot": "Diffuse",
+            "path": "C:\\Users\\junis\\Downloads\\Ultimate-Fortnite-Modding-Tool-1.6.2\\assets\\test\\multi_material\\T_Blue_D.png",
+            "exists": true,
+            "fileName": "T_Blue_D.png"
+          },
+          {
+            "slot": "Normal",
+            "exists": false,
+            "fileName": "(none)"
+          },
+          {
+            "slot": "Specular",
+            "exists": false,
+            "fileName": "(none)"
+          },
+          {
+            "slot": "Opacity",
+            "exists": false,
+            "fileName": "(none)"
+          }
+        ],
+        "existingTextureCount": 1
+      }
+    ],
+    "warnings": [],
+    "hasUvs": true,
+    "hasNormals": true,
+    "textureBindingCount": 2
+  },
+  "textures": [
+    {
+      "sourcePath": "C:\\Users\\junis\\Downloads\\Ultimate-Fortnite-Modding-Tool-1.6.2\\assets\\test\\multi_material\\T_Red_D.png",
+      "sourceSha256": "7ac915a1ed25e2808a9138c544bc2bb94bc5eb415da4e22cb07744e5c0ed7fd3",
+      "exportedPath": "C:\\Users\\junis\\Downloads\\Ultimate-Fortnite-Modding-Tool-1.6.2\\artifacts\\phase2\\runs\\multi_material\\textures\\T_Red_D_7ac915a1.png",
+      "exportedSha256": "4c3093e5086a57e60886de11af2b6c5f22f221971f49e321e7ee6f625a164362",
+      "width": 128,
+      "height": 128,
+      "hasAlpha": false,
+      "hasTransparentPixels": false
+    },
+    {
+      "sourcePath": "C:\\Users\\junis\\Downloads\\Ultimate-Fortnite-Modding-Tool-1.6.2\\assets\\test\\multi_material\\T_Blue_D.png",
+      "sourceSha256": "eeb782d163137c8dcc6cedbe0bd8abfd47a992515c3c42222b6407d41c1a5b62",
+      "exportedPath": "C:\\Users\\junis\\Downloads\\Ultimate-Fortnite-Modding-Tool-1.6.2\\artifacts\\phase2\\runs\\multi_material\\textures\\T_Blue_D_eeb782d1.png",
+      "exportedSha256": "3e6432cb0c0b2b4b5a85b840526d9d742b1edbe6ca79459a79d62ada691a3110",
+      "width": 128,
+      "height": 128,
+      "hasAlpha": false,
+      "hasTransparentPixels": false
+    }
+  ],
+  "fbx": {
+    "path": "C:\\Users\\junis\\Downloads\\Ultimate-Fortnite-Modding-Tool-1.6.2\\artifacts\\phase2\\runs\\multi_material\\mesh\\multi_material_85c3b56d.fbx",
+    "sha256": "9e6cce3cb2aa35d2f945996a1e9fbcf44d7c526bb326458a9ca0f78658b8ae51",
+    "sizeBytes": 21740,
+    "triangleCount": 24,
+    "materialCount": 2
+  },
+  "unreal": {
+    "isAvailable": false,
+    "status": "blocked",
+    "message": "UE 4.23 is not installed in the checked locations. The FBX was not imported into an engine.",
+    "checkedPaths": [
+      "C:\\Program Files\\Epic Games\\UE_4.23",
+      "C:\\Program Files\\Epic Games\\UE_4.23.0",
+      "C:\\Program Files\\Epic Games\\UE_4.23.1"
+    ]
+  },
+  "environment": {
+    "operatingSystem": "Microsoft Windows 10.0.26200",
+    "architecture": "X64",
+    "dotNetVersion": ".NET 10.0.12",
+    "appVersion": "1.0.0.0"
+  },
+  "warnings": [
+    {
+      "code": "ue423.blocked",
+      "message": "UE 4.23 is not installed in the checked locations. The FBX was not imported into an engine."
+    }
+  ],
+  "errors": []
+}

@@ -1,0 +1,17 @@
+{
+  "status": "passed_with_blocked_ue423",
+  "asset": "C:\\Users\\junis\\Downloads\\Ultimate-Fortnite-Modding-Tool-1.6.2\\assets\\test\\cube_textured\\cube_textured.obj",
+  "vertices": 24,
+  "triangles": 12,
+  "viewportVertices": 36,
+  "viewportTriangles": 12,
+  "materials": 1,
+  "textures": 2,
+  "viewportLoaded": true,
+  "fbxCreated": true,
+  "fbxPath": "C:\\Users\\junis\\AppData\\Local\\S9Studio\\exports\\20261212_170332_cube_textured_efdf91\\mesh\\cube_textured_bff9d930.fbx",
+  "reportStatus": "CompletedWithWarnings",
+  "unrealStatus": "blocked",
+  "reportPath": "C:\\Users\\junis\\AppData\\Local\\S9Studio\\exports\\20261212_170332_cube_textured_efdf91\\reports\\pipeline-report.json",
+  "error": null
+}

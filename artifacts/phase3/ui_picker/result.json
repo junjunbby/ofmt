@@ -1,0 +1,19 @@
+﻿{
+    "started":  "2026-12-12T19:26:52.9401836+01:00",
+    "appStarted":  true,
+    "importButtonFound":  true,
+    "pickerOpened":  true,
+    "pickerProcessId":  25980,
+    "filesSelected":  2,
+    "importCompleted":  true,
+    "importSummary":  "2 imported  ·  0 duplicates  ·  0 failed",
+    "assetTilesFound":  [
+                            "cube_textured.obj",
+                            "sample.png"
+                        ],
+    "duplicateImportCompleted":  true,
+    "duplicateSummary":  "0 imported  ·  2 duplicates  ·  0 failed",
+    "screenshot":  "artifacts/phase3/ui_picker/final.png",
+    "error":  null,
+    "finished":  "2026-12-12T19:27:02.8293386+01:00"
+}

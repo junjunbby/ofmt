@@ -1,0 +1,5 @@
+# Malformed test asset: face index is out of range.
+v 0 0 0
+v 1 0 0
+v 0 1 0
+f 1 2 99
