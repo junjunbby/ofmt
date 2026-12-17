@@ -8,18 +8,22 @@ namespace Ofmt.Weapons.Services;
 
 internal sealed class UAssetSession
 {
-    private UAssetSession(string filePath, UAsset asset, Export primaryExport, NormalExport normalExport, string className)
+    private UAssetSession(string filePath, UAsset asset, Export primaryExport, NormalExport normalExport, string className, UAssetWorkbench? workbench = null)
     {
         FilePath = filePath;
         Asset = asset;
         PrimaryExport = primaryExport;
         NormalExport = normalExport;
         ClassName = className;
+        Workbench = workbench;
     }
 
     public string FilePath { get; }
 
     public UAsset Asset { get; }
+
+    /// <summary>Workbench that opened the asset; keeps the Zen-IoStore context for saving edits.</summary>
+    public UAssetWorkbench? Workbench { get; }
 
     public Export PrimaryExport { get; }
 
@@ -47,7 +51,10 @@ internal sealed class UAssetSession
         }
     }
 
-    public static UAsset LoadAsset(string filePath, string? mappingsPath = null, EngineVersion requestedEngine = EngineVersion.UNKNOWN)
+    public static UAsset LoadAsset(string filePath, string? mappingsPath = null, EngineVersion requestedEngine = EngineVersion.UNKNOWN) =>
+        OpenReadableWorkbench(filePath, mappingsPath, requestedEngine).Asset;
+
+    private static UAssetWorkbench OpenReadableWorkbench(string filePath, string? mappingsPath, EngineVersion requestedEngine)
     {
         // Use the workbench for legacy and Zen files so mappings, engine fallback, guards and
         // raw-mode detection behave the same everywhere (Item Studio, CLI, JSON export).
@@ -58,13 +65,14 @@ internal sealed class UAssetSession
                 $"{workbench.ContainerFormat}: Reading properties in Item Studio/CLI requires matching .usmap mappings (--mappings <file.usmap>). {workbench.RawModeReason}");
         }
 
-        return workbench.Asset;
+        return workbench;
     }
 
     /// <summary>Opens any readable item definition (weapon or other item kind). Classification happens in ItemClassifier.</summary>
     public static UAssetSession OpenItem(string filePath, string? mappingsPath = null, EngineVersion requestedEngine = EngineVersion.UNKNOWN)
     {
-        var asset = LoadAsset(filePath, mappingsPath, requestedEngine);
+        var workbench = OpenReadableWorkbench(filePath, mappingsPath, requestedEngine);
+        var asset = workbench.Asset;
         var stem = Path.GetFileNameWithoutExtension(filePath);
         var candidates = asset.Exports
             .Where(export => export is not DataTableExport)
@@ -102,7 +110,8 @@ internal sealed class UAssetSession
             asset,
             chosen.Export,
             chosen.Normal,
-            chosen.ClassName)
+            chosen.ClassName,
+            workbench)
         {
             HadSeparateUexp = File.Exists(Path.ChangeExtension(filePath, ".uexp")),
         };
@@ -124,7 +133,8 @@ internal sealed class UAssetSession
 
     public static UAssetSession OpenDataTable(string filePath, string? mappingsPath = null, EngineVersion requestedEngine = EngineVersion.UNKNOWN)
     {
-        var asset = LoadAsset(filePath, mappingsPath, requestedEngine);
+        var workbench = OpenReadableWorkbench(filePath, mappingsPath, requestedEngine);
+        var asset = workbench.Asset;
         var tableExport = asset.Exports.OfType<DataTableExport>().FirstOrDefault(export => export.Table is not null)
             ?? asset.Exports.OfType<DataTableExport>().FirstOrDefault();
         if (tableExport?.Table is null)
@@ -134,7 +144,7 @@ internal sealed class UAssetSession
 
         var export = (Export)tableExport;
         var className = export.GetExportClassType()?.ToString() ?? "DataTable";
-        return new UAssetSession(Path.GetFullPath(filePath), asset, export, tableExport, className)
+        return new UAssetSession(Path.GetFullPath(filePath), asset, export, tableExport, className, workbench)
         {
             HadSeparateUexp = File.Exists(Path.ChangeExtension(filePath, ".uexp")),
         };

@@ -1460,6 +1460,17 @@ public sealed partial class MainWindow : Window
         }
     }
 
+    private async void WeaponChooseMappings_Click(object sender, RoutedEventArgs e)
+    {
+        var path = await PickWorkbenchOpenFileAsync(".usmap");
+        if (path is not null)
+        {
+            WeaponViewModel.MappingsPath = path;
+            UAssetViewModel.MappingsPath = path;
+            ModToolsViewModel.MappingsPath = path;
+        }
+    }
+
     private async void WeaponsScanFolder_Click(object sender, RoutedEventArgs e)
     {
         var folder = await PickFolderAsync();

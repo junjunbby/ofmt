@@ -450,6 +450,12 @@ public static class WeaponModPlanner
 
                 var normalized = WeaponPropertyCatalog.NormalizeEnumValue(input, options);
                 var display = normalized[(normalized.LastIndexOf("::", StringComparison.Ordinal) + 2)..];
+                // Real Fortnite 14.60 Zen assets store bare enum values ("Epic"), while legacy
+                // exports use the class-prefixed form ("EFortRarity::Epic"). Keep the asset's form.
+                if (!property.RawValue.Contains("::", StringComparison.Ordinal) && normalized.Contains("::", StringComparison.Ordinal))
+                {
+                    normalized = normalized[(normalized.LastIndexOf("::", StringComparison.Ordinal) + 2)..];
+                }
                 return (normalized, display);
             }
             default:

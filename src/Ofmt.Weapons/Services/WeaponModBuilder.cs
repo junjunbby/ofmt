@@ -931,6 +931,11 @@ public sealed class WeaponModBuilder
             {
                 var options = WeaponPropertyCatalog.OptionsFor(change.PropertyName, enumProperty.EnumType?.ToString());
                 var normalized = WeaponPropertyCatalog.NormalizeEnumValue(change.NewRaw, options);
+                var existing = enumProperty.Value?.ToString() ?? string.Empty;
+                if (!existing.Contains("::", StringComparison.Ordinal) && normalized.Contains("::", StringComparison.Ordinal))
+                {
+                    normalized = normalized[(normalized.LastIndexOf("::", StringComparison.Ordinal) + 2)..];
+                }
                 asset.AddNameReference(new FString(normalized));
                 enumProperty.Value = new FName(asset, normalized);
                 break;
@@ -962,6 +967,33 @@ public sealed class WeaponModBuilder
         if (File.Exists(uexpPath))
         {
             File.Delete(uexpPath);
+        }
+
+        if (session.Workbench is { IsZenIoStore: true } workbench)
+        {
+            // Single-file Zen-IoStore assets must be rebuilt through the workbench; writing the
+            // synthetic UAssetAPI package as legacy .uasset/.uexp would lose the Zen container.
+            workbench.MarkModified();
+            try
+            {
+                workbench.SaveBinary(stagePath, splitExports: false, overwrite: true);
+            }
+            catch (Exception exception) when (exception is not IOException and not InvalidOperationException)
+            {
+                throw new InvalidOperationException($"Zen-IoStore asset '{Path.GetFileName(stagePath)}' could not be written: {exception.Message}", exception);
+            }
+
+            if (!File.Exists(stagePath) || new FileInfo(stagePath).Length == 0)
+            {
+                throw new InvalidOperationException($"Writing '{Path.GetFileName(stagePath)}' did not produce a non-empty Zen-IoStore .uasset file.");
+            }
+
+            if (File.Exists(uexpPath))
+            {
+                File.Delete(uexpPath);
+            }
+
+            return;
         }
 
         session.Asset.UseSeparateBulkDataFiles = true;

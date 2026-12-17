@@ -83,6 +83,7 @@ public static class WeaponCommands
         var positional = new List<string>();
         string? jsonPath = null;
         string? detail = null;
+        string? mappingsPath = null;
         for (var index = 0; index < args.Length; index++)
         {
             switch (args[index])
@@ -92,6 +93,9 @@ public static class WeaponCommands
                     break;
                 case "--detail" when index + 1 < args.Length:
                     detail = args[++index];
+                    break;
+                case "--mappings" or "--usmap" when index + 1 < args.Length:
+                    mappingsPath = args[++index];
                     break;
                 default:
                     positional.Add(args[index]);
@@ -105,7 +109,7 @@ public static class WeaponCommands
             return 1;
         }
 
-        var reader = new WeaponAssetReader();
+        var reader = new WeaponAssetReader { MappingsPath = mappingsPath };
         var result = reader.Scan(positional[0]);
         Console.WriteLine($"Source: {result.SourcePath}");
         Console.WriteLine($"Container: {result.Container.Summary}");
@@ -341,7 +345,7 @@ public static class WeaponCommands
             return 1;
         }
 
-        var reader = new WeaponAssetReader();
+        var reader = new WeaponAssetReader { MappingsPath = mappingsPath };
         var scan = reader.Scan(positional[0]);
         foreach (var warning in scan.Warnings)
         {
@@ -403,7 +407,7 @@ public static class WeaponCommands
             mode = WeaponReplaceMode.ReplaceWithExisting;
             if (File.Exists(replaceWeapon) && replaceWeapon.EndsWith(".uasset", StringComparison.OrdinalIgnoreCase))
             {
-                replacementSource = WeaponAssetReader.ReadSingleForValidation(replaceWeapon);
+                replacementSource = WeaponAssetReader.ReadSingleForValidation(replaceWeapon, mappingsPath);
             }
             else
             {
@@ -422,7 +426,7 @@ public static class WeaponCommands
         else if (replaceCustom is not null)
         {
             mode = WeaponReplaceMode.CustomAsset;
-            replacementSource = WeaponAssetReader.ReadSingleForValidation(replaceCustom);
+            replacementSource = WeaponAssetReader.ReadSingleForValidation(replaceCustom, mappingsPath);
             changes = WeaponModPlanner.PlanReplacementChanges(target, replacementSource, mode).ToList();
         }
         else if (hasEdited)

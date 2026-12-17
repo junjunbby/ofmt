@@ -79,6 +79,9 @@ public sealed class UAssetWorkbench
     public string? MappingsPath => _mappingsPath;
     public IReadOnlyDictionary<string, string> MapStructTypeOverrides => _mapStructTypeOverrides;
     public bool IsDirty { get; private set; }
+
+    /// <summary>Marks in-memory changes made outside SetValue as modified so Zen saves rebuild the package instead of copying the baseline.</summary>
+    public void MarkModified() => IsDirty = true;
     public string? LastSavedPath { get; private set; }
     public string SourceFileName => Path.GetFileName(SourceAssetPath);
     public int ExportCount => _asset.Exports?.Count ?? 0;
@@ -589,7 +592,11 @@ public sealed class UAssetWorkbench
             if (index.IsImport())
             {
                 var import = index.ToImport(_asset);
-                return $"{import.ObjectName} (import)";
+                var name = import.ObjectName?.ToString() ?? "?";
+                var path = UAssetSession.ResolvePackagePathFromImport(_asset, index);
+                return !string.IsNullOrWhiteSpace(path) && !string.Equals(path, name, StringComparison.Ordinal)
+                    ? $"{name}  [{path}] (import)"
+                    : $"{name} (import)";
             }
 
             if (index.IsExport())

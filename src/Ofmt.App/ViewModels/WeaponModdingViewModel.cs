@@ -118,13 +118,38 @@ public sealed class WeaponModdingViewModel : ObservableObject
     private string _cookLogPath = string.Empty;
     private string _cookSummary = string.Empty;
 
-    private string? MappingsPath => string.IsNullOrWhiteSpace(_settings.MappingsPath) ? null : _settings.MappingsPath!.Trim().Trim('"');
+    /// <summary>
+    /// Optional .usmap mapping file for unversioned / Zen-IoStore assets. Shared with the global
+    /// path settings and saved immediately so scan or single-file reads can use it right away.
+    /// </summary>
+    public string MappingsPath
+    {
+        get => _settings.MappingsPath ?? string.Empty;
+        set
+        {
+            var normalized = (value ?? string.Empty).Trim().Trim('"');
+            if (string.Equals(_settings.MappingsPath ?? string.Empty, normalized, StringComparison.OrdinalIgnoreCase))
+            {
+                return;
+            }
+
+            _settings.MappingsPath = normalized.Length == 0 ? null : normalized;
+            _settings.Save();
+            _reader.MappingsPath = MappingsPathOrNull();
+            Raise(nameof(MappingsPath));
+            Log(string.IsNullOrEmpty(normalized)
+                ? "Mappings cleared: unversioned / Zen-IoStore properties need a matching .usmap file again."
+                : $"Mappings selected: {Path.GetFileName(normalized)}. Scan or rescan the asset to read its typed properties.");
+        }
+    }
+
+    private string? MappingsPathOrNull() => string.IsNullOrWhiteSpace(_settings.MappingsPath) ? null : _settings.MappingsPath!.Trim().Trim('"');
 
     public WeaponModdingViewModel(ViewportHost? viewport = null, AppSettings? settings = null)
     {
         _viewport = viewport;
         _settings = settings ?? new AppSettings();
-        _reader.MappingsPath = MappingsPath;
+        _reader.MappingsPath = MappingsPathOrNull();
         if (!string.IsNullOrWhiteSpace(_settings.WorkspaceRoot))
         {
             _workspaceRoot = _settings.WorkspaceRoot!;
@@ -1214,7 +1239,7 @@ public sealed class WeaponModdingViewModel : ObservableObject
         SetStatus($"Exporting {target.Id} to JSON …");
         try
         {
-            var result = await Task.Run(() => ItemJsonService.ExportJson(target.FilePath, outputPath, mappingsPath: MappingsPath));
+            var result = await Task.Run(() => ItemJsonService.ExportJson(target.FilePath, outputPath, mappingsPath: MappingsPathOrNull()));
             SetStatus($"JSON exported: {result.JsonPath} ({result.Bytes} bytes). Edit it, then import it with IMPORT JSON.");
             Log($"JSON EXPORT: {target.Id} -> {result.JsonPath} ({result.ClassName}, {result.Bytes} bytes)");
             return result.JsonPath;
@@ -1371,7 +1396,8 @@ public sealed class WeaponModdingViewModel : ObservableObject
         WorkspaceRoot = string.IsNullOrWhiteSpace(_settings.WorkspaceRoot) ? DefaultWorkspaceRoot : _settings.WorkspaceRoot!;
         BuildFolderPath = _settings.GameBuildPath ?? string.Empty;
         PaksFolderPath = _settings.PaksFolder ?? string.Empty;
-        _reader.MappingsPath = MappingsPath;
+        _reader.MappingsPath = MappingsPathOrNull();
+        Raise(nameof(MappingsPath));
         ReloadCookedRawAssets();
         _ = RefreshToolsAsync();
     }
@@ -1478,7 +1504,7 @@ public sealed class WeaponModdingViewModel : ObservableObject
 
         try
         {
-            return UAssetWorkbench.Open(_selectedWeapon.Record.FilePath, mappingsPath: MappingsPath).BuildExportTree(0)
+            return UAssetWorkbench.Open(_selectedWeapon.Record.FilePath, mappingsPath: MappingsPathOrNull()).BuildExportTree(0)
                 .Where(node => node.Type == "Struct · DataTableRowHandle")
                 .Select(node => node.Name)
                 .ToList();
@@ -1848,7 +1874,7 @@ public sealed class WeaponModdingViewModel : ObservableObject
         RefreshModePreview();
         try
         {
-            var record = await Task.Run(() => WeaponAssetReader.ReadSingleForValidation(path, MappingsPath));
+            var record = await Task.Run(() => WeaponAssetReader.ReadSingleForValidation(path, MappingsPathOrNull()));
             if (!record.Supported)
             {
                 throw new InvalidOperationException(record.SupportNote ?? "This item kind is not supported.");
@@ -2036,7 +2062,7 @@ public sealed class WeaponModdingViewModel : ObservableObject
             ContainerOutput = ContainerIndex == 1 ? WeaponContainerOutput.IoStore : WeaponContainerOutput.ClassicPak,
             BuildFolderPath = string.IsNullOrWhiteSpace(BuildFolderPath) ? null : BuildFolderPath,
             RepakPath = _settings.RepakPath,
-            MappingsPath = MappingsPath,
+            MappingsPath = MappingsPathOrNull(),
             UnrealPakPath = _settings.UnrealPakPath,
             RetocPath = _settings.RetocPath,
             RawAssets = InsertedRawAssets.Select(asset => new RawAssetInsertion

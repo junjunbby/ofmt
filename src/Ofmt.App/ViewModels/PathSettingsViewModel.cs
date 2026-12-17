@@ -148,7 +148,7 @@ public sealed class PathSettingsViewModel : ObservableObject
             Add("RetocPath", "RETOC.EXE", "IoStore output (.utoc/.ucas). retoc 0.1.5 is bundled and extracted automatically; a manual path overrides it.", PathFieldKind.File, [".exe"], File.Exists, settings.RetocPath),
             Add("RepakPath", "REPAK.EXE", "Classic .pak verification. repak 0.2.3 is bundled and extracted automatically; a manual path overrides it.", PathFieldKind.File, [".exe"], File.Exists, settings.RepakPath),
             Add("UnrealPakPath", "UNREALPAK.EXE (OPTIONAL)", "Optional UnrealPak.exe from UE 4.26. Empty = built-in packer.", PathFieldKind.File, [".exe"], File.Exists, settings.UnrealPakPath),
-            Add("MappingsPath", "MAPPINGS (.USMAP, OPTIONAL)", "Default mappings file for the UAsset Workbench. Empty = choose per asset.", PathFieldKind.File, [".usmap"], File.Exists, settings.MappingsPath),
+            Add("MappingsPath", "MAPPINGS (.USMAP, OPTIONAL)", "Default mappings file for Item Studio and the UAsset Workbench. Empty = choose per asset.", PathFieldKind.File, [".usmap"], File.Exists, settings.MappingsPath),
             Add("RawAssetsFolder", "RAW ASSETS FOLDER", "Source folder for textures, sounds and meshes edited and cooked in the Raw Assets / Cooking tab. Empty = %LOCALAPPDATA%\\OFMT\\cook\\RawAssets.", PathFieldKind.Folder, [], Directory.Exists, settings.RawAssetsFolder),
         ];
         foreach (var field in Fields)

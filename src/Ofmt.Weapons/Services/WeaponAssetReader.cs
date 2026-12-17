@@ -973,6 +973,9 @@ public sealed class WeaponAssetReader
                 FloatPropertyData floatProperty => FormatFloat(floatProperty.Value),
                 IntPropertyData intProperty => intProperty.Value.ToString(CultureInfo.InvariantCulture),
                 BoolPropertyData boolProperty => boolProperty.Value ? "true" : "false",
+                GameplayTagContainerPropertyData tagContainer => string.Join(", ",
+                    (tagContainer.Value ?? []).Select(tag => tag?.ToString()).Where(tag => !string.IsNullOrWhiteSpace(tag))),
+                ArrayPropertyData arrayProperty => FormatSimpleArraySummary(arrayProperty),
                 _ => child.RawValue?.ToString() ?? child.PropertyType.ToString(),
             };
             parts.Add($"{name}={value}");
@@ -1006,7 +1009,18 @@ public sealed class WeaponAssetReader
 
         foreach (var child in structProperty.Value)
         {
-            if (child is ArrayPropertyData array)
+            if (child is GameplayTagContainerPropertyData tagContainer)
+            {
+                foreach (var tag in tagContainer.Value ?? [])
+                {
+                    var text = tag?.ToString();
+                    if (!string.IsNullOrWhiteSpace(text))
+                    {
+                        yield return text!;
+                    }
+                }
+            }
+            else if (child is ArrayPropertyData array)
             {
                 foreach (var item in array.Value)
                 {
@@ -1030,6 +1044,22 @@ public sealed class WeaponAssetReader
                 }
             }
         }
+    }
+
+    private static string FormatSimpleArraySummary(ArrayPropertyData arrayProperty)
+    {
+        var values = arrayProperty.Value.Take(8).Select(item => item switch
+        {
+            NamePropertyData nameProperty => nameProperty.Value?.ToString() ?? string.Empty,
+            StrPropertyData stringProperty => stringProperty.Value?.ToString() ?? string.Empty,
+            FloatPropertyData floatProperty => FormatFloat(floatProperty.Value),
+            IntPropertyData intProperty => intProperty.Value.ToString(CultureInfo.InvariantCulture),
+            BoolPropertyData boolProperty => boolProperty.Value ? "true" : "false",
+            EnumPropertyData enumProperty => enumProperty.Value?.ToString() ?? string.Empty,
+            _ => item.RawValue?.ToString() ?? item.PropertyType?.ToString() ?? string.Empty,
+        });
+        var summary = string.Join(", ", values);
+        return arrayProperty.Value.Length > 8 ? $"{summary}, … +{arrayProperty.Value.Length - 8}" : summary;
     }
 
     private static string FormatSoftObject(SoftObjectPropertyData property)

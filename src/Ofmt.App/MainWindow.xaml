@@ -860,6 +860,25 @@
                                     Style="{StaticResource SecondaryButtonStyle}" Padding="10,9" FontSize="10"
                                     Click="WeaponsScanFile_Click" />
                         </Grid>
+                        <StackPanel Spacing="5">
+                            <TextBlock Text=".USMAP MAPPINGS (OPTIONAL, FOR UNVERSIONED / ZEN ASSETS)" Style="{StaticResource FieldLabelStyle}" />
+                            <Grid ColumnSpacing="6">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="36" />
+                                </Grid.ColumnDefinitions>
+                                <TextBox Text="{Binding MappingsPath, Mode=TwoWay}"
+                                         Style="{StaticResource InputTextBoxStyle}" FontSize="10"
+                                         PlaceholderText="Matching .usmap file for Fortnite / UE4.26 Zen assets"
+                                         AutomationProperties.AutomationId="WeaponMappingsBox" />
+                                <Button Grid.Column="1" Content="…" Click="WeaponChooseMappings_Click"
+                                        AutomationProperties.AutomationId="WeaponChooseMappingsButton"
+                                        ToolTipService.ToolTip="Choose a .usmap mapping file for Item Studio reads and builds"
+                                        Style="{StaticResource SecondaryButtonStyle}" Padding="9,6" MinWidth="36" />
+                            </Grid>
+                            <TextBlock Text="Needed for unversioned or Zen-IoStore .uasset files without .uexp. Choose the matching .usmap, then scan or rescan the asset."
+                                       Style="{StaticResource MutedCaptionStyle}" TextWrapping="Wrap" />
+                        </StackPanel>
                         <Button Content="CANCEL SCAN" AutomationProperties.AutomationId="WeaponsCancelScanButton"
                                 Style="{StaticResource QuietButtonStyle}" Padding="10,6" FontSize="10"
                                 Visibility="{Binding ScanProgressVisibility, Mode=OneWay}"

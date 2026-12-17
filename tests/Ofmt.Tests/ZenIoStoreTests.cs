@@ -1,4 +1,5 @@
 using System.Buffers.Binary;
+using System.Security.Cryptography;
 using System.Text;
 using Ofmt.Weapons.Models;
 using Ofmt.Weapons.Services;
@@ -13,6 +14,12 @@ namespace Ofmt.Tests;
 
 public sealed class ZenIoStoreTests
 {
+    private const string RealWeaponFileName = "WID_Assault_AutoHigh_Athena_VR_Ore_T03.uasset";
+    private const string RealWeaponSha256 = "37b9368cdd3dd6cc60bc980bd7decb87b1ba1fed003621ccf00df05d27e58e98";
+    private static string RealWeaponPath => Path.Combine(TestPaths.Root, "tests", "Fixtures", "real", RealWeaponFileName);
+    private static string RealWeaponTrimmedMappingsPath => Path.Combine(TestPaths.Root, "tests", "Fixtures", "real", "fortnite-14.60-trimmed.usmap");
+    private static string RealWeaponFullMappingsPath => Path.Combine(TestPaths.Root, "tests", "Fixtures", "real", "fortnite-14.60.usmap");
+
     private sealed class TempWorkspace : IDisposable
     {
         public TempWorkspace()
@@ -843,5 +850,248 @@ public sealed class ZenIoStoreTests
         var json = File.ReadAllText(jsonPath);
         Assert.Contains("MaxStackSize", json);
         Assert.Contains("Base description", json);
+    }
+
+    [Fact]
+    public void RealFortnite1460ZenWeapon_WithModulelessMappings_ReadsTypedPropertiesAndResolvesImports()
+    {
+        Assert.True(File.Exists(RealWeaponPath), "Missing real fixture: " + RealWeaponPath);
+        Assert.True(File.Exists(RealWeaponTrimmedMappingsPath), "Missing trimmed mappings: " + RealWeaponTrimmedMappingsPath);
+        var sourceBytes = File.ReadAllBytes(RealWeaponPath);
+        Assert.Equal(6432, sourceBytes.Length);
+        Assert.Equal(RealWeaponSha256, Convert.ToHexString(SHA256.HashData(sourceBytes)).ToLowerInvariant());
+        Assert.False(ZenPackage.HasLegacySignature(sourceBytes));
+
+        // The trimmed 14.60 usmap keeps the real v0 format without PPTH module paths (the original bug trigger).
+        var mappings = new Usmap(RealWeaponTrimmedMappingsPath);
+        Assert.Null(mappings.Schemas["FortWeaponRangedItemDefinition"].ModulePath);
+        var package = ZenPackage.TryRead(RealWeaponPath, out var zenError);
+        Assert.NotNull(package);
+        Assert.Null(zenError);
+        Assert.Equal(ZenLayoutKind.Ue4Initial, package!.Layout);
+        Assert.Equal(0x5cf0a448b1c0c89cUL, package.ExportMap[0].ClassIndex);
+
+        var workbench = UAssetWorkbench.Open(RealWeaponPath, EngineVersion.UNKNOWN, RealWeaponTrimmedMappingsPath);
+        Assert.True(workbench.IsZenIoStore);
+        Assert.False(workbench.IsZenRawMode);
+        Assert.Equal(1, workbench.ExportCount);
+        Assert.Equal(11, workbench.ImportCount);
+
+        var export = Assert.Single(workbench.ReadExports());
+        Assert.Equal("FortWeaponRangedItemDefinition", export.ClassName);
+        Assert.Equal("WID_Assault_AutoHigh_Athena_VR_Ore_T03", export.ObjectName);
+        Assert.Equal(41, export.PropertyCount);
+
+        var imports = workbench.ReadImports();
+        Assert.Equal(11, imports.Count);
+        var statImport = Assert.Single(imports, entry => entry.ObjectName == "AthenaRangedWeapons");
+        Assert.Equal("PackageImport", statImport.ClassName);
+        Assert.Equal("/Game/Athena/Items/Weapons/AthenaRangedWeapons", statImport.PackageName);
+        Assert.Equal("/Game/Athena/Items/Weapons/AthenaRangedWeapons (import)", statImport.Outer);
+        var lootImport = Assert.Single(imports, entry => entry.ObjectName == "LootLevelData");
+        Assert.Equal("/Game/Items/Datatables/LootLevelData", lootImport.PackageName);
+        var iconImport = Assert.Single(imports, entry => entry.ObjectName == "WID_Assault_Auto_SR_Ore_T06");
+        Assert.Equal("/Game/Items/Weapons/Ranged/Assault/Auto_High/WID_Assault_Auto_SR_Ore_T06", iconImport.PackageName);
+        Assert.Contains(imports, entry => entry.ClassName == "ScriptImport" && entry.ObjectName == "FortWeaponRangedItemDefinition" && entry.PackageName == "/Script/FortniteGame");
+        Assert.Contains(imports, entry => entry.ClassName == "ScriptImport" && entry.ObjectName == "Default__FortWeaponRangedItemDefinition" && entry.PackageName == "/Script/FortniteGame");
+        Assert.Contains(imports, entry => entry.ClassName == "ScriptImport" && entry.ObjectName == "GameplayTag" && entry.PackageName == "/Script/GameplayTags");
+        Assert.Contains(imports, entry => entry.ClassName == "Package" && entry.ObjectName == "/Script/FortniteGame");
+        Assert.Contains(imports, entry => entry.ClassName == "Package" && entry.ObjectName == "/Script/GameplayTags");
+
+        var tree = workbench.BuildExportTree(0);
+        Assert.Equal(41, tree.Count);
+        var flat = Flatten(tree).ToList();
+        foreach (var expected in new[]
+                 {
+                     "WeaponActorClass", "WeaponMeshOverride", "WeaponStatHandle", "BaseAlteration", "BaseCosmeticAlteration",
+                     "PrimaryFireAbility", "AmmoData", "TriggerType", "ReticleCornerAngles", "AnalyticTags", "ActualAnalyticFNames",
+                     "CreativeTagsHelper", "MiniMapViewableDistance", "MiniMapIconBrush", "LootLevelData", "PickupSkeletalMesh",
+                     "PickupSound", "DropSound", "DisassembleDurabilityDegradeMinLootPercent", "DisassembleDurabilityDegradeMaxLootPercent",
+                     "MinLevel", "Rarity", "Tier", "DisplayName", "Description", "SearchTags", "GameplayTags", "FrontendPreviewScale",
+                     "StatList", "SmallPreviewImage", "LargePreviewImage", "FrontendPreviewPivotOffset", "FrontendPreviewInitialRotation",
+                 })
+        {
+            Assert.Contains(flat, node => node.Name == expected);
+        }
+
+        Assert.Equal("AthenaRangedWeapons  [/Game/Athena/Items/Weapons/AthenaRangedWeapons] (import)", Find(tree, "DataTable").Value);
+        Assert.Equal("Assault_Auto_Athena_VR_Ore_T03", Find(tree, "RowName").Value);
+        Assert.Equal("Automatic", Find(tree, "TriggerType").Value);
+        Assert.Equal("Epic", Find(tree, "Rarity").Value);
+        Assert.Equal("IV", Find(tree, "Tier").Value);
+        Assert.Equal("-1", Find(tree, "MinLevel").Value);
+        Assert.True(Find(tree, "MinLevel").Editable);
+        Assert.True(Find(tree, "Rarity").Editable);
+        Assert.Equal(["0", "89", "179", "270"], Find(tree, "ReticleCornerAngles").Children.Select(child => child.Value).ToArray());
+        Assert.Contains("Assault Rifle", Find(tree, "DisplayName").Value);
+        Assert.Equal("1.01999998", Find(tree, "FrontendPreviewScale").Value);
+        Assert.Contains("Gameplay.DamageSource.Weapon", Find(tree, "GameplayTags").Children.First().Value);
+
+        var propertyTree = ItemJsonService.ReadPropertyTree(RealWeaponPath, RealWeaponTrimmedMappingsPath);
+        Assert.Equal(41, propertyTree.Count);
+        var statNode = Assert.Single(propertyTree, node => node.Name == "WeaponStatHandle");
+        Assert.Contains(statNode.Children, child => child.Name == "DataTable" && child.DisplayValue == "AthenaRangedWeapons  [/Game/Athena/Items/Weapons/AthenaRangedWeapons]");
+        Assert.Contains(statNode.Children, child => child.Name == "RowName" && child.DisplayValue == "Assault_Auto_Athena_VR_Ore_T03");
+        var rarityNode = Assert.Single(propertyTree, node => node.Name == "Rarity");
+        Assert.Equal("Epic", rarityNode.DisplayValue);
+        Assert.True(rarityNode.Editable);
+        var minLevelNode = Assert.Single(propertyTree, node => node.Name == "MinLevel");
+        Assert.Equal("-1", minLevelNode.DisplayValue);
+        Assert.True(minLevelNode.Editable);
+        var tagsNode = Assert.Single(propertyTree, node => node.Name == "GameplayTags");
+        Assert.Contains(tagsNode.Children, child => child.RawValue.Contains("phoebe.weapon.ranged.rifle"));
+        var iconNode = Assert.Single(propertyTree, node => node.Name == "MiniMapIconBrush");
+        Assert.Contains(iconNode.Children, child => child.Name == "ResourceObject" && child.DisplayValue == "WID_Assault_Auto_SR_Ore_T06  [/Game/Items/Weapons/Ranged/Assault/Auto_High/WID_Assault_Auto_SR_Ore_T06]");
+
+        // Item Studio-style read: the handle resolves to its table path, but the table file is not supplied.
+        var record = WeaponAssetReader.ReadSingleForValidation(RealWeaponPath, RealWeaponTrimmedMappingsPath);
+        Assert.Equal("FortWeaponRangedItemDefinition", record.ClassName);
+        Assert.Equal("AthenaRangedWeapons", record.StatTableName);
+        Assert.Equal("Assault_Auto_Athena_VR_Ore_T03", record.StatRowName);
+        Assert.Equal("/Game/Athena/Items/Weapons/AthenaRangedWeapons", record.StatTableImportPath);
+        Assert.False(record.HasLinkedStats);
+        Assert.Contains(record.Warnings, warning =>
+            warning.Contains("AthenaRangedWeapons") &&
+            warning.Contains("/Game/Athena/Items/Weapons/AthenaRangedWeapons") &&
+            warning.Contains("not in the scanned folder"));
+        Assert.Equal(41, record.RawPropertyCount);
+        var gameplayTagsProperty = Assert.Single(record.Properties, property => property.RawName == "GameplayTags");
+        Assert.Contains("9 tag(s)", gameplayTagsProperty.DisplayValue);
+        Assert.Contains(record.Properties, property => property.RawName == "AnalyticTags" && property.DisplayValue.Contains("2 tag(s)"));
+    }
+
+    [Fact]
+    public void RealFortnite1460ZenWeapon_UnchangedSave_IsByteIdentical()
+    {
+        var sourceBytes = File.ReadAllBytes(RealWeaponPath);
+        using var workspace = new TempWorkspace();
+        foreach (var splitExports in new[] { false, true })
+        {
+            var workbench = UAssetWorkbench.Open(RealWeaponPath, EngineVersion.UNKNOWN, RealWeaponTrimmedMappingsPath);
+            var outputPath = workspace.PathOf($"unchanged-{splitExports}.uasset");
+            var saved = workbench.SaveBinary(outputPath, splitExports);
+            Assert.False(saved.SplitExports);
+            Assert.Equal(RealWeaponSha256, saved.Sha256);
+            Assert.Equal(sourceBytes, File.ReadAllBytes(outputPath));
+            Assert.False(File.Exists(Path.ChangeExtension(outputPath, ".uexp")));
+        }
+
+        Assert.Equal(sourceBytes, File.ReadAllBytes(RealWeaponPath));
+    }
+
+    [Fact]
+    public void RealFortnite1460ZenWeapon_EditSaveReopen_PersistsChangedValues()
+    {
+        var sourceBytes = File.ReadAllBytes(RealWeaponPath);
+        var workbench = UAssetWorkbench.Open(RealWeaponPath, EngineVersion.UNKNOWN, RealWeaponTrimmedMappingsPath);
+        var tree = workbench.BuildExportTree(0);
+        var minLevel = Find(tree, "MinLevel");
+        Assert.True(minLevel.Editable);
+        Assert.Equal("-1", minLevel.Value);
+        var rarity = Find(tree, "Rarity");
+        Assert.True(rarity.Editable);
+        Assert.Equal("Epic", rarity.Value);
+
+        workbench.SetValue(0, minLevel.Path, "42");
+        workbench.SetValue(0, rarity.Path, "Legendary");
+
+        using var workspace = new TempWorkspace();
+        var outputPath = workspace.PathOf(Path.Combine("out", "EditedWeapon.uasset"));
+        var saved = workbench.SaveBinary(outputPath, splitExports: false);
+        Assert.Contains("read-back check passed", saved.Summary);
+        Assert.True(File.Exists(outputPath));
+        Assert.False(File.Exists(Path.ChangeExtension(outputPath, ".uexp")));
+        Assert.Equal(sourceBytes, File.ReadAllBytes(RealWeaponPath));
+        Assert.NotEqual(sourceBytes, File.ReadAllBytes(outputPath));
+
+        var reopened = UAssetWorkbench.Open(outputPath, EngineVersion.UNKNOWN, RealWeaponTrimmedMappingsPath);
+        Assert.True(reopened.IsZenIoStore);
+        Assert.False(reopened.IsZenRawMode);
+        Assert.Equal("FortWeaponRangedItemDefinition", Assert.Single(reopened.ReadExports()).ClassName);
+        var reopenedTree = reopened.BuildExportTree(0);
+        Assert.Equal(41, reopenedTree.Count);
+        Assert.Equal("42", Find(reopenedTree, "MinLevel").Value);
+        Assert.Equal("Legendary", Find(reopenedTree, "Rarity").Value);
+        Assert.Equal("IV", Find(reopenedTree, "Tier").Value);
+        Assert.Equal("Assault_Auto_Athena_VR_Ore_T03", Find(reopenedTree, "RowName").Value);
+        Assert.Equal("AthenaRangedWeapons  [/Game/Athena/Items/Weapons/AthenaRangedWeapons] (import)", Find(reopenedTree, "DataTable").Value);
+
+        var record = WeaponAssetReader.ReadSingleForValidation(outputPath, RealWeaponTrimmedMappingsPath);
+        Assert.Equal("FortWeaponRangedItemDefinition", record.ClassName);
+        Assert.Equal("Legendary", record.Rarity);
+        Assert.Equal("AthenaRangedWeapons", record.StatTableName);
+        Assert.Equal("Assault_Auto_Athena_VR_Ore_T03", record.StatRowName);
+        var minLevelProperty = Assert.Single(record.Properties, property => property.RawName == "MinLevel");
+        Assert.Equal("42", minLevelProperty.RawValue);
+    }
+
+    [Fact]
+    public void RealFortnite1460ZenWeapon_WeaponModBuilder_EditStagesZenCopyAndReadsBack()
+    {
+        using var workspace = new TempWorkspace();
+        var sourceDir = Directory.CreateDirectory(workspace.PathOf("source")).FullName;
+        var sourcePath = Path.Combine(sourceDir, RealWeaponFileName);
+        File.Copy(RealWeaponPath, sourcePath);
+
+        var reader = new WeaponAssetReader { MappingsPath = RealWeaponTrimmedMappingsPath };
+        var scan = reader.Scan(sourceDir);
+        Assert.Empty(scan.Issues);
+        var target = Assert.Single(scan.Weapons);
+        Assert.Equal("FortWeaponRangedItemDefinition", target.ClassName);
+        Assert.Equal("AthenaRangedWeapons", target.StatTableName);
+        Assert.False(target.HasLinkedStats);
+
+        var changes = new List<WeaponChange>
+        {
+            WeaponModPlanner.PrepareChange(target, new WeaponPropertyEdit(WeaponRoles.Weapon, "MinLevel", "42")),
+            WeaponModPlanner.PrepareChange(target, new WeaponPropertyEdit(WeaponRoles.Weapon, "Rarity", "Legendary")),
+        };
+        Assert.Equal("Legendary", changes.Single(change => change.PropertyName == "Rarity").NewRaw);
+        var result = new WeaponModBuilder().Build(new WeaponModRequest
+        {
+            Target = target,
+            Mode = WeaponReplaceMode.EditProperties,
+            Changes = changes,
+            ModName = "ZenEdit",
+            WorkspaceRoot = workspace.PathOf("workspace"),
+            MappingsPath = RealWeaponTrimmedMappingsPath,
+            ContainerOutput = WeaponContainerOutput.ClassicPak,
+        });
+
+        Assert.NotNull(result.PakPath);
+        Assert.True(File.Exists(result.PakPath));
+        Assert.Contains(result.Verification, line => line.Contains("Roundtrip weapon") && line.Contains("MinLevel=42") && line.Contains("Rarity=Legendary"));
+        var stagedPath = WeaponModBuilder.GetStagePath(result.StagingDirectory, target.ContentRelativePath);
+        Assert.True(File.Exists(stagedPath));
+        Assert.False(File.Exists(Path.ChangeExtension(stagedPath, ".uexp")));
+        Assert.NotNull(ZenPackage.TryRead(stagedPath, out _));
+
+        var staged = UAssetWorkbench.Open(stagedPath, EngineVersion.UNKNOWN, RealWeaponTrimmedMappingsPath);
+        Assert.True(staged.IsZenIoStore);
+        Assert.Equal("FortWeaponRangedItemDefinition", Assert.Single(staged.ReadExports()).ClassName);
+        var stagedTree = staged.BuildExportTree(0);
+        Assert.Equal(41, stagedTree.Count);
+        Assert.Equal("42", Find(stagedTree, "MinLevel").Value);
+        Assert.Equal("Legendary", Find(stagedTree, "Rarity").Value);
+        Assert.Equal("Assault_Auto_Athena_VR_Ore_T03", Find(stagedTree, "RowName").Value);
+        Assert.Equal(File.ReadAllBytes(RealWeaponPath), File.ReadAllBytes(sourcePath));
+    }
+
+    [RealFixtureFact("fortnite-14.60.usmap")]
+    public void RealFortnite1460ZenWeapon_WithFullFortniteUsmap_ReadsAllProperties()
+    {
+        var workbench = UAssetWorkbench.Open(RealWeaponPath, EngineVersion.UNKNOWN, RealWeaponFullMappingsPath);
+        Assert.True(workbench.IsZenIoStore);
+        Assert.False(workbench.IsZenRawMode);
+        var export = Assert.Single(workbench.ReadExports());
+        Assert.Equal("FortWeaponRangedItemDefinition", export.ClassName);
+        Assert.Equal(41, export.PropertyCount);
+        var tree = workbench.BuildExportTree(0);
+        Assert.Equal(41, tree.Count);
+        Assert.Equal("-1", Find(tree, "MinLevel").Value);
+        Assert.Equal("Assault_Auto_Athena_VR_Ore_T03", Find(tree, "RowName").Value);
+        var record = WeaponAssetReader.ReadSingleForValidation(RealWeaponPath, RealWeaponFullMappingsPath);
+        Assert.Equal("AthenaRangedWeapons", record.StatTableName);
+        Assert.Equal("/Game/Athena/Items/Weapons/AthenaRangedWeapons", record.StatTableImportPath);
     }
 }

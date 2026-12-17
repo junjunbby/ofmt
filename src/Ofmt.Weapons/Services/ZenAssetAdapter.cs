@@ -64,18 +64,25 @@ public static class ZenAssetAdapter
 {
     private const ulong ScriptIndexMask = 0x3FFF_FFFF_FFFF_FFFFuL;
     private const ulong ScriptIndexTag = 1uL << 62;
+    private const ulong PackageImportTag = 2uL << 62;
     private const uint NameIndexMask = 0x3FFF_FFFFu;
 
     private sealed record ScriptObject(string FullName, string Name, string ModulePath, bool IsSchema);
+    private sealed record PackageImportInfo(string PackagePath, string ObjectName);
 
-    /// <summary>Computes the FPackageObjectIndex hash for a script object path (e.g. /Script/FortniteGame.FortItemDefinition).</summary>
-    public static ulong ScriptObjectHash(string fullName)
+    /// <summary>Computes the UE4.26 legacy object-path hash without the two-bit FPackageObjectIndex type tag.</summary>
+    public static ulong ObjectPathHash(string fullName)
     {
         var normalized = fullName.Replace('.', '/').Replace(':', '/').ToLowerInvariant();
         var bytes = Encoding.Unicode.GetBytes(normalized);
-        ulong hash = ZenPackage.CityHash64(bytes);
-        return (hash & ScriptIndexMask) | ScriptIndexTag;
+        return ZenPackage.CityHash64(bytes) & ScriptIndexMask;
     }
+
+    /// <summary>Computes the FPackageObjectIndex hash for a script object path (e.g. /Script/FortniteGame.FortItemDefinition).</summary>
+    public static ulong ScriptObjectHash(string fullName) => ObjectPathHash(fullName) | ScriptIndexTag;
+
+    /// <summary>Computes the FPackageObjectIndex hash for an imported package object (e.g. /Game/X/Asset.Asset).</summary>
+    public static ulong PackageImportHash(string fullObjectPath) => ObjectPathHash(fullObjectPath) | PackageImportTag;
 
     public static ZenBinding Bind(ZenPackage zen, Usmap? mappings, EngineVersion requestedEngine)
     {
@@ -86,7 +93,9 @@ public static class ZenAssetAdapter
                 "No mappings loaded. Class names and unversioned properties cannot be read without matching .usmap mappings; header, names, imports and exports remain readable and properties are shown as raw data. Open with --mappings <file.usmap>.");
         }
 
-        var scriptObjects = BuildScriptObjectMap(mappings);
+        var scriptObjects = BuildScriptObjectMap(mappings, zen);
+        var packageImports = BuildPackageImportMap(zen);
+        var scriptPackages = BuildScriptPackageMap(zen);
 
         var asset = new UAsset(engine, mappings)
         {
@@ -136,6 +145,10 @@ public static class ZenAssetAdapter
                         pendingModuleOuters.Add((importIndex, resolved.ModulePath));
                     }
                 }
+                else if (scriptPackages.TryGetValue(raw, out var modulePath))
+                {
+                    asset.Imports.Add(CreateImport(asset, "Package", modulePath, modulePath, FPackageIndex.FromRawIndex(0)));
+                }
                 else
                 {
                     asset.Imports.Add(CreateImport(asset, "ScriptImport", $"ScriptImport_0x{raw:x}", "None", FPackageIndex.FromRawIndex(0)));
@@ -143,7 +156,15 @@ public static class ZenAssetAdapter
             }
             else if (type == 2)
             {
-                asset.Imports.Add(CreateImport(asset, "PackageImport", $"PackageImport_0x{raw:x}", "None", FPackageIndex.FromRawIndex(0)));
+                if (packageImports.TryGetValue(raw, out var packageInfo))
+                {
+                    asset.Imports.Add(CreateImport(asset, "PackageImport", packageInfo.ObjectName, packageInfo.PackagePath, FPackageIndex.FromRawIndex(0)));
+                    pendingModuleOuters.Add((importIndex, packageInfo.PackagePath));
+                }
+                else
+                {
+                    asset.Imports.Add(CreateImport(asset, "PackageImport", $"PackageImport_0x{raw:x}", "None", FPackageIndex.FromRawIndex(0)));
+                }
             }
             else if (type == 0)
             {
@@ -156,7 +177,7 @@ public static class ZenAssetAdapter
             rawToImportIndex.TryAdd(raw, importIndex);
         }
 
-        // Now append module package imports and point resolved script imports at their module.
+        // Now append module/package imports and point resolved script and package imports at their outer package.
         foreach (var (importIndex, modulePath) in pendingModuleOuters)
         {
             int moduleIndex = GetOrCreateModuleImport(asset, moduleImports, modulePath);
@@ -413,25 +434,128 @@ public static class ZenAssetAdapter
         return FPackageIndex.FromRawIndex(0);
     }
 
-    private static Dictionary<ulong, ScriptObject> BuildScriptObjectMap(Usmap mappings)
+    private static readonly string[] DefaultScriptModules =
+    [
+        "/Script/FortniteGame",
+        "/Script/Engine",
+        "/Script/CoreUObject",
+    ];
+
+    private static Dictionary<ulong, PackageImportInfo> BuildPackageImportMap(ZenPackage zen)
+    {
+        var map = new Dictionary<ulong, PackageImportInfo>();
+        void AddCandidate(string fullObjectPath)
+        {
+            if (!fullObjectPath.StartsWith("/", StringComparison.Ordinal)) return;
+            int dot = fullObjectPath.LastIndexOf('.');
+            if (dot <= 0 || dot >= fullObjectPath.Length - 1) return;
+            string packagePath = fullObjectPath[..dot];
+            string objectName = fullObjectPath[(dot + 1)..];
+            map.TryAdd(PackageImportHash(fullObjectPath), new PackageImportInfo(packagePath, objectName));
+        }
+
+        foreach (var rawName in zen.Names)
+        {
+            var name = rawName?.Trim();
+            if (string.IsNullOrEmpty(name) || !name.StartsWith("/", StringComparison.Ordinal)) continue;
+            if (name.Contains('.'))
+            {
+                AddCandidate(name);
+                continue;
+            }
+
+            // UE4.26 legacy imports hash the full object path (/Game/Path/Asset.Asset), while the
+            // Zen name map contains both that path and the bare package path.
+            int slash = name.LastIndexOf('/');
+            if (slash >= 0 && slash + 1 < name.Length)
+            {
+                AddCandidate($"{name}.{name[(slash + 1)..]}");
+            }
+        }
+
+        return map;
+    }
+
+    private static Dictionary<ulong, string> BuildScriptPackageMap(ZenPackage zen)
+    {
+        var map = new Dictionary<ulong, string>();
+        void Add(string? modulePath)
+        {
+            if (IsScriptModulePath(modulePath))
+            {
+                map.TryAdd(ScriptObjectHash(modulePath!), modulePath!);
+            }
+        }
+
+        foreach (var module in DefaultScriptModules) Add(module);
+        foreach (var rawName in zen.Names) Add(rawName?.Trim());
+        return map;
+    }
+
+    private static Dictionary<ulong, ScriptObject> BuildScriptObjectMap(Usmap mappings, ZenPackage zen)
     {
         var map = new Dictionary<ulong, ScriptObject>();
+
+        // Older Fortnite usmaps (format v0 without a PPTH extension) store schema names without
+        // their module path. The Zen export map still references script classes by their full
+        // /Script/Module.Class hash, so try the script modules the asset itself references.
+        var candidateModules = new List<string>();
+        var seenModules = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        void AddModule(string? modulePath)
+        {
+            if (IsScriptModulePath(modulePath) && seenModules.Add(modulePath!))
+            {
+                candidateModules.Add(modulePath!);
+            }
+        }
+        foreach (var module in DefaultScriptModules) AddModule(module);
+        foreach (var name in zen.Names) AddModule(name?.Trim());
+        foreach (var schema in mappings.Schemas.Values.Distinct()) AddModule(schema.ModulePath);
+        foreach (var entry in mappings.EnumMap.Values) AddModule(entry.ModulePath);
+
+        void AddScriptObject(string? name, string? modulePath, bool isSchema)
+        {
+            if (string.IsNullOrEmpty(name)) return;
+            if (!string.IsNullOrEmpty(modulePath))
+            {
+                string fullName = $"{modulePath}.{name}";
+                map[ScriptObjectHash(fullName)] = new ScriptObject(fullName, name, modulePath, isSchema);
+                return;
+            }
+
+            foreach (var module in candidateModules)
+            {
+                string fullName = $"{module}.{name}";
+                map.TryAdd(ScriptObjectHash(fullName), new ScriptObject(fullName, name, module, isSchema));
+            }
+        }
+
         foreach (var entry in mappings.EnumMap.Values)
         {
-            if (string.IsNullOrEmpty(entry.Name)) continue;
-            string modulePath = entry.ModulePath ?? string.Empty;
-            string fullName = string.IsNullOrEmpty(modulePath) ? entry.Name : $"{modulePath}.{entry.Name}";
-            ulong hash = ScriptObjectHash(fullName);
-            map[hash] = new ScriptObject(fullName, entry.Name, modulePath, IsSchema: false);
+            AddScriptObject(entry.Name, entry.ModulePath, isSchema: false);
         }
+        void AddSchemaObject(string? name, string? modulePath)
+        {
+            if (string.IsNullOrEmpty(name)) return;
+            AddScriptObject(name, modulePath, isSchema: true);
+            // Zen export TemplateIndex references the class default object (Default__<Class>).
+            AddScriptObject($"Default__{name}", modulePath, isSchema: false);
+        }
+
         foreach (var schema in mappings.Schemas.Values.Distinct())
         {
-            if (string.IsNullOrEmpty(schema.Name)) continue;
-            string modulePath = schema.ModulePath ?? string.Empty;
-            string fullName = string.IsNullOrEmpty(modulePath) ? schema.Name : $"{modulePath}.{schema.Name}";
-            ulong hash = ScriptObjectHash(fullName);
-            map[hash] = new ScriptObject(fullName, schema.Name, modulePath, IsSchema: true);
+            AddSchemaObject(schema.Name, schema.ModulePath);
         }
         return map;
+    }
+
+    private static bool IsScriptModulePath(string? value)
+    {
+        if (string.IsNullOrEmpty(value) || !value.StartsWith("/Script/", StringComparison.Ordinal) || value.Length <= "/Script/".Length)
+        {
+            return false;
+        }
+
+        return value.IndexOfAny(['/', '.', ':'], "/Script/".Length) < 0;
     }
 }
