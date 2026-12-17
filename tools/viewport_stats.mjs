@@ -2,8 +2,8 @@ import fs from 'node:fs';
 
 const out = process.argv[2] ?? 'artifacts/phase21/controls/live_stats.json';
 const pages = await (await fetch('http://127.0.0.1:9222/json')).json();
-const page = pages.find(entry => entry.type === 'page' && entry.url.includes('onyxstudio.local'));
-if (!page) throw new Error('Onyx Studio viewport page not found.');
+const page = pages.find(entry => entry.type === 'page' && entry.url.includes('ofmt.local'));
+if (!page) throw new Error('OFMT viewport page not found.');
 
 const socket = new WebSocket(page.webSocketDebuggerUrl);
 await new Promise((resolve, reject) => {
@@ -30,7 +30,7 @@ function send(method, params = {}) {
 
 const result = await send('Runtime.evaluate', {
     expression: `({
-        stats: window.onyxViewport?.getStats(),
+        stats: window.ofmtViewport?.getStats(),
         assetName: document.querySelector('#asset-name')?.textContent,
         error: document.querySelector('#error:not(.hidden) #error-text')?.textContent || null
     })`,

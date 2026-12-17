@@ -1,4 +1,4 @@
-# Onyx Studio – Phase 2.1: Stabilization & Verification
+# OFMT – Phase 2.1: Stabilization & Verification
 
 **Version:** 1.0.0  
 **Datum:** 12.12.2026  
@@ -35,7 +35,7 @@ Es wurden keine Fortnite-Inhalte verwendet, keine Engine installiert und keine I
 
 ### 1.1 Kanonisches System
 
-Onyx Studio verwendet intern:
+OFMT verwendet intern:
 
 - **Einheit:** Meter
 - **Up-Achse:** Y
@@ -68,11 +68,11 @@ Der Testwürfel von Blender hat `UnitScaleFactor = 1.0` und Roh-Bounds `±100`. 
 
 ### 1.3 Neue beziehungsweise geänderte Typen
 
-- `OnyxStudio.Core.Models.UnitConversion`
+- `Ofmt.Core.Models.UnitConversion`
   - `FbxMetersPerUnit`
   - `Scale(Vector3)`
   - `Scale(BoundingBox)`
-- `OnyxStudio.Mesh.FbxUnitReader`
+- `Ofmt.Mesh.FbxUnitReader`
   - liest ASCII- und binäres FBX
   - liefert `Found`, `UnitScaleFactor`, `MetersPerUnit`, `Warning`
 - `MeshInfo.MetersPerUnit` (Default `1.0`)
@@ -240,12 +240,12 @@ Bestehende Tests für OBJ-Parser, Bounding Boxes, Texturzählung, Berichte und P
 
 | Build | Ergebnis |
 |---|---|
-| `dotnet build OnyxStudio.slnx -c Release -p:Platform=x64` | 0 Warnungen, 0 Fehler, 2,91 s |
+| `dotnet build OFMT.slnx -c Release -p:Platform=x64` | 0 Warnungen, 0 Fehler, 2,91 s |
 | separater x64-App-Build | 0 Warnungen, 0 Fehler |
 | Tests | 35/35 bestanden |
 | UI-Smoke-Test (OBJ) | `passed_with_blocked_ue423` |
 
-Der frühere App-Build schlug einmal fehl, weil ein laufender `OnyxStudio.App`-Prozess die DLL sperrte. Nach dem Beenden des Prozesses war der Build sauber. Das ist ein Testablaufproblem, kein Codefehler.
+Der frühere App-Build schlug einmal fehl, weil ein laufender `Ofmt.App`-Prozess die DLL sperrte. Nach dem Beenden des Prozesses war der Build sauber. Das ist ein Testablaufproblem, kein Codefehler.
 
 ---
 
@@ -268,7 +268,7 @@ Der frühere App-Build schlug einmal fehl, weil ein laufender `OnyxStudio.App`-P
 Erneut geprüft am 12.12.2026:
 
 - Standardpfade für UE 4.23: nicht vorhanden
-- `ONYXSTUDIO_UE423`: leer
+- `OFMT_UE423`: leer
 - Epic-Registry: nur Fortnite-Build
 - `C:\Program Files\Epic Games`: nur `Fortnite` und `rocketleague`
 - keine UE-4.23-Editor-Executable gefunden

@@ -1,4 +1,4 @@
-# Onyx Studio original test material library.
+# OFMT original test material library.
 newmtl M_Rock_A
 Kd 0.8 0.8 0.8
 map_Kd T_Rock_A.png

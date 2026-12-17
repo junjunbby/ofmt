@@ -1,4 +1,4 @@
-# Onyx Studio – Universelle Asset-Conversion-Pipeline
+# OFMT – Universelle Asset-Conversion-Pipeline
 
 **Status:** Entwurf, keine Implementierung  
 **Stand:** 12. Dezember 2026  
@@ -9,7 +9,7 @@
 
 ## 0. Kurzfassung
 
-Onyx Studio soll einen vollständigen, vom Benutzer bereitgestellten Asset-Exportordner annehmen und daraus möglichst automatisch ein vollständiges, wiederöffnbares Character-Projekt erzeugen:
+OFMT soll einen vollständigen, vom Benutzer bereitgestellten Asset-Exportordner annehmen und daraus möglichst automatisch ein vollständiges, wiederöffnbares Character-Projekt erzeugen:
 
 ```text
 Ordner auswählen oder hineinziehen
@@ -138,7 +138,7 @@ UFMT ist eine Fortnite-spezifische Referenz und wird nicht übernommen. Die rele
 6. **Unreal:** Python-Import mit festen Fortnite-Basisskeletten und Zielpfaden; `FbxImportUI.import_as_skeletal`, `FBXIT_SKELETAL_MESH`, optional `FBXIT_ANIMATION`.
 7. **Zusatzdaten:** Physik-JSON, Material-JSON, Icons, Templates, AssetRegistry und Pak-Erzeugung.
 
-Für Onyx nicht geeignet:
+Für OFMT nicht geeignet:
 
 - feste Teilegrenze und Pflicht-Body/Head;
 - Fortnite-Skelette und Fortnite-Paketpfade;
@@ -178,7 +178,7 @@ UFMT dient nur als **Exportvertrags-Referenz**: Welche Bestandteile typischerwei
 
 - **SharpGLTF.Core (MIT)** – falls der Assimp-GLB-Writer Materialien oder Skinning nicht zuverlässig genug abbildet. Er würde hinter derselben `ICanonicalSceneWriter`-Schnittstelle eingesetzt, nicht als paralleler zweiter Pfad. Morph-Target-Schreiben ist damit nicht automatisch garantiert und braucht einen eigenen Test.
 - **Blender 5.2 LTS** – externe Verarbeitung und unabhängige Prüfung; kein Bestandteil der Laufzeitumgebung.
-- **Blender-Addon `io_scene_psk_psa`** – **GPL-3.0-or-later**, derzeit 9.1.3. Es darf nicht ohne Lizenzentscheidung in Onyx gebündelt werden. Zulässig ist zunächst nur die Nutzung einer vom Benutzer installierten, externen Blender-Instanz. Ein eigener PSK/PSA-Reader ist die lizenzsaubere Alternative, braucht aber Fixtures und Formatvarianten-Tests.
+- **Blender-Addon `io_scene_psk_psa`** – **GPL-3.0-or-later**, derzeit 9.1.3. Es darf nicht ohne Lizenzentscheidung in OFMT gebündelt werden. Zulässig ist zunächst nur die Nutzung einer vom Benutzer installierten, externen Blender-Instanz. Ein eigener PSK/PSA-Reader ist die lizenzsaubere Alternative, braucht aber Fixtures und Formatvarianten-Tests.
 
 **Nicht erforderlich:**
 
@@ -232,21 +232,21 @@ Die Engine rekonstruiert ein **portables PBR-Material**, keine exakte Unreal-Sha
 9. Validieren und **Kandidaten** erzeugen. Bei Mehrdeutigkeit wird nicht geraten, sondern ein Review angezeigt.
 10. Erst nach bestandener Validierung ein CharacterProject schreiben.
 
-### 2.9 Wie muss die vorhandene Onyx-Architektur erweitert werden?
+### 2.9 Wie muss die vorhandene OFMT-Architektur erweitert werden?
 
 Additiv, ohne Phase-3-Dateien zu ändern:
 
-- `OnyxStudio.Characters` – Domain, Scanner, Graph, Assembly, Projekt, Berichte.
-- `OnyxStudio.Scene` – Scene-IR, Skeletal-/Animationsimport, Skeleton-Validator, kanonischer Scene-Writer.
-- `OnyxStudio.Conversion` – Batch-Engine, Textur-/FBX-/GLB-Konvertierung, Verifikation, Blender-Bridge, UE-Adapter.
-- `OnyxStudio.App` – neue Character-Workspace-UI und ein separater Character-Viewport; bestehende Seiten bleiben unverändert.
-- `OnyxStudio.Cli` – neue Befehle `scan`, `assemble`, `convert`, `report`; bestehende Befehle bleiben kompatibel.
+- `Ofmt.Characters` – Domain, Scanner, Graph, Assembly, Projekt, Berichte.
+- `Ofmt.Scene` – Scene-IR, Skeletal-/Animationsimport, Skeleton-Validator, kanonischer Scene-Writer.
+- `Ofmt.Conversion` – Batch-Engine, Textur-/FBX-/GLB-Konvertierung, Verifikation, Blender-Bridge, UE-Adapter.
+- `Ofmt.App` – neue Character-Workspace-UI und ein separater Character-Viewport; bestehende Seiten bleiben unverändert.
+- `Ofmt.Cli` – neue Befehle `scan`, `assemble`, `convert`, `report`; bestehende Befehle bleiben kompatibel.
 
 Wiederverwendet werden `Core`-Modelle und Utilities, `Assets` für Hashing/Thumbnails, `Mesh` für den statischen Schnellpfad, `Textures` für Bildprüfung, `Infrastructure` für Prozessausführung, Logging und SQLite-Muster sowie der Three.js-Vendor und die WebView2-Staging-Architektur.
 
 ---
 
-## 3. Ist-Zustand der Onyx-Architektur
+## 3. Ist-Zustand der OFMT-Architektur
 
 | Komponente | Heute | Wiederverwendung | Grenze für Characters |
 |---|---|---|---|
@@ -272,18 +272,18 @@ Wiederverwendet werden `Core`-Modelle und Utilities, `Assets` für Hashing/Thumb
 
 ```text
 ┌──────────────────────────────────────────────────────────────┐
-│ OnyxStudio.App                                                 │
+│ Ofmt.App                                                 │
 │ Asset Browser · Character Workspace · Review · Preview       │
 └───────────────┬───────────────────────────────┬──────────────┘
                 │                               │
 ┌───────────────▼──────────────┐   ┌────────────▼──────────────┐
-│ OnyxStudio.Characters          │   │ OnyxStudio.Conversion       │
+│ Ofmt.Characters          │   │ Ofmt.Conversion       │
 │ Scanner · Graph · Assembly   │   │ Batch · Writer · Verify   │
 │ CharacterProject · Reports   │   │ Blender · UE Adapter      │
 └───────────────┬──────────────┘   └────────────┬──────────────┘
                 │                               │
 ┌───────────────▼───────────────────────────────▼──────────────┐
-│ OnyxStudio.Scene                                               │
+│ Ofmt.Scene                                               │
 │ SceneIR · Skeletal Import · Skeleton Validator · Animations   │
 │ Material Reconstruction · Canonical GLB/FBX                   │
 └───────────────┬──────────────────────────────────────────────┘
@@ -297,11 +297,11 @@ Wiederverwendet werden `Core`-Modelle und Utilities, `Assets` für Hashing/Thumb
 
 | Projekt | Verantwortung | Referenzen |
 |---|---|---|
-| `OnyxStudio.Characters` | Datei-Scan, Format-Metadaten, Beziehungsgraph, Character-Kandidaten, Assembly, Projektdateien, Berichte, **ImportCoordinator** | `Core`, `Assets`, `Scene` |
-| `OnyxStudio.Scene` | `SceneIR`, Assimp-Scene-Import, Skeleton-/Animationsdaten, Validierung, Materialrekonstruktion, **alleiniger Eigentümer der kanonischen Writer-Schnittstellen und -Implementierungen** | `Core`, `AssimpNetter`, `Magick.NET` |
-| `OnyxStudio.Conversion` | Batch-Jobs, Fortschritt, Abbruch, Texturkonvertierung, Verifikation, Blender-/UE-Bridges; **ruft die Writer aus `Scene` auf und implementiert sie nicht selbst** | `Core`, `Scene`, `Infrastructure` |
-| `OnyxStudio.App` (Erweiterung) | Character-Workspace, Review-Oberfläche, eigener Character-Viewport | `Characters`, `Conversion` |
-| `OnyxStudio.Cli` (Erweiterung) | Headless-Scan/Assembly/Conversion für Tests und Automatisierung | `Characters`, `Conversion` |
+| `Ofmt.Characters` | Datei-Scan, Format-Metadaten, Beziehungsgraph, Character-Kandidaten, Assembly, Projektdateien, Berichte, **ImportCoordinator** | `Core`, `Assets`, `Scene` |
+| `Ofmt.Scene` | `SceneIR`, Assimp-Scene-Import, Skeleton-/Animationsdaten, Validierung, Materialrekonstruktion, **alleiniger Eigentümer der kanonischen Writer-Schnittstellen und -Implementierungen** | `Core`, `AssimpNetter`, `Magick.NET` |
+| `Ofmt.Conversion` | Batch-Jobs, Fortschritt, Abbruch, Texturkonvertierung, Verifikation, Blender-/UE-Bridges; **ruft die Writer aus `Scene` auf und implementiert sie nicht selbst** | `Core`, `Scene`, `Infrastructure` |
+| `Ofmt.App` (Erweiterung) | Character-Workspace, Review-Oberfläche, eigener Character-Viewport | `Characters`, `Conversion` |
+| `Ofmt.Cli` (Erweiterung) | Headless-Scan/Assembly/Conversion für Tests und Automatisierung | `Characters`, `Conversion` |
 
 Keine dieser Erweiterungen ändert Phase-3-Dateien. Der bestehende Asset Browser bleibt der Einstiegspunkt; die neue Character-Aktion wird später additiv ergänzt.
 
@@ -330,13 +330,13 @@ Jeder Übergang wird mit Zeitstempel, Anzahl, Dauer und Fehlercode protokolliert
 
 | Verantwortung | Eigentümer | Regel |
 |---|---|---|
-| Dateien finden, Pfade prüfen, hashen, Duplikate | additiver `FileInventoryService` in `OnyxStudio.Assets` | nutzt vorhandenen `FileHasher` und `AssetPathGuard`; ersetzt keine Phase-3-Datei |
-| Format erkennen, Metadaten und Graph | `OnyxStudio.Characters` | Scanner klassifiziert; Inventar liefert nur Dateien und Hashes |
-| Import-Zustandsmaschine und Transaktion | `CharacterImportCoordinator` in `OnyxStudio.Characters` | einziger Eigentümer von `Received` bis `ProjectReady`; kein UI-Code setzt Zustände |
-| Scene-IR, Validierung, kanonischer Writer | `OnyxStudio.Scene` | `ICanonicalSceneWriter` und Implementierungen liegen ausschließlich hier |
-| Batch, Konvertierung, Verifikation | `OnyxStudio.Conversion` | erzeugt Jobs und ruft `ICanonicalSceneWriter`; schreibt nie direkt ein fertiges Projekt |
-| Projektdateien schreiben | `CharacterProjectStore` in `OnyxStudio.Characters` | nur nach bestandener Validierung; atomare Finalisierung |
-| Anzeige | `OnyxStudio.App` | beobachtet Fortschritt und Review-Zustand; keine fachliche Zustandsänderung |
+| Dateien finden, Pfade prüfen, hashen, Duplikate | additiver `FileInventoryService` in `Ofmt.Assets` | nutzt vorhandenen `FileHasher` und `AssetPathGuard`; ersetzt keine Phase-3-Datei |
+| Format erkennen, Metadaten und Graph | `Ofmt.Characters` | Scanner klassifiziert; Inventar liefert nur Dateien und Hashes |
+| Import-Zustandsmaschine und Transaktion | `CharacterImportCoordinator` in `Ofmt.Characters` | einziger Eigentümer von `Received` bis `ProjectReady`; kein UI-Code setzt Zustände |
+| Scene-IR, Validierung, kanonischer Writer | `Ofmt.Scene` | `ICanonicalSceneWriter` und Implementierungen liegen ausschließlich hier |
+| Batch, Konvertierung, Verifikation | `Ofmt.Conversion` | erzeugt Jobs und ruft `ICanonicalSceneWriter`; schreibt nie direkt ein fertiges Projekt |
+| Projektdateien schreiben | `CharacterProjectStore` in `Ofmt.Characters` | nur nach bestandener Validierung; atomare Finalisierung |
+| Anzeige | `Ofmt.App` | beobachtet Fortschritt und Review-Zustand; keine fachliche Zustandsänderung |
 
 Der Coordinator besitzt die Transaktion. Schlägt eine Phase fehl, markiert er die Scan-Session als `Failed` oder `ReviewRequired` und entfernt ein temporäres Projekt. `Converted/` wird erst ab Phase 4.4 von der Conversion-Engine gefüllt; bis dahin bleibt es leer.
 
@@ -690,7 +690,7 @@ Der Bericht zählt Dateien und logische Assets getrennt: `files.*` kommt aus dem
 
 #### Gemeinsame Inventarisierung statt zweitem Scanner
 
-Die Dateisuche, Pfadprüfung, Hash- und Duplikaterkennung werden in einem additiven `FileInventoryService` in `OnyxStudio.Assets` gekapselt. Er nutzt den vorhandenen `FileHasher` und `AssetPathGuard`; bestehende Phase-3-Dateien werden nicht verändert. Der neue Character-Scanner konsumiert das Inventar und ergänzt nur Klassifikation, Metadaten und Graph. Damit entstehen keine zwei unabhängigen Hash-/Dedupe-Implementierungen.
+Die Dateisuche, Pfadprüfung, Hash- und Duplikaterkennung werden in einem additiven `FileInventoryService` in `Ofmt.Assets` gekapselt. Er nutzt den vorhandenen `FileHasher` und `AssetPathGuard`; bestehende Phase-3-Dateien werden nicht verändert. Der neue Character-Scanner konsumiert das Inventar und ergänzt nur Klassifikation, Metadaten und Graph. Damit entstehen keine zwei unabhängigen Hash-/Dedupe-Implementierungen.
 
 ### 7.2 Dateierkennung
 
@@ -1526,7 +1526,7 @@ Der Bericht ist JSON (maschinenlesbar) und Markdown/HTML (menschenlesbar) verfü
 
 ---
 
-## 17. Integration in Onyx Studio
+## 17. Integration in OFMT
 
 ### 17.1 UI-Einstieg
 
@@ -1580,7 +1580,7 @@ Die Schätzungen gelten für eine erfahrene Entwicklerin/einen erfahrenen Entwic
 
 **Lieferung:**
 
-- `OnyxStudio.Characters` mit Domänenmodell;
+- `Ofmt.Characters` mit Domänenmodell;
 - rekursiver Scanner inklusive unbekannter/blockierter Dateien;
 - Magic-Erkennung, Hashes, Duplikate;
 - JSON/XML-Metadaten;
@@ -1811,12 +1811,12 @@ Diese Punkte sind bewusst nicht in diesem Entwurf entschieden:
 
 ### 22.1 Lokale Codebasis
 
-- `src/OnyxStudio.Mesh/AssimpMeshImporter.cs` – `PreTransformVertices`, statische Importoptionen.
-- `src/OnyxStudio.Core/Models/MeshInfo.cs` – statisches Mesh-Modell ohne Bones/Animationen.
-- `src/OnyxStudio.App/Viewport/viewport.js` – glTF-Loader übergibt `gltf.scene`, keine Animationen; kein `AnimationMixer`.
-- `src/OnyxStudio.Infrastructure/Blender/export_fbx.py` – `object_types={"MESH"}`, statischer FBX-Export.
-- `src/OnyxStudio.Assets/AssetPathGuard.cs` – aktuell unterstützte Endungen.
-- `src/OnyxStudio.Assets/AssetImportService.cs` – Hash/Dedupe/Thumbnail-Pipeline; filtert unbekannte Dateien.
+- `src/Ofmt.Mesh/AssimpMeshImporter.cs` – `PreTransformVertices`, statische Importoptionen.
+- `src/Ofmt.Core/Models/MeshInfo.cs` – statisches Mesh-Modell ohne Bones/Animationen.
+- `src/Ofmt.App/Viewport/viewport.js` – glTF-Loader übergibt `gltf.scene`, keine Animationen; kein `AnimationMixer`.
+- `src/Ofmt.Infrastructure/Blender/export_fbx.py` – `object_types={"MESH"}`, statischer FBX-Export.
+- `src/Ofmt.Assets/AssetPathGuard.cs` – aktuell unterstützte Endungen.
+- `src/Ofmt.Assets/AssetImportService.cs` – Hash/Dedupe/Thumbnail-Pipeline; filtert unbekannte Dateien.
 - `UFMT/FnAssetsLogic/SkinFolderScanner.cs` – feste Body-/Head-Pflicht.
 - `UFMT/MaterialTextureAssignment/MaterialTextureAssigner.cs` – `_D/_M/_N/_S`-Heuristik.
 - `UFMT/Assets/PythonScripts/UE_Import_Skin.py` – `FbxImportUI`, `FBXIT_SKELETAL_MESH`, `FBXIT_ANIMATION`, Fortnite-Skelettpfade.
@@ -1842,7 +1842,7 @@ Diese Punkte sind bewusst nicht in diesem Entwurf entschieden:
 - SharpGLTF (MIT), optionaler kanonischer Writer: <https://github.com/vpenades/SharpGLTF>
 - AssimpNetter, eingesetzte Version 6.0.6.
 - Magick.NET, eingesetzte Version 15.1.2.
-- Three.js r170, lokaler Vendor unter `src/OnyxStudio.App/Viewport/vendor/`.
+- Three.js r170, lokaler Vendor unter `src/Ofmt.App/Viewport/vendor/`.
 
 ---
 

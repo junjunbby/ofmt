@@ -1,5 +1,5 @@
 param(
-    [string]$ProcessName = "OnyxStudio.App",
+    [string]$ProcessName = "ofmt",
     [string]$Out = "artifacts/phase2/screenshots/window.png"
 )
 
@@ -9,7 +9,7 @@ Add-Type @"
 using System;
 using System.Runtime.InteropServices;
 
-public static class OnyxWindowCapture
+public static class OfmtWindowCapture
 {
     [StructLayout(LayoutKind.Sequential)]
     public struct RECT
@@ -43,12 +43,12 @@ if (-not $process) {
 }
 
 $handle = $process.MainWindowHandle
-[OnyxWindowCapture]::ShowWindow($handle, 9) | Out-Null
-[OnyxWindowCapture]::SetForegroundWindow($handle) | Out-Null
+[OfmtWindowCapture]::ShowWindow($handle, 9) | Out-Null
+[OfmtWindowCapture]::SetForegroundWindow($handle) | Out-Null
 Start-Sleep -Milliseconds 700
 
-$rect = New-Object OnyxWindowCapture+RECT
-if (-not [OnyxWindowCapture]::GetWindowRect($handle, [ref]$rect)) {
+$rect = New-Object OfmtWindowCapture+RECT
+if (-not [OfmtWindowCapture]::GetWindowRect($handle, [ref]$rect)) {
     throw "GetWindowRect failed."
 }
 
@@ -61,7 +61,7 @@ if ($width -le 0 -or $height -le 0) {
 $bitmap = New-Object System.Drawing.Bitmap($width, $height)
 $graphics = [System.Drawing.Graphics]::FromImage($bitmap)
 $hdc = $graphics.GetHdc()
-$printed = [OnyxWindowCapture]::PrintWindow($handle, $hdc, 2)
+$printed = [OfmtWindowCapture]::PrintWindow($handle, $hdc, 2)
 $graphics.ReleaseHdc($hdc)
 
 if (-not $printed) {

@@ -1,4 +1,4 @@
-# ONYX STUDIO – Phase 2: Vertical Prototype
+# OFMT – Phase 2: Vertical Prototype
 
 **Version:** 1.0.0  
 **Datum:** 12.12.2026  
@@ -43,14 +43,14 @@ Das bedeutet: Analyse, Viewport und FBX-Export sind erfolgreich; der UE-4.23-Imp
 
 | Projekt | Aufgabe |
 |---|---|
-| `OnyxStudio.Core` | Modelle, Verträge, Fehler, Bounding-Box-Konvertierung |
-| `OnyxStudio.Mesh` | Eigener OBJ/MTL-Parser und Assimp-Import für FBX/GLB/glTF |
-| `OnyxStudio.Textures` | Magick.NET: PNG/TGA/JPG lesen, Alpha prüfen, PNG exportieren |
-| `OnyxStudio.Infrastructure` | Blender-Prozess, UE-4.23-Probe, JSON-Berichte, Logging |
-| `OnyxStudio.Pipeline` | Analyse- und Exportorchestrierung, Geometrievergleich |
-| `OnyxStudio.Cli` | `probe`, `run`, `all` für reproduzierbare Läufe |
-| `OnyxStudio.App` | WinUI 3, WebView2/Three.js, Import, Export, Diagnose |
-| `OnyxStudio.Tests` | xUnit-Tests für Parser, Texturen, Berichte, Prozesse und Pipeline |
+| `Ofmt.Core` | Modelle, Verträge, Fehler, Bounding-Box-Konvertierung |
+| `Ofmt.Mesh` | Eigener OBJ/MTL-Parser und Assimp-Import für FBX/GLB/glTF |
+| `Ofmt.Textures` | Magick.NET: PNG/TGA/JPG lesen, Alpha prüfen, PNG exportieren |
+| `Ofmt.Infrastructure` | Blender-Prozess, UE-4.23-Probe, JSON-Berichte, Logging |
+| `Ofmt.Pipeline` | Analyse- und Exportorchestrierung, Geometrievergleich |
+| `Ofmt.Cli` | `probe`, `run`, `all` für reproduzierbare Läufe |
+| `Ofmt.App` | WinUI 3, WebView2/Three.js, Import, Export, Diagnose |
+| `Ofmt.Tests` | xUnit-Tests für Parser, Texturen, Berichte, Prozesse und Pipeline |
 
 Die App ist bewusst ein vertikaler Prototyp. Es gibt keine zehn Module, keine Datenbank, kein Asset-Registry und keinen Fortnite-Client-Zugriff.
 
@@ -68,7 +68,7 @@ Die App ist bewusst ein vertikaler Prototyp. Es gibt keine zehn Module, keine Da
 
 ### 1.3 3D-Viewport
 
-Der Viewport liegt lokal unter `src/OnyxStudio.App/Viewport` und wird über einen einzigen virtuellen Host `https://onyxstudio.local` geladen. Es gibt keine externen Skripte oder CDNs.
+Der Viewport liegt lokal unter `src/Ofmt.App/Viewport` und wird über einen einzigen virtuellen Host `https://ofmt.local` geladen. Es gibt keine externen Skripte oder CDNs.
 
 Implementiert:
 
@@ -97,10 +97,10 @@ Implementiert:
 
 ### 1.5 Blender-Integration
 
-- Blender-Pfad ist konfigurierbar (`ONYXSTUDIO_BLENDER`, `--blender`, UI-Auswahl).
+- Blender-Pfad ist konfigurierbar (`OFMT_BLENDER`, `--blender`, UI-Auswahl).
 - Automatische Erkennung findet Blender 5.2 LTS auf diesem Rechner.
 - Prozessstart mit `--factory-startup`, `--disable-autoexec` und Python-Exitcode.
-- stdout/stderr werden erfasst; relevante `ONYXSTUDIO_STAGE`-Zeilen werden als Fortschritt gemeldet.
+- stdout/stderr werden erfasst; relevante `OFMT_STAGE`-Zeilen werden als Fortschritt gemeldet.
 - Zeitlimits: 30 s Probe, 180 s Export, 120 s Verifikation.
 - Abbruch beendet den Prozessbaum (`Kill(entireProcessTree: true)`).
 - Ergebnis wird auf Existenz und Größe geprüft; FBX wird in Blender erneut importiert.
@@ -138,11 +138,11 @@ Der frische Probe-Lauf schreibt `artifacts/phase2/probe.json`. Geprüfte UE-Pfad
 - `C:\Program Files\Epic Games\UE_4.23.0`
 - `C:\Program Files\Epic Games\UE_4.23.1`
 
-Zusätzlich wird `ONYXSTUDIO_UE423` und die Epic-Registry geprüft. Pfade mit `Fortnite` werden ausgeschlossen. Der Fortnite-Client wurde nicht geöffnet oder verändert.
+Zusätzlich wird `OFMT_UE423` und die Epic-Registry geprüft. Pfade mit `Fortnite` werden ausgeschlossen. Der Fortnite-Client wurde nicht geöffnet oder verändert.
 
 ### 2.2 Vier Testmodelle
 
-Alle Modelle sind eigene, deterministisch erzeugte Testdaten aus `tools/OnyxStudio.TestAssetGenerator`. Es wurden keine Fortnite-Assets verwendet.
+Alle Modelle sind eigene, deterministisch erzeugte Testdaten aus `tools/Ofmt.TestAssetGenerator`. Es wurden keine Fortnite-Assets verwendet.
 
 | Modell | Eigenschaft |
 |---|---|
@@ -169,7 +169,7 @@ Jeder Lauf umfasst:
 Der vollständige Lauf wurde mit dem WinUI-Prototyp ausgeführt:
 
 ```text
-OnyxStudio.App.exe --smoke-test assets/test/cube_textured/cube_textured.obj artifacts/phase2/smoke_final.json --hold-seconds 10
+ofmt.exe --smoke-test assets/test/cube_textured/cube_textured.obj artifacts/phase2/smoke_final.json --hold-seconds 10
 ```
 
 Ergebnis `artifacts/phase2/smoke_final.json`:
@@ -249,7 +249,7 @@ Alle vier Modelle erhielten exportierte PNG-Kopien und Vorschauen. Die Texturzah
 
 ### 3.3 Unit-Tests
 
-`dotnet test tests/OnyxStudio.Tests/OnyxStudio.Tests.csproj -c Release -p:Platform=x64`
+`dotnet test tests/Ofmt.Tests/Ofmt.Tests.csproj -c Release -p:Platform=x64`
 
 **Phase-2-Ergebnis: 21 von 21 bestanden, 0 fehlgeschlagen, 833 ms.**  
 **Phase-2.1-Gesamtstand: 35 von 35 bestanden, 0 fehlgeschlagen, 756 ms.**
@@ -276,7 +276,7 @@ Vier Modelle: **26.013 ms** (Summe der vier Berichte). Der Batch ist sequenziell
 ### 4.1 x64-Build
 
 ```text
-dotnet build OnyxStudio.slnx -c Release -p:Platform=x64
+dotnet build OFMT.slnx -c Release -p:Platform=x64
 ```
 
 **Ergebnis:** erfolgreich, **0 Warnungen, 0 Fehler** (14,30 s).
@@ -284,7 +284,7 @@ dotnet build OnyxStudio.slnx -c Release -p:Platform=x64
 Der WinUI-App-Build wurde zusätzlich separat geprüft:
 
 ```text
-dotnet build src/OnyxStudio.App/OnyxStudio.App.csproj -c Release -p:Platform=x64
+dotnet build src/Ofmt.App/Ofmt.App.csproj -c Release -p:Platform=x64
 ```
 
 **Ergebnis:** erfolgreich, **0 Warnungen, 0 Fehler**.
@@ -306,7 +306,7 @@ Die Fachwarnungen sind beabsichtigt und werden im Bericht gespeichert. Sie sind 
 
 - `Window.Resources` ist in WinUI 3 für `Window` nicht gültig und ließ den XAML-Compiler ohne Details scheitern. Ressourcen liegen jetzt in `App.xaml`.
 - `ExtendsContentIntoTitleBar="True"` im XAML ließ denselben Compiler scheitern. Die Eigenschaft wird jetzt im Code-behind gesetzt.
-- Die Content-Security-Policy blockierte das Inline-Importmap. `script-src` erlaubt jetzt lokales Inline-JavaScript; der Viewport bleibt auf `onyxstudio.local` beschränkt.
+- Die Content-Security-Policy blockierte das Inline-Importmap. `script-src` erlaubt jetzt lokales Inline-JavaScript; der Viewport bleibt auf `ofmt.local` beschränkt.
 - Modell und Texturen werden vor dem Laden in einen gemeinsamen lokalen Staging-Ordner kopiert. Dadurch entfallen Cross-Origin-Fehler zwischen zwei virtuellen Hosts.
 - `x:Bind` für Pipeline-Status war standardmäßig `OneTime`; die Statusspalten verwenden jetzt `Mode=OneWay`.
 - Frühe Toggle-Ereignisse während `InitializeComponent` werden abgefangen, bis der Viewport bereit ist.
@@ -380,12 +380,12 @@ Der FBX-Export selbst wurde mit Blender verifiziert. Das ist **kein** UE-Import.
 ## 9. Noch offene technische Entscheidungen
 
 1. **UE-Testumgebung:** Welche konkrete UE-4.23-Version (4.23.0, 4.23.1 oder eine andere 4.23-Patchversion) wird als Referenz installiert? Wo liegt sie, und darf sie automatisiert gestartet werden?
-2. **Einheiten und Achsen:** Phase 2.1 definiert Meter/Y-up für Onyx und normalisiert FBX über `UnitScaleFactor`; UE arbeitet in Zentimetern. Der UE-Maßstab bleibt trotzdem eine offene Engine-Prüfung.
+2. **Einheiten und Achsen:** Phase 2.1 definiert Meter/Y-up für OFMT und normalisiert FBX über `UnitScaleFactor`; UE arbeitet in Zentimetern. Der UE-Maßstab bleibt trotzdem eine offene Engine-Prüfung.
 3. **FBX-Exporter:** Blender built-in bleibt der Kandidat. BetterFBX/PSK/PSA werden erst geprüft, wenn der UE-Import mit dem Standard-FBX nachweislich Probleme zeigt.
 4. **Texturen im Engine-Import:** Werden PNGs separat importiert und Materialien in UE manuell oder per Python zugewiesen? Eine Einbettung in FBX ist mit dem aktuellen Exporter nicht vorgesehen.
 5. **Viewport-Formate:** FBX wird seit Phase 2.1 direkt über den lokalen Three.js `FBXLoader` angezeigt; kein separater Viewer.
 6. **UAssetAPI:** Wird UAssetAPI in Phase 3 für UE-Asset-Metadaten und die Registry eingesetzt? Phase 1 empfiehlt es; im Prototyp ist es noch nicht eingebunden.
-7. **Texturmodell:** Welche Kanäle und Packings werden für Onyx Studio 1.0 benötigt (ORM, Roughness, Metalness, Emissive, UDIM)?
+7. **Texturmodell:** Welche Kanäle und Packings werden für OFMT 1.0 benötigt (ORM, Roughness, Metalness, Emissive, UDIM)?
 8. **Persistenz:** Projektdatei, SQLite-Asset-Index und Export-Presets sind noch nicht entschieden.
 9. **Verteilung:** WebView2 Evergreen vs. Fixed Version, Blender-Bundling vs. Installation, Installer und Update-Kanal.
 10. **Lizenzierung:** Die Test-Assets sind eigenes Material. Die dauerhafte Lizenz- und Herkunftsprüfung für Nutzer-Assets ist noch nicht Teil des Prototyps.
@@ -443,7 +443,7 @@ Phase 3 ist erst erfolgreich, wenn:
 | FBX-Dateien | `artifacts/phase2/runs/*/mesh/*.fbx` |
 | UI-Screenshot | `artifacts/phase2/screenshots/full_ui_cube_final.png` |
 | UI-Smoke-Ergebnis | `artifacts/phase2/smoke_final.json` |
-| Testprojekt | `tests/OnyxStudio.Tests` |
+| Testprojekt | `tests/Ofmt.Tests` |
 | Drittanbieter | `docs/THIRD_PARTY_NOTICES.md`, `docs/licenses/` |
 | Phase-2.1-Bericht | `docs/PHASE2_1_STABILIZATION.md` |
 | Phase-2.1-Nachweise | `artifacts/phase21/` |
@@ -451,15 +451,15 @@ Phase 3 ist erst erfolgreich, wenn:
 ## Anhang B: Reproduktion
 
 ```text
-dotnet build OnyxStudio.slnx -c Release -p:Platform=x64
-dotnet test tests/OnyxStudio.Tests/OnyxStudio.Tests.csproj -c Release -p:Platform=x64
-dotnet run --project src/OnyxStudio.Cli/OnyxStudio.Cli.csproj -c Release -- all assets/test
+dotnet build OFMT.slnx -c Release -p:Platform=x64
+dotnet test tests/Ofmt.Tests/Ofmt.Tests.csproj -c Release -p:Platform=x64
+dotnet run --project src/Ofmt.Cli/Ofmt.Cli.csproj -c Release -- all assets/test
 ```
 
 UI:
 
 ```text
-src/OnyxStudio.App/bin/x64/Release/net10.0-windows10.0.19041.0/win-x64/OnyxStudio.App.exe --asset assets/test/cube_textured/cube_textured.obj
+src/Ofmt.App/bin/x64/Release/net10.0-windows10.0.19041.0/win-x64/ofmt.exe --asset assets/test/cube_textured/cube_textured.obj
 ```
 
 Der UI-Pfad kann je nach Solution-Build variieren; der separat gebaute x64-App-Build liegt unter `bin/x64/Release/...`.

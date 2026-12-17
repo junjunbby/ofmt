@@ -1,22 +1,22 @@
-# Onyx Studio – Komplettanleitung von Null an
+# OFMT – Komplettanleitung von Null an
 
-Diese Anleitung führt Schritt für Schritt durch die komplette Einrichtung und Nutzung von Onyx Studio: Programme installieren, Pfade setzen, 14.60-Build bereitlegen, Assets exportieren, Models/Sounds in Unreal kochen, Items und Waffen bearbeiten, DataTables anlegen und verknüpfen, bauen, deployen und im Testbuild prüfen.
+Diese Anleitung führt Schritt für Schritt durch die komplette Einrichtung und Nutzung von OFMT: Programme installieren, Pfade setzen, 14.60-Build bereitlegen, Assets exportieren, Models/Sounds in Unreal kochen, Items und Waffen bearbeiten, DataTables anlegen und verknüpfen, bauen, deployen und im Testbuild prüfen.
 
 **Wichtig und ehrlich:** Die Schritte für Windows, WinUI, Unreal Engine und den echten Fortnite-14.60-Client konnten in der Linux-Entwicklungsumgebung nicht ausgeführt werden. Getestet sind Backend, CLI, Fixtures, App-Stub-Kompilierung, XAML-Struktur und gerenderte Vorschauen. Wo ein Schritt nur auf Windows/Unreal funktioniert, steht das ausdrücklich dabei. Nichts hier ist erfunden; alle Befehle und Pfade entsprechen dem Code in diesem Repository.
 
 ---
 
-## 1. Was Onyx Studio macht
+## 1. Was OFMT macht
 
-Onyx Studio ist ein lokales Modding-Studio für Fortnite-14.60-Assets:
+OFMT ist ein lokales Modding-Studio für Fortnite-14.60-Assets:
 
 - **Asset Library:** lokale `.uasset`/`.uexp`-Dateien und Modelle/Texturen durchsuchen, katalogisieren, exportieren.
 - **Item Studio:** Items und Waffen scannen, Eigenschaften lesen und ändern, Zahlen vergleichen, Pakete bauen und in einen lokalen Testbuild deployen.
 - **UAsset Workbench:** `.uasset`/`.uexp` direkt lesen und schreiben (Properties, DataTables, Zeilen, Spalten, JSON, Header, Names, Imports, Exports), inklusive DataTable-Anlage und Item-Verknüpfung.
 - **Unreal-Cooking:** ein eigenes Unreal-Projekt mit `UnrealEditor-Cmd.exe -run=Cook` kochen, das gekochte `Content` stagen, als Classic-`.pak` oder IoStore-Container packen und optional in den Paks-Ordner deployen.
-- **Settings:** Oberfläche, alle Pfade und Werkzeugorte global in `%LOCALAPPDATA%\OnyxStudio\settings.json`.
+- **Settings:** Oberfläche, alle Pfade und Werkzeugorte global in `%LOCALAPPDATA%\OFMT\settings.json`.
 
-Onyx Studio arbeitet nur mit lokalen Dateien, die du selbst bereitstellst. Originale werden nie überschrieben. Es enthält keine Fortnite- oder Epic-Assets, keine AES-Keys und keine Spieldateien.
+OFMT arbeitet nur mit lokalen Dateien, die du selbst bereitstellst. Originale werden nie überschrieben. Es enthält keine Fortnite- oder Epic-Assets, keine AES-Keys und keine Spieldateien.
 
 ---
 
@@ -26,7 +26,7 @@ Onyx Studio arbeitet nur mit lokalen Dateien, die du selbst bereitstellst. Origi
 
 | Was | Wofür | Hinweis |
 |---|---|---|
-| Windows 10/11 x64 | Onyx-Studio-App (WinUI 3) und Unreal | Die App ist eine Windows-Desktop-App. |
+| Windows 10/11 x64 | OFMT-App (WinUI 3) und Unreal | Die App ist eine Windows-Desktop-App. |
 | .NET 10 SDK | Bauen und Starten von App/CLI | https://dotnet.microsoft.com/download |
 | Microsoft Edge WebView2 Runtime | 3D-Viewport in der App | Meist schon installiert; sonst Evergreen Runtime von Microsoft. |
 | Unreal Engine 4.26 (Editor) | Kochen von Models, Sounds, Texturen | Fortnite 14.60 basiert auf UE 4.26. `UnrealEditor-Cmd.exe` muss vorhanden sein. |
@@ -51,28 +51,28 @@ Die Oberflächen der Fremdwerkzeuge können je nach Version leicht anders ausseh
 
 1. **.NET 10 SDK:** Installer von https://dotnet.microsoft.com/download herunterladen und installieren. Danach in einer neuen PowerShell prüfen: `dotnet --version` muss eine 10.x-Version zeigen.
 2. **Microsoft Edge WebView2 Runtime:** Falls der 3D-Viewport leer bleibt, die Evergreen Runtime von Microsoft installieren (auf Windows 10/11 meist vorhanden).
-3. **Unreal Engine 4.26:** Epic Games Launcher öffnen → **Unreal Engine** → **Library** → **+** → Version **4.26** wählen → **Install**. Als Installationsordner z. B. `C:\Program Files\Epic Games\UE_4.26` verwenden. Prüfe danach im Explorer, dass `Engine\Binaries\Win64\` existiert. Bei UE 4.26 heißt der Cook-Befehl meist `UE4Editor-Cmd.exe`, bei neueren Engines `UnrealEditor-Cmd.exe`; Onyx Studio akzeptiert beide Dateien und auch den Engine-Ordner.
-4. **FModel:** Von https://fmodel.app/ (oder den Releases unter https://github.com/4sval/FModel/releases) herunterladen, entpacken und `FModel.exe` starten. In FModel unter **Settings/Directory** den Paks-Ordner deines 14.60-Builds eintragen, unter **Settings/Encryption** deinen eigenen AES-Key für 14.60 hinzufügen und FModel neu starten. Danach die Paks öffnen. Trage `FModel.exe` in Onyx Studio unter **FMODEL.EXE** ein.
+3. **Unreal Engine 4.26:** Epic Games Launcher öffnen → **Unreal Engine** → **Library** → **+** → Version **4.26** wählen → **Install**. Als Installationsordner z. B. `C:\Program Files\Epic Games\UE_4.26` verwenden. Prüfe danach im Explorer, dass `Engine\Binaries\Win64\` existiert. Bei UE 4.26 heißt der Cook-Befehl meist `UE4Editor-Cmd.exe`, bei neueren Engines `UnrealEditor-Cmd.exe`; OFMT akzeptiert beide Dateien und auch den Engine-Ordner.
+4. **FModel:** Von https://fmodel.app/ (oder den Releases unter https://github.com/4sval/FModel/releases) herunterladen, entpacken und `FModel.exe` starten. In FModel unter **Settings/Directory** den Paks-Ordner deines 14.60-Builds eintragen, unter **Settings/Encryption** deinen eigenen AES-Key für 14.60 hinzufügen und FModel neu starten. Danach die Paks öffnen. Trage `FModel.exe` in OFMT unter **FMODEL.EXE** ein.
 5. **UAssetGUI:** Releases von https://github.com/atenfyr/UAssetGUI/releases herunterladen, entpacken und `UAssetGUI.exe` bereitlegen. Trage sie unter **UASSETGUI.EXE** ein (optional, empfohlen).
 6. **Blender:** Von https://www.blender.org/download/ herunterladen und installieren. Die Datei `blender.exe` liegt üblicherweise unter `C:\Program Files\Blender Foundation\Blender <Version>\blender.exe`. Trage sie unter **BLENDER.EXE** ein.
-7. **retoc (IoStore/Zen):** `retoc` 0.1.5 ist in Onyx eingebettet und wird beim ersten Gebrauch automatisch mit SHA-256-Prüfung in den `Tools`-Ordner neben der `.exe` entpackt (Fallback `%LOCALAPPDATA%\OnyxStudio\Tools`). Lizenzen liegen daneben. Ein manuell gesetzter Pfad unter **RETOC.EXE** bleibt Fallback/Override.
+7. **retoc (IoStore/Zen):** `retoc` 0.1.5 ist in OFMT eingebettet und wird beim ersten Gebrauch automatisch mit SHA-256-Prüfung in den `Tools`-Ordner neben der `.exe` entpackt (Fallback `%LOCALAPPDATA%\OFMT\Tools`). Lizenzen liegen daneben. Ein manuell gesetzter Pfad unter **RETOC.EXE** bleibt Fallback/Override.
 8. **repak:** `repak` 0.2.3 ist ebenfalls eingebettet und wird genauso automatisch entpackt und für die Pak-Gegenprüfung verwendet; **REPAK.EXE** ist nur noch ein optionaler Override. UnrealPak, Blender, UE-Python, vgmstream-cli und `oo2core_9_win64.dll` werden nicht gebündelt, sondern automatisch gesucht (mit Einrichtungshinweis/Download-Link).
-9. **Prüfung in Onyx Studio:** Nach jedem Eintrag in **SETTINGS → PATHS & TOOLS** **BROWSE…** benutzen (Datei bzw. Ordner auswählen). Rechts neben dem Feld muss **File found** bzw. **Folder found** erscheinen. Danach **SAVE SETTINGS** drücken; erst dann sind die Pfade global gespeichert.
+9. **Prüfung in OFMT:** Nach jedem Eintrag in **SETTINGS → PATHS & TOOLS** **BROWSE…** benutzen (Datei bzw. Ordner auswählen). Rechts neben dem Feld muss **File found** bzw. **Folder found** erscheinen. Danach **SAVE SETTINGS** drücken; erst dann sind die Pfade global gespeichert.
 
 ---
 
-## 3. Onyx Studio bauen und starten
+## 3. OFMT bauen und starten
 
-Im Repository-Ordner (dort, wo `OnyxStudio.slnx` liegt):
+Im Repository-Ordner (dort, wo `OFMT.slnx` liegt):
 
 ```powershell
-dotnet build OnyxStudio.slnx -c Release
+dotnet build OFMT.slnx -c Release
 ```
 
 Nur die CLI bauen:
 
 ```powershell
-dotnet build src/OnyxStudio.Cli/OnyxStudio.Cli.csproj -c Release
+dotnet build src/Ofmt.Cli/Ofmt.Cli.csproj -c Release
 ```
 
 Windows-Schnelltest (baut die Lösung, startet die CLI-Selbsttests, prüft Pfade, schreibt einen Bericht; Details in `docs\WINDOWS_SMOKE_TEST.md`):
@@ -83,16 +83,18 @@ scripts\windows-smoke.cmd
 
 App starten (Windows):
 ```powershell
-dotnet run --project src/OnyxStudio.App/OnyxStudio.App.csproj -c Release
+dotnet run --project src/Ofmt.App/Ofmt.App.csproj -c Release
 ```
 
 CLI starten:
 
 ```powershell
-dotnet src/OnyxStudio.Cli/bin/Release/net10.0-windows/OnyxStudio.Cli.dll --help
+dotnet src/Ofmt.Cli/bin/Release/net10.0-windows/ofmt.dll --help
 ```
 
-Beim ersten Start legt Onyx Studio `%LOCALAPPDATA%\OnyxStudio\` an. Altdaten aus `%LOCALAPPDATA%\S9Studio\` werden einmalig übernommen, ohne neue Daten zu überschreiben (`LegacyDataMigration.EnsureMigrated()`).
+Beim ersten Start legt OFMT `%LOCALAPPDATA%\OFMT\` an. Altdaten werden einmalig automatisch übernommen (`LegacyDataMigration.EnsureMigrated()`): zuerst aus `%LOCALAPPDATA%\OnyxStudio\` (bisheriger Name, inklusive `settings.json` und extrahierter `Tools`), danach aus dem älteren `%LOCALAPPDATA%\S9Studio\`. Fehlende Dateien werden kopiert (Settings, Katalog, `weapon_mods`, Exporte, Tools usw.); vorhandene Dateien in `%LOCALAPPDATA%\OFMT\` werden **nie überschrieben**, die alten Ordner bleiben unangetastet, und `webview2`- bzw. `viewport-runtime`-Caches werden übersprungen. Die Marker-Datei `.migrated-from-legacy` wird erst nach vollständigem Erfolg geschrieben; fehlgeschlagene Kopien werden beim nächsten Start erneut versucht. Alte Raw-Sidecars `.onyxraw.json` werden weiter gelesen und beim Speichern als `.ofmtraw.json` geschrieben.
+
+Umgebungsvariablen: OFMT liest primär `OFMT_*` (z. B. `OFMT_BLENDER`, `OFMT_UASSETGUI`, `OFMT_FMODEL`, `OFMT_REPAK`, `OFMT_RETOC`, `OFMT_UE423`, `OFMT_UE_ROOT`, `OFMT_UNREAL_EDITOR`, `OFMT_FORTNITE_PATH`, `OFMT_RETRAC_MODS`, `OFMT_DESCRIPTIONS`, `OFMT_VGMSTREAM`). Die alten `ONYXSTUDIO_*`-Variablen (und die generischen Variablen `FORTNITE_PATH`, `RETRAC_MODS_PATH`, `UE4_ROOT`, `UNREAL_ENGINE_PATH`, `VGMSTREAM_PATH`) bleiben als Fallback lesbar.
 
 ---
 
@@ -104,7 +106,7 @@ Beim ersten Start legt Onyx Studio `%LOCALAPPDATA%\OnyxStudio\` an. Altdaten aus
 - eine Statusanzeige (**File found**, **Folder found**, **File not found**, **Folder not found** oder **Not set · auto-detect / optional**),
 - einen Hinweis, wofür der Pfad gebraucht wird.
 
-Leere Felder bedeuten: automatische Erkennung als Vorschlag. Gefüllte Felder haben Vorrang. **SAVE SETTINGS** speichert UI- und Pfadänderungen zusammen in `%LOCALAPPDATA%\OnyxStudio\settings.json`. Nicht existierende, nicht-leere Pfade werden beim Speichern abgelehnt; die Meldung nennt das betroffene Feld. **DETECT TOOLS** füllt leere Felder mit gefundenen Werkzeugpfaden als Vorschlag (nichts wird gespeichert, bis du **SAVE SETTINGS** drückst). **CLEAR ALL** leert die Pfadfelder im Formular. **CLOSE** und ein Wechsel zu Library, Item Studio oder UAsset fragen bei ungespeicherten Änderungen mit **DISCARD CHANGES / KEEP EDITING** nach. Nach dem Speichern übernimmt das Item Studio die gespeicherten Pfade (geleerte Felder fallen auf den Standard zurück), und die Workbench setzt ihr Mappings-File auf den gespeicherten Wert, solange dort kein eigener Pfad eingetragen ist.
+Leere Felder bedeuten: automatische Erkennung als Vorschlag. Gefüllte Felder haben Vorrang. **SAVE SETTINGS** speichert UI- und Pfadänderungen zusammen in `%LOCALAPPDATA%\OFMT\settings.json`. Nicht existierende, nicht-leere Pfade werden beim Speichern abgelehnt; die Meldung nennt das betroffene Feld. **DETECT TOOLS** füllt leere Felder mit gefundenen Werkzeugpfaden als Vorschlag (nichts wird gespeichert, bis du **SAVE SETTINGS** drückst). **CLEAR ALL** leert die Pfadfelder im Formular. **CLOSE** und ein Wechsel zu Library, Item Studio oder UAsset fragen bei ungespeicherten Änderungen mit **DISCARD CHANGES / KEEP EDITING** nach. Nach dem Speichern übernimmt das Item Studio die gespeicherten Pfade (geleerte Felder fallen auf den Standard zurück), und die Workbench setzt ihr Mappings-File auf den gespeicherten Wert, solange dort kein eigener Pfad eingetragen ist.
 
 | Feld in PATHS & TOOLS | Einstellung in `settings.json` | Was eintragen | Wofür |
 |---|---|---|---|
@@ -113,8 +115,8 @@ Leere Felder bedeuten: automatische Erkennung als Vorschlag. Gefüllte Felder ha
 | 14.60 BUILD FOLDER | `GameBuildPath` | Ordner deines lokalen 14.60-Testbuilds | Build-/Container-Prüfung |
 | PAKS FOLDER (DEPLOY TARGET) | `PaksFolder` | `...\FortniteGame\Content\Paks` deines Testbuilds | Deploy |
 | EXPORT FOLDER | `ExportRoot` | Zielordner für exportierte Modelle/FBX | Asset Library Export |
-| COOK / STAGING FOLDER | `CookStagingRoot` | Arbeitsordner für Cook-Logs, Staging und Pakete; leer = `%LOCALAPPDATA%\OnyxStudio\cook` | Kochen/Packen |
-| MOD WORKSPACE (BACKUPS & BUILDS) | `WorkspaceRoot` | Arbeitsordner für Item-Mod-Backups und Builds; leer = `%LOCALAPPDATA%\OnyxStudio\weapon_mods` | Item Studio |
+| COOK / STAGING FOLDER | `CookStagingRoot` | Arbeitsordner für Cook-Logs, Staging und Pakete; leer = `%LOCALAPPDATA%\OFMT\cook` | Kochen/Packen |
+| MOD WORKSPACE (BACKUPS & BUILDS) | `WorkspaceRoot` | Arbeitsordner für Item-Mod-Backups und Builds; leer = `%LOCALAPPDATA%\OFMT\weapon_mods` | Item Studio |
 | UASSETGUI.EXE | `UAssetGuiPath` | `UAssetGUI.exe` | In UAssetGUI öffnen |
 | FMODEL.EXE | `FModelPath` | `FModel.exe` | FModel öffnen |
 | BLENDER.EXE | `BlenderPath` | `blender.exe` | FBX-Export/Prüfung |
@@ -123,57 +125,57 @@ Leere Felder bedeuten: automatische Erkennung als Vorschlag. Gefüllte Felder ha
 | MAPPINGS (.USMAP, OPTIONAL) | `MappingsPath` | Standard-`.usmap` für die UAsset Workbench | Workbench-Mappings |
 | RAW ASSETS FOLDER | `RawAssetsFolder` | Ordner für Rohdateien (Texturen, Sounds, Meshes); leer = `<CookStaging>\RawAssets` | Raw-Assets-Tab |
 
-Zusätzlich merkt sich Onyx Studio den zuletzt geöffneten Workspace immer (`Ui.LastWorkspace`), auch wenn **Remember last open workspace** ausgeschaltet ist. Die Option entscheidet nur, ob dieser Workspace beim Start verwendet wird; sonst gilt der Standard-Workspace.
+Zusätzlich merkt sich OFMT den zuletzt geöffneten Workspace immer (`Ui.LastWorkspace`), auch wenn **Remember last open workspace** ausgeschaltet ist. Die Option entscheidet nur, ob dieser Workspace beim Start verwendet wird; sonst gilt der Standard-Workspace.
 
 ---
 
 ## 5. 14.60-Build und Assets bereitlegen
 
-1. **Lokalen Testbuild bereitlegen:** Lege eine eigene Kopie deines Fortnite-14.60-Testbuilds an, die du gefahrlos verändern und wiederherstellen kannst. Prüfe im Explorer, dass es den Ordner `FortniteGame\Content\Paks` mit den `.pak`-Dateien gibt (z. B. `D:\Fortnite\14.60\FortniteGame\Content\Paks`). Trage in Onyx Studio unter **14.60 BUILD FOLDER** den übergeordneten Build-Ordner (`D:\Fortnite\14.60`) und unter **PAKS FOLDER (DEPLOY TARGET)** den Paks-Ordner (`D:\Fortnite\14.60\FortniteGame\Content\Paks`) ein; beide müssen **Folder found** zeigen, dann **SAVE SETTINGS**.
+1. **Lokalen Testbuild bereitlegen:** Lege eine eigene Kopie deines Fortnite-14.60-Testbuilds an, die du gefahrlos verändern und wiederherstellen kannst. Prüfe im Explorer, dass es den Ordner `FortniteGame\Content\Paks` mit den `.pak`-Dateien gibt (z. B. `D:\Fortnite\14.60\FortniteGame\Content\Paks`). Trage in OFMT unter **14.60 BUILD FOLDER** den übergeordneten Build-Ordner (`D:\Fortnite\14.60`) und unter **PAKS FOLDER (DEPLOY TARGET)** den Paks-Ordner (`D:\Fortnite\14.60\FortniteGame\Content\Paks`) ein; beide müssen **Folder found** zeigen, dann **SAVE SETTINGS**.
 2. **FModel öffnen:** Starte FModel mit dem eingerichteten Paks-Ordner und AES-Key (Schritt 2.3). Öffne die Paks des 14.60-Builds.
 3. **Assets exportieren:** Navigiere in FModel zu `FortniteGame/Content/Athena/Items/...` und exportiere die gewünschten Assets (Rechtsklick → **Save** bzw. Export; die Bezeichnung kann je nach FModel-Version variieren), zum Beispiel:
    - `Athena/Items/Weapons/WID_....uasset` (dazu die passende `.uexp`),
    - die zugehörige DataTable, z. B. `Athena/Items/Weapons/AthenaRangedWeapons.uasset`,
    - Modelle (`.obj`/`.fbx`) und Texturen (`.png`) für die Vorschau.
-4. **Exportordner anlegen:** Lege die exportierten Dateien in einen eigenen Arbeitsordner, z. B. `D:\Onyx\Export\14.60\...`. Die Struktur unter `FortniteGame\Content\...` ist praktisch, weil die App DataTables in der Nähe findet. Diesen Ordner kannst du unter **EXPORT FOLDER** eintragen (Ziel für FBX-Exporte aus der Asset Library).
-5. **In Onyx Studio scannen:** Öffne die **Asset Library** oder das **Item Studio** und drücke **SCAN FOLDER** (bzw. **SCAN FILE** für eine einzelne `.uasset`). Wähle den Exportordner. **Was passieren muss:** Die Statuszeile meldet geladene Items (z. B. „Loaded … item(s)“), die Inventarliste füllt sich und ein ausgewähltes Item zeigt Eigenschaften und – falls vorhanden – DataTable-Zeile, Modell, Icon und echte Beschreibung. Erscheinen 0 Items, prüfe die Ordnerstruktur und ob `.uasset`/`.uexp` zusammen vorliegen. Die App liest die Dateien nur; Originale bleiben unverändert.
+4. **Exportordner anlegen:** Lege die exportierten Dateien in einen eigenen Arbeitsordner, z. B. `D:\OFMT\Export\14.60\...`. Die Struktur unter `FortniteGame\Content\...` ist praktisch, weil die App DataTables in der Nähe findet. Diesen Ordner kannst du unter **EXPORT FOLDER** eintragen (Ziel für FBX-Exporte aus der Asset Library).
+5. **In OFMT scannen:** Öffne die **Asset Library** oder das **Item Studio** und drücke **SCAN FOLDER** (bzw. **SCAN FILE** für eine einzelne `.uasset`). Wähle den Exportordner. **Was passieren muss:** Die Statuszeile meldet geladene Items (z. B. „Loaded … item(s)“), die Inventarliste füllt sich und ein ausgewähltes Item zeigt Eigenschaften und – falls vorhanden – DataTable-Zeile, Modell, Icon und echte Beschreibung. Erscheinen 0 Items, prüfe die Ordnerstruktur und ob `.uasset`/`.uexp` zusammen vorliegen. Die App liest die Dateien nur; Originale bleiben unverändert.
 
 ### 5.1 Beschreibungen aus echten Assets ziehen
 
-Onyx Studio nutzt zuerst echte Texte aus deinen 14.60-Assets und nur als Fallback die gepflegten englischen Texte. Alle Beschreibungen sind Englisch.
+OFMT nutzt zuerst echte Texte aus deinen 14.60-Assets und nur als Fallback die gepflegten englischen Texte. Alle Beschreibungen sind Englisch.
 
 ```powershell
-dotnet src/OnyxStudio.Cli/bin/Release/net10.0-windows/OnyxStudio.Cli.dll items descriptions "D:\Onyx\Export\14.60" --install
+dotnet src/Ofmt.Cli/bin/Release/net10.0-windows/ofmt.dll items descriptions "D:\OFMT\Export\14.60" --install
 ```
 
-Das liest `Description`/`ShortDescription` und die Feldnamen aus den Assets und schreibt `%LOCALAPPDATA%\OnyxStudio\descriptions.json` (oder mit `--out <datei>` an einen anderen Ort). Beim nächsten Start (oder sofort nach `--install`) haben echte Asset-Texte Vorrang. Editor-Tooltips sind in gekochten Assets nicht enthalten; die kurzen Felderklärungen bleiben deshalb gepflegt. Mit `--out` schreibst du nur den Katalog, mit `--install` aktivierst du ihn.
+Das liest `Description`/`ShortDescription` und die Feldnamen aus den Assets und schreibt `%LOCALAPPDATA%\OFMT\descriptions.json` (oder mit `--out <datei>` an einen anderen Ort). Beim nächsten Start (oder sofort nach `--install`) haben echte Asset-Texte Vorrang. Editor-Tooltips sind in gekochten Assets nicht enthalten; die kurzen Felderklärungen bleiben deshalb gepflegt. Mit `--out` schreibst du nur den Katalog, mit `--install` aktivierst du ihn.
 
 ---
 
 ## 6. Models, Sounds und Texturen kochen (wie UFMT)
 
-Onyx Studio hat zwei Haupttabs: **Item Modding** (Library, Item Studio, UAsset Workbench als Unternavigation) und **Raw Assets / Cooking** (Roh-Asset-Editor, Cooking-Pipeline, retoc, gekochte Raw-Bibliothek). Alles Bisherige bleibt im Item-Modding-Tab erreichbar.
+OFMT hat zwei Haupttabs: **Item Modding** (Library, Item Studio, UAsset Workbench als Unternavigation) und **Raw Assets / Cooking** (Roh-Asset-Editor, Cooking-Pipeline, retoc, gekochte Raw-Bibliothek). Alles Bisherige bleibt im Item-Modding-Tab erreichbar.
 
 Den vollständigen neuen Workflow beschreibt `docs\RAW_ASSETS_AND_RETOC.md`: Texturen/Sounds/Meshes bearbeiten, kochen, mit einem Klick in einen Item-Mod einsetzen und Container nativ (Classic `.pak`) bzw. über retoc (IoStore/Zen) nutzen.
 
-Onyx Studio startet Unreal genau wie das Referenzwerkzeug UFMT über die Kommandozeile:
+OFMT startet Unreal genau wie das Referenzwerkzeug UFMT über die Kommandozeile:
 
 ```text
 "<UnrealEditor-Cmd.exe>" "<Pfad\DeinProjekt.uproject>" -run=Cook -TargetPlatform=WindowsNoEditor -unversioned -iterate -NullRHI -NoWindow -Silent
 ```
 
-Je nach Engine-Version heißt die Datei `UnrealEditor-Cmd.exe` (UE 5) oder `UE4Editor-Cmd.exe` (UE 4.26). Onyx Studio löst beide Namen auf, wenn du den Engine-Ordner einträgst, und akzeptiert auch die Datei direkt. Die Argumente danach sind identisch.
+Je nach Engine-Version heißt die Datei `UnrealEditor-Cmd.exe` (UE 5) oder `UE4Editor-Cmd.exe` (UE 4.26). OFMT löst beide Namen auf, wenn du den Engine-Ordner einträgst, und akzeptiert auch die Datei direkt. Die Argumente danach sind identisch.
 
-**Wichtig:** Der bisherige Cook in **Item Studio** kocht das Projekt so, wie es in `Content` vorbereitet ist. Der neue Tab **Raw Assets / Cooking** importiert Rohdateien (Texturen, Sounds, Meshes) vorher über einen generierten Unreal-PythonScriptCommandlet in `/Game/OnyxCooked/...` und kocht danach dasselbe Projekt. Dafür müssen im `.uproject` das **Python Editor Script Plugin** und die **Editor Scripting Utilities** aktiviert sein; PSK braucht Blender mit PSK-Add-on, `.psa` wird abgelehnt.
+**Wichtig:** Der bisherige Cook in **Item Studio** kocht das Projekt so, wie es in `Content` vorbereitet ist. Der neue Tab **Raw Assets / Cooking** importiert Rohdateien (Texturen, Sounds, Meshes) vorher über einen generierten Unreal-PythonScriptCommandlet in `/Game/OFMTCooked/...` und kocht danach dasselbe Projekt. Dafür müssen im `.uproject` das **Python Editor Script Plugin** und die **Editor Scripting Utilities** aktiviert sein; PSK braucht Blender mit PSK-Add-on, `.psa` wird abgelehnt.
 
 ### 6.1 Unreal-Projekt vorbereiten
 
-1. Erstelle oder öffne ein Unreal-Engine-4.26-Projekt (passend zu Fortnite 14.60), z. B. `C:\Onyx\MyProject\MyProject.uproject`.
+1. Erstelle oder öffne ein Unreal-Engine-4.26-Projekt (passend zu Fortnite 14.60), z. B. `C:\OFMT\MyProject\MyProject.uproject`.
 2. Importiere deine Modelle, Sounds und Texturen in Unreal Editor in die passenden Ordner unter `Content` (z. B. `/Game/Athena/Items/...`). Speichere das Projekt.
-3. Prüfe, dass der Ordner `C:\Onyx\MyProject\Content` existiert und Dateien enthält.
+3. Prüfe, dass der Ordner `C:\OFMT\MyProject\Content` existiert und Dateien enthält.
 4. Trage in **SETTINGS → PATHS & TOOLS** ein:
    - **UNREAL EDITOR:** `C:\Program Files\Epic Games\UE_4.26\Engine\Binaries\Win64\UE4Editor-Cmd.exe` (bei UE 4.26; bei neueren Engines `UnrealEditor-Cmd.exe`) oder einfach den Engine-Ordner,
-   - **UNREAL PROJECT:** `C:\Onyx\MyProject\MyProject.uproject`,
+   - **UNREAL PROJECT:** `C:\OFMT\MyProject\MyProject.uproject`,
    - **COOK / STAGING FOLDER:** deinen Arbeitsordner (oder leer lassen),
    - **PAKS FOLDER (DEPLOY TARGET):** den Paks-Ordner deines Testbuilds (für Deploy).
 5. Drücke **SAVE SETTINGS**.
@@ -191,13 +193,13 @@ Während des Laufs zeigen Fortschrittsbalken und Text den Schritt (Validating, S
 
 ```powershell
 # Erst nur die Kommandozeile anzeigen (startet kein Unreal):
-dotnet src/OnyxStudio.Cli/bin/Release/net10.0-windows/OnyxStudio.Cli.dll items cook --dry-run
+dotnet src/Ofmt.Cli/bin/Release/net10.0-windows/ofmt.dll items cook --dry-run
 
 # Kochen und packen (Pfade aus den Settings oder als Optionen):
-dotnet src/OnyxStudio.Cli/bin/Release/net10.0-windows/OnyxStudio.Cli.dll items cook --name MyCook
+dotnet src/Ofmt.Cli/bin/Release/net10.0-windows/ofmt.dll items cook --name MyCook
 
 # Kochen, packen und in den Paks-Ordner deployen:
-dotnet src/OnyxStudio.Cli/bin/Release/net10.0-windows/OnyxStudio.Cli.dll items cook --name MyCook --deploy
+dotnet src/Ofmt.Cli/bin/Release/net10.0-windows/ofmt.dll items cook --name MyCook --deploy
 
 # Alle Optionen:
 items cook [--project <file.uproject>] [--editor <UnrealEditor-Cmd.exe>] [--staging <dir>]
@@ -208,7 +210,7 @@ items cook [--project <file.uproject>] [--editor <UnrealEditor-Cmd.exe>] [--stag
 Ablauf und Ergebnisse:
 
 - Das gekochte `Content` liegt nach dem Lauf unter `<Projektordner>\Saved\Cooked\WindowsNoEditor\<Projektname>\Content`.
-- Onyx Studio kopiert es nach `<Staging>\FortniteGame\Content`.
+- OFMT kopiert es nach `<Staging>\FortniteGame\Content`.
 - Das Paket heißt `<name>_P.pak` (Classic) bzw. `<name>_P.utoc`/`.ucas` (IoStore, benötigt `retoc`).
 - Log: `<Staging>\<name>_<Zeitstempel>\Logs\cook.log`; Manifest: `manifest.json` im selben Arbeitsordner.
 - Exit-Code ungleich 0, Timeout, Abbruch, fehlender oder leerer Cook-Ordner ergeben klare Fehlermeldungen mit Logpfad.
@@ -224,7 +226,7 @@ Ablauf und Ergebnisse:
    - **Sound:** Wellenform, Dauer, PLAY/STOP, Lautstärke, Pitch, Looping, Ladeverhalten (`INHERITED`, `RETAIN_ON_LOAD`, `PRIME_ON_LOAD`, `LOAD_ON_DEMAND`, `FORCE_INLINE`), Ersetzen.
    - **Mesh:** Statistik, Import-Scale, Kollision (`SimpleAndComplex`, `UseSimpleAsComplex`, `UseComplexAsSimple`), Combine/Import-Materialien, Lightmap-UVs; PSK wird per Blender als skeletal Mesh konvertiert.
 3. Rechts unter **COOKING PIPELINE (UFMT-STYLE)** Namen und Container wählen und **COOK RAW ASSETS** drücken. Die Schritte Validate → Prepare → Blender (nur PSK) → Unreal Python Import → Unreal Cook & Package → Collect werden mit Status, Details, Fortschritt und Log angezeigt; **CANCEL** bricht ab. Fehlerhafte Editor-Properties lassen den Python-Import mit klarer Meldung scheitern.
-4. Nach Erfolg erscheint das Asset links unter **COOKED RAW LIBRARY**. **ADD TO ITEM MOD** wechselt zu Item Studio und trägt es in **COOKED RAW ASSETS (MERGE INTO THIS ITEM MOD)** ein. Alternativ dort **INSERT** drücken. **BUILD PACKAGE** packt das Roh-Asset unter `OnyxCooked/...` mit ins Paket und schreibt es ins Manifest (`insertedRawAssets`). Die Statuszeile meldet die Übernahme; **REMOVE** nimmt es wieder heraus. Die Item-Referenzen selbst müssen im editierten Item, in einer DataTable oder per Custom-Asset auf `/Game/OnyxCooked/...` zeigen.
+4. Nach Erfolg erscheint das Asset links unter **COOKED RAW LIBRARY**. **ADD TO ITEM MOD** wechselt zu Item Studio und trägt es in **COOKED RAW ASSETS (MERGE INTO THIS ITEM MOD)** ein. Alternativ dort **INSERT** drücken. **BUILD PACKAGE** packt das Roh-Asset unter `OFMTCooked/...` mit ins Paket und schreibt es ins Manifest (`insertedRawAssets`). Die Statuszeile meldet die Übernahme; **REMOVE** nimmt es wieder heraus. Die Item-Referenzen selbst müssen im editierten Item, in einer DataTable oder per Custom-Asset auf `/Game/OFMTCooked/...` zeigen.
 5. Rechts unter **RETOC ENGINE**: **PACK** (Classic `.pak` nativ ohne retoc; IoStore über retoc), **UNPACK** (Classic nativ; `.utoc` über retoc `to-legacy` + native Extraktion), **TO LEGACY**, **TO ZEN**; Fortschritt/Meldungen stehen in Status und Log. Fehlt retoc bei IoStore/Zen, nennt die Meldung Download-Link und Classic-`.pak` als native Alternative. Alle Pfade lassen sich links unter „Engine, Blender & path settings“ bearbeiten und mit **SAVE PATHS** speichern.
 
 CLI: `raw info|list|cook|library` und `retoc info|pack|unpack|to-legacy|to-zen` (Details: `docs\RAW_ASSETS_AND_RETOC.md`).
@@ -251,7 +253,7 @@ CLI: `raw info|list|cook|library` und `retoc info|pack|unpack|to-legacy|to-zen` 
 - **FiringRate** = Feuerrate, **ClipSize** = Magazingröße, **ReloadTime** = Nachladezeit, **MaxSpareAmmo** = Reserve-Munition.
 - **Spread** / **SpreadDownsights** = Streuung, **CartridgePerFire** / **BulletsPerCartridge** = Patronen/Geschosse pro Schuss, **Durability** = Haltbarkeit.
 
-In der UAsset Workbench kannst du dieselben Werte direkt im DataTable-Baum ändern: Zeile → Feld → Wert im Zahlenfeld → **APPLY VALUE**. In UAssetGUI geht es ebenso; Onyx Studio kann die bearbeitete Datei anschließend einlesen und bauen.
+In der UAsset Workbench kannst du dieselben Werte direkt im DataTable-Baum ändern: Zeile → Feld → Wert im Zahlenfeld → **APPLY VALUE**. In UAssetGUI geht es ebenso; OFMT kann die bearbeitete Datei anschließend einlesen und bauen.
 
 ### 7.3 In der UAsset Workbench
 
@@ -296,7 +298,7 @@ Neue DataTables sind normale `.uasset`/`.uexp`-Dateien unter `/Game/Athena/Items
 
 ```powershell
 # Neue Tabelle mit Standardschema anlegen und Item verknüpfen:
-dotnet src/OnyxStudio.Cli/bin/Release/net10.0-windows/OnyxStudio.Cli.dll items create-table "D:\Onyx\Export\WID_Assault.uasset" --out "D:\Onyx\Export\NewStats.uasset" --name NewStats --row New_Row
+dotnet src/Ofmt.Cli/bin/Release/net10.0-windows/ofmt.dll items create-table "D:\OFMT\Export\WID_Assault.uasset" --out "D:\OFMT\Export\NewStats.uasset" --name NewStats --row New_Row
 
 # Ohne Schema / ohne Verknüpfung:
 ... items create-table <item.uasset> --out <table.uasset> --no-schema --no-link
@@ -345,11 +347,11 @@ Im Item-Studio-Unterbereich **MOD TOOLS** (vierter Schalter neben Items, Waffen,
 - **Vollständiger Property-Editor (UAsset Workbench):** Alle Export-Gruppen und Property-Typen werden als Baum gezeigt, inklusive unbekannter Typen als editierbarer Hex-Wert. Bekannte Werte zeigen Bezeichnung und Einheit (z. B. `Damage`, `FireRate`, `Magazin`). Der Filter sucht in Name, Typ, Wert, Bezeichnung und Einheit. Vor dem Speichern zeigt die linke Karte die ausstehenden Änderungen (`PendingChangesSummary`). Jedes `SetValue` prüft den Wert per Read-back und macht bei Fehlern die Änderung rückgängig; die Meldung nennt Asset, Property und Wert.
 - **Round-trip-Schutz:** Ein unverändertes Asset wird beim Speichern bytegleich kopiert (Baseline aller Companion-Dateien `.uasset/.uexp/.ubulk/.uptnl`) und danach mit `UAssetRoundTripGuard.VerifyStaged` geprüft. Jede Abweichung blockiert das Speichern mit Diff-Meldung. Bei geändertem Layout (split ↔ single) wird normal geschrieben.
 - **usmap:** Unter **MAPPINGS (.USMAP)** bzw. im Mod-Tools-Feld lässt sich eine `.usmap` wählen; ohne Mappings bleibt der bisherige lesbare Modus aktiv.
-- **Stat-Editor:** Wählt man ein WID-`.uasset`, liest Onyx `WeaponStatHandle` und löst die passende DataTable-Zeile auf (auch unversioniert mit usmap). Die Werte erscheinen als Tabelle und werden als editierbare Werte angeboten. **SAVE TABLE OVERRIDE** schreibt eine neue DataTable-Kopie (nie das Original) und prüft sie per Read-back. Fehlt Handle, Tabelle oder Zeile, kommt eine klare Meldung.
+- **Stat-Editor:** Wählt man ein WID-`.uasset`, liest OFMT `WeaponStatHandle` und löst die passende DataTable-Zeile auf (auch unversioniert mit usmap). Die Werte erscheinen als Tabelle und werden als editierbare Werte angeboten. **SAVE TABLE OVERRIDE** schreibt eine neue DataTable-Kopie (nie das Original) und prüft sie per Read-back. Fehlt Handle, Tabelle oder Zeile, kommt eine klare Meldung.
 - **Presets:** `OP weapon` (Schaden, Feuerrate, Magazin, Reload, Streuung), `Infinite ammo` (Magazin, Reserve, Reload) und `Change rarity` (Seltenheit, Parameter z. B. `Legendary`). **APPLY PRESET / PREVIEW DIFF** zeigt die Änderungen vor dem Schreiben.
 - **Massen-Bearbeitung:** Mehrere WID-Pfade (eine Zeile pro Pfad) mit einem Preset: **PREVIEW BATCH PRESET** zeigt die Änderungen je Asset, **BUILD + INSTALL BATCH** baut pro Asset ein eigenes Paket (`<ModName>_<WeaponId>`, `_P` und Ladereihenfolge automatisch) und installiert es, wenn ein Paks-Ordner gesetzt ist.
 - **AssetRegistry-Suche und Referenz-Picker:** `AssetRegistry.bin` (Datei oder Paks-Ordner) wird direkt gelesen, ohne Pakete zu entpacken. Die Suche filtert nach Text; der Picker bietet Mesh, Material, Textur, Sound und Weapon. Ein Eintrag lässt sich als Referenz in eine Ziel-Property tauschen (**SWAP REFERENCE**, mit Read-back; das Original bleibt unangetastet).
-- **Ein-Klick:** **ONE-CLICK BUILD + INSTALL** lädt das Item, wendet Preset/Änderungen an, baut das Paket mit `_P`, optionaler Ladereihenfolge (`pakchunk<n>_<Name>_P`) und installiert es. Onyx nimmt eine vorhandene `.sig` aus dem Paks-Ordner, benennt sie passend um, legt ein Backup an und schreibt ein Manifest. **UNINSTALL / ROLLBACK** entfernt die installierten Dateien und stellt Backups wieder her (Hash-Schutz, falls Dateien nachträglich geändert wurden).
+- **Ein-Klick:** **ONE-CLICK BUILD + INSTALL** lädt das Item, wendet Preset/Änderungen an, baut das Paket mit `_P`, optionaler Ladereihenfolge (`pakchunk<n>_<Name>_P`) und installiert es. OFMT nimmt eine vorhandene `.sig` aus dem Paks-Ordner, benennt sie passend um, legt ein Backup an und schreibt ein Manifest. **UNINSTALL / ROLLBACK** entfernt die installierten Dateien und stellt Backups wieder her (Hash-Schutz, falls Dateien nachträglich geändert wurden).
 - **Preflight vor dem Packen:** Mod-Name mit `_P`, kein leerer Mod, Staging-Layout `FortniteGame/Content/...`, Engine-Version (4.26), Mappings lesbar, gestagte Assets lesbar und Referenzen vorhanden. Bei einem Fehler wird nichts gepackt.
 - **Packer:** Standard ist der eingebaute Classic-Packer (V8B, Zlib, Mount `../../../`), optional mit `repak`-Gegenprüfung. Ist unter **SETTINGS → PATHS & TOOLS** ein `UnrealPak.exe` (UE 4.26) gesetzt, wird stattdessen UnrealPak benutzt und das Ergebnis mit dem eingebauten PakReader gelesen. Ist kein Pfad gesetzt, bleibt der eingebaute Packer aktiv.
 - **CLI:** `mod help` zeigt `stat show/set`, `preset list/apply`, `batch` (mit `--build`), `registry`, `refs`, `preflight`, `install`, `uninstall` und `oneclick`. `weapons build` kennt zusätzlich `--load-order` und `--unrealpak`.
@@ -412,7 +414,7 @@ Alle Pfadoptionen fallen auf die globalen Einstellungen zurück. Fehlt ein Pfad,
 | `Not saved: path not found for …` | Eingetragener Pfad existiert nicht | Pfad korrigieren oder Feld leeren (Auto-Erkennung) |
 | `retoc was not found` | IoStore/Zen gewählt, aber `retoc.exe` fehlt | **RETOC.EXE** setzen oder Classic-`.pak` wählen (nativ, ohne retoc) |
 | `Unreal imported no object` / Import-Schritt schlägt fehl | Python-Plugin fehlt oder Quelldatei nicht importierbar | Python Editor Script Plugin + Editor Scripting Utilities im `.uproject` aktivieren; import.log prüfen |
-| `Cooking finished, but no cooked .uasset was found` | Asset landete nicht unter `/Game/OnyxCooked` oder Cook hat es nicht erfasst | Import-Log und Cook-Log prüfen; Projekt-Content und Pfad `/Game/OnyxCooked` kontrollieren |
+| `Cooking finished, but no cooked .uasset was found` | Asset landete nicht unter `/Game/OFMTCooked` oder Cook hat es nicht erfasst | Import-Log und Cook-Log prüfen; Projekt-Content und Pfad `/Game/OFMTCooked` kontrollieren |
 | `Raw asset … is no longer in the raw library` | Roh-Asset wurde aus der Bibliothek gelöscht/verschoben | In **Raw Assets / Cooking** neu kochen und in Item Studio erneut einsetzen |
 | DataTable-Link schlägt fehl | Tabelle/Zeile/Handle fehlt oder Originalpfad gewählt | Tabelle und Zeile prüfen; neues Ausgabeziel für die verknüpfte Kopie wählen |
 | Item im Testbuild nicht sichtbar | Paket nicht im Paks-Ordner, falscher Name/Container oder Konflikt | Siehe Abschnitt 9, Schritt 6 |
@@ -427,6 +429,7 @@ Alle Pfadoptionen fallen auf die globalen Einstellungen zurück. Fehlt ein Pfad,
 - Neue Runde: `RawCookingAndRetocTests` (19 Tests) für Textur-/Sound-/Mesh-Editor inkl. JPG/TGA-Formaterkennung, Import-Skript mit echten UE-Property-Namen, Cooking-Schritte mit Fake-Runnern inkl. Blender, Validierung inkl. PSA-Ablehnung, Abbruch, Raw-Asset-Einsetzen in Staging/Manifest/Pak, fehlende Dateien, native Classic-`.pak`-Retoc-Pfade, Retoc-Ausgabepfad und IoStore-Version, IoStore-Fehler ohne retoc, Zwei-Tab-Zuordnung und XAML-/Code-Behind-Verdrahtung.
 - Unit- und Integrationstests für Cooking-Kommandozeile, Fehlerfälle mit injizierbarem Prozess-Runner, Staging/Pak/Deploy mit Fake-Cook-Ausgabe, Pfad-Settings, DataTable-Schema/Anlage/Verknüpfung, Beschreibungs-Extraktion, UI-Settings-Logik, UAsset-Workbench (Editieren, Speichern, DataTables, JSON, neue Typen, Replace all references, Map-Overrides, Zwischenablage, Undo/Redo, Container-Baum, `.usmap`-Patcher, freundliche Fehler, große Tabelle 120×3) und Quell-Asserts für die App-Verdrahtung.
 - Runde-8-Tests: `DataTableToolsTests` (CSV/JSON, Validierung, Spalten/Zeilen), `DiffBatchTests` (Diff, changed-only, Batch-Replace), `UiLogicTests` (Expansion, Undo-Historie, Auswahl/Clipboard-Ziel, Filter, Refresh-Pläne), `HardeningTests` (kaputte/abgeschnittene Assets, Zähler, UTF-8, Tiefe, Pfad-Ausbruch, Fuzz), `PerformanceTests` (1.000/5.000 Zeilen × 13 Spalten), `PropertyTypeCatalogTests`, `RealisticFixtureTests` (Map/Struct/SoftObjectPath/FieldPath/Delegate/RawStruct/StringTableEntry/AssetObject), `UsmapToolsTests` (synthetische Mappings, Vergleich, Asset-Prüfung), `UndoDeltaTests`.
+- Marken-/Migrations-Tests: `BrandingAndMigrationTests` prüft OFMT-Branding in App, CLI, Manifest, Solution und Settings-Pfad, die Übernahme aus `OnyxStudio` und dem älteren `S9Studio` (Settings, Tools, Workspaces, kein Überschreiben, Cache-Skip, Marker/Retry), den `OFMT_*`/`ONYXSTUDIO_*`-Env-Fallback und das Lesen/Umbenennen alter `.onyxraw.json`-Sidecars.
 - CLI-Läufe mit Fixtures: `selftest` (16/16, inkl. CSV/JSON-Import/-Export, Validierung, Diff, Batch-Replace, `.usmap`-Vergleich/-Prüfung und Guard-Fehlerfälle), `items cook --dry-run`, `items descriptions`, `items create-table`, `items link-table`, `items build`, `asset`-Befehle.
 - Gerenderte Vorschauen unter `docs/screenshots/` (keine echten App-Screenshots).
 - Windows-Schnelltest `scripts\windows-smoke.ps1`/`.cmd`: nur per Quell-/Testprüfung validiert (nicht unter echtem Windows ausgeführt).
@@ -448,8 +451,8 @@ Details und Grenzen der Workbench: `docs\UASSET_WORKBENCH_FEATURES.md`; Windows-
 
 ### 13.1 Eingebettete Werkzeuge und Setup
 
-- **repak 0.2.3** und **retoc 0.1.5** (Windows x64) liegen als gzip-komprimierte Embedded Resources in `src/OnyxStudio.Weapons/EmbeddedTools/`. Beim ersten Bedarf extrahiert Onyx sie mit SHA-256-Prüfung nach `Tools` neben der Executable (Fallback `%LOCALAPPDATA%\OnyxStudio\Tools`) und legt die Lizenztexte (`repak-LICENSE-MIT.txt`, `repak-LICENSE-APACHE.txt`, `retoc-LICENSE-MIT.txt`) daneben. Manuell gesetzter Pfad, Env-Variable oder PATH bleibt zuerst.
-- **Nicht gebündelt:** UnrealPak, Blender, UE-Python, vgmstream-cli und `oo2core_9_win64.dll`. Onyx sucht sie automatisch (Game-/UE-Installation, `UE4_ROOT`, `FORTNITE_PATH`, `ONYXSTUDIO_BLENDER`, `PATH`, Programmordner) und nennt sonst klare Einrichtungshinweise inklusive Download-Link.
+- **repak 0.2.3** und **retoc 0.1.5** (Windows x64) liegen als gzip-komprimierte Embedded Resources in `src/Ofmt.Weapons/EmbeddedTools/`. Beim ersten Bedarf extrahiert OFMT sie mit SHA-256-Prüfung nach `Tools` neben der Executable (Fallback `%LOCALAPPDATA%\OFMT\Tools`) und legt die Lizenztexte (`repak-LICENSE-MIT.txt`, `repak-LICENSE-APACHE.txt`, `retoc-LICENSE-MIT.txt`) daneben. Manuell gesetzter Pfad, Env-Variable oder PATH bleibt zuerst.
+- **Nicht gebündelt:** UnrealPak, Blender, UE-Python, vgmstream-cli und `oo2core_9_win64.dll`. OFMT sucht sie automatisch (Game-/UE-Installation, `OFMT_UE_ROOT`/`UE4_ROOT`, `OFMT_FORTNITE_PATH`/`FORTNITE_PATH`, `OFMT_BLENDER`, `PATH`, Programmordner) und nennt sonst klare Einrichtungshinweise inklusive Download-Link. Alte `ONYXSTUDIO_*`-Variablen werden als Fallback gelesen.
 - **UAssetAPI** ist als Quellcode fest eingebaut; die neuen Dienste basieren darauf (keine optionalen externen DLLs).
 - CLI: `mod tools list`, `mod tools extract [--dir <Ordner>]`, `mod tools locate`, `mod tools setup`.
 
@@ -474,7 +477,7 @@ Details und Grenzen der Workbench: `docs\UASSET_WORKBENCH_FEATURES.md`; Windows-
 
 ### 13.6 Sound
 
-- Der Raw-Asset-Editor spielt WAV/OGG/MP3/FLAC ab und ersetzt Sounds mit Backup (`.onyxraw.bak`).
+- Der Raw-Asset-Editor spielt WAV/OGG/MP3/FLAC ab und ersetzt Sounds mit Backup (`.ofmtraw.bak`).
 - `mod sound formats` listet Formate; `mod sound <in> <out.wav> [--vgmstream <pfad>]` kopiert WAV oder dekodiert WEM/ADPCM/FSB/BIKA/XMA/AT9 über ein optional gefundenes `vgmstream-cli` (nicht gebündelt) nach WAV.
 
 ### 13.7 Diff zwischen Assets oder Builds
@@ -494,7 +497,7 @@ Details und Grenzen der Workbench: `docs\UASSET_WORKBENCH_FEATURES.md`; Windows-
 
 ### 13.10 Fortnite-/Retrac-Ordner und direkte Installation
 
-- `mod fortnite detect [--root <FortniteGame-Ordner|Paks-Ordner>]` erkennt Installation (`FORTNITE_PATH`, Epic-Standardordner, `C:\Fortnite`, LocalAppData), Paks-Ordner, Executable, Oodle-DLL und Retrac-Mods-Ordner (`FORTNITE_PATH`, `RETRAC_MODS_PATH`, `Retrac\Mods`, `Paks\Retrac`, `%LOCALAPPDATA%\Retrac\Mods`).
+- `mod fortnite detect [--root <FortniteGame-Ordner|Paks-Ordner>]` erkennt Installation (`OFMT_FORTNITE_PATH`/`FORTNITE_PATH`, Epic-Standardordner, `C:\Fortnite`, LocalAppData), Paks-Ordner, Executable, Oodle-DLL und Retrac-Mods-Ordner (`OFMT_FORTNITE_PATH`/`FORTNITE_PATH`, `OFMT_RETRAC_MODS`/`RETRAC_MODS_PATH`, `Retrac\Mods`, `Paks\Retrac`, `%LOCALAPPDATA%\Retrac\Mods`).
 - `mod fortnite install <baseName> <pak-Dateien...> [--retrac] [--root <pfad>] [--sig <datei>] [--backup-root <ordner>] [--no-overwrite]` installiert direkt in Paks oder Retrac-Mods mit Konfliktprüfung, Backup und Manifest.
 - `mod fortnite uninstall <baseName> [--retrac] [--root <pfad>] [--backup-root <ordner>] [--force]` entfernt die Mod und stellt Backups wieder her.
 - In der App (Mod Tools → Research Tools) gibt es Buttons **DETECT FORTNITE**, **USE PAKS FOLDER**, **USE RETRAC MODS**, die den Installationsordner direkt in das Paks-Feld übernehmen.

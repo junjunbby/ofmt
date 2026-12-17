@@ -1,5 +1,5 @@
 param(
-    [string]$ProcessName = 'OnyxStudio.App',
+    [string]$ProcessName = 'ofmt',
     [string]$OutDirectory = 'artifacts/phase21/controls'
 )
 

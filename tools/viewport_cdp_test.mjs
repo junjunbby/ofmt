@@ -5,9 +5,9 @@ const outDirectory = 'artifacts/phase21/controls';
 fs.mkdirSync(outDirectory, { recursive: true });
 
 const pages = await (await fetch('http://127.0.0.1:9222/json')).json();
-const page = pages.find(entry => entry.type === 'page' && entry.url.includes('onyxstudio.local'));
+const page = pages.find(entry => entry.type === 'page' && entry.url.includes('ofmt.local'));
 if (!page) {
-    throw new Error('The Onyx Studio viewport page was not found.');
+    throw new Error('The OFMT viewport page was not found.');
 }
 
 const socket = new WebSocket(page.webSocketDebuggerUrl);
@@ -77,7 +77,7 @@ const metrics = await evaluate(`(() => {
         width: window.innerWidth,
         height: window.innerHeight,
         canvas: { x: rect.x, y: rect.y, width: rect.width, height: rect.height },
-        stats: window.onyxViewport?.getStats(),
+        stats: window.ofmtViewport?.getStats(),
     };
 })()`);
 
@@ -104,7 +104,7 @@ await new Promise(resolve => setTimeout(resolve, 500));
 await screenshot('cdp_zoomed.png');
 
 const after = await evaluate(`({
-    stats: window.onyxViewport?.getStats(),
+    stats: window.ofmtViewport?.getStats(),
     assetName: document.querySelector('#asset-name')?.textContent,
     error: document.querySelector('#error:not(.hidden) #error-text')?.textContent || null,
 })`);

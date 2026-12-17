@@ -9,7 +9,7 @@ Der Test braucht **kein Unreal Engine, kein Fortnite und keine Admin-Rechte**. U
 
 ## 1. Ausführen
 
-Im Repository-Ordner (dort, wo `OnyxStudio.slnx` liegt):
+Im Repository-Ordner (dort, wo `OFMT.slnx` liegt):
 
 ```powershell
 # Variante 1: Doppelklick im Explorer oder in einer PowerShell/cmd:
@@ -37,12 +37,12 @@ Voraussetzungen: **.NET 10 SDK** (`dotnet --version` zeigt `10.x`), Windows 10/1
 
 ### Ablauf des Skripts
 
-1. **Pflichtdateien und `dotnet`:** prüft `OnyxStudio.slnx`, `OnyxStudio.App.csproj`, `OnyxStudio.Cli.csproj` und die .NET-Version (10.x erwartet, sonst Warnung/Fehler mit Download-Hinweis).
-2. **Build:** `dotnet build OnyxStudio.slnx -c Release -p:EnableWindowsTargeting=true`; vollständiges Log in `build.log`. Fehler → Abbruch mit Verweis auf Log und `docs\TROUBLESHOOTING.md`.
-3. **Build-Ausgaben:** sucht `OnyxStudio.Cli.dll` und `OnyxStudio.App.exe` unter `src\...\bin\<Configuration>`.
-4. **Settings-Datei:** liest `%LOCALAPPDATA%\OnyxStudio\settings.json` (falls vorhanden), meldet gesetzte Pfade und die Zahl der Map-Struct-Type-Overrides; fehlt sie, gibt es einen Hinweis (Warnung) auf `SETTINGS → PATHS & TOOLS`.
-5. **CLI-Start:** `OnyxStudio.Cli.dll --help`.
-6. **CLI-Selbsttest:** `OnyxStudio.Cli.dll selftest --json <report>\selftest.json` – 16 engine-unabhängige Checks (Engine-Versionen, Settings/Overrides, DataTable-Anlage, Undo/Redo, Replace all references, Clipboard, neue Property-Typen, Save/Read-back, Cross-Asset-Paste, `.usmap`-Patch, In-place-Backup, freundliche Fehlermeldungen, CSV/JSON-Export+Validierung, DataTable-Massenänderungen/Import, Asset-Diff, Batch-Replace, `.usmap`-Vergleich/-Prüfung, Guard-Ablehnung abgeschnittener Dateien).
+1. **Pflichtdateien und `dotnet`:** prüft `OFMT.slnx`, `Ofmt.App.csproj`, `Ofmt.Cli.csproj` und die .NET-Version (10.x erwartet, sonst Warnung/Fehler mit Download-Hinweis).
+2. **Build:** `dotnet build OFMT.slnx -c Release -p:EnableWindowsTargeting=true`; vollständiges Log in `build.log`. Fehler → Abbruch mit Verweis auf Log und `docs\TROUBLESHOOTING.md`.
+3. **Build-Ausgaben:** sucht `ofmt.dll` und `ofmt.exe` unter `src\...\bin\<Configuration>`.
+4. **Settings-Datei:** liest `%LOCALAPPDATA%\OFMT\settings.json` (falls vorhanden), meldet gesetzte Pfade und die Zahl der Map-Struct-Type-Overrides; fehlt sie, gibt es einen Hinweis (Warnung) auf `SETTINGS → PATHS & TOOLS`.
+5. **CLI-Start:** `ofmt.dll --help`.
+6. **CLI-Selbsttest:** `ofmt.dll selftest --json <report>\selftest.json` – 16 engine-unabhängige Checks (Engine-Versionen, Settings/Overrides, DataTable-Anlage, Undo/Redo, Replace all references, Clipboard, neue Property-Typen, Save/Read-back, Cross-Asset-Paste, `.usmap`-Patch, In-place-Backup, freundliche Fehlermeldungen, CSV/JSON-Export+Validierung, DataTable-Massenänderungen/Import, Asset-Diff, Batch-Replace, `.usmap`-Vergleich/-Prüfung, Guard-Ablehnung abgeschnittener Dateien).
 7. **Werkzeugerkennung:** `items tools` (Warnung, wenn die CLI mit Fehler endet).
 8. **Cook-Trockenlauf:** `items cook --dry-run` – zeigt die Unreal-Kommandozeile, startet aber kein Unreal. Fehlt Unreal/.uproject, ist das eine Warnung mit Hinweis auf die Pfadeinstellungen.
 9. **Bericht:** schreibt `report.txt` und `smoke-report.json` in den Reportordner.
@@ -60,7 +60,7 @@ Unter Windows PowerShell 5.1 ist der Bericht ASCII/UTF-8 geschrieben; die Logs l
 
 ## 2. Was danach in der App zu klicken ist
 
-Starte die App (z. B. `src\OnyxStudio.App\bin\Release\net10.0-windows10.0.19041.0\win-x64\OnyxStudio.App.exe` oder `dotnet run --project src\OnyxStudio.App\OnyxStudio.App.csproj -c Release`).
+Starte die App (z. B. `src\Ofmt.App\bin\Release\net10.0-windows10.0.19041.0\win-x64\ofmt.exe` oder `dotnet run --project src\Ofmt.App\Ofmt.App.csproj -c Release`).
 
 ### A. Settings prüfen
 
@@ -104,9 +104,9 @@ Starte die App (z. B. `src\OnyxStudio.App\bin\Release\net10.0-windows10.0.19041.
 
 1. Tab **RAW ASSETS / COOKING** öffnen; die Topbar zeigt genau zwei Haupttabs (**Item Modding**, **Raw Assets / Cooking**), Item Studio zeigt darunter die Unternavigation Library/Item Studio/UAsset.
 2. **RAW ASSETS FOLDER** auf einen Ordner mit einer PNG, einer WAV und einer OBJ/FBX setzen, **LOAD FOLDER** drücken.
-3. Textur wählen: Vorschau muss erscheinen; Breite/Höhe/Kompression/Filter/Mip ändern, **SAVE RAW ASSET** → Datei und `.onyxraw.json` im Ordner prüfen. Eine JPG- und eine TGA-Datei öffnen und ohne Formatwechsel speichern: Endung und Sidecar-Format müssen erhalten bleiben. Sound wählen: Wellenform/Dauer sichtbar, **PLAY/STOP** testen, Looping und Ladeverhalten setzen, speichern. Mesh wählen: OBJ-Statistik prüfen, Import-Scale/Kollision setzen, speichern.
+3. Textur wählen: Vorschau muss erscheinen; Breite/Höhe/Kompression/Filter/Mip ändern, **SAVE RAW ASSET** → Datei und `.ofmtraw.json` im Ordner prüfen. Eine JPG- und eine TGA-Datei öffnen und ohne Formatwechsel speichern: Endung und Sidecar-Format müssen erhalten bleiben. Sound wählen: Wellenform/Dauer sichtbar, **PLAY/STOP** testen, Looping und Ladeverhalten setzen, speichern. Mesh wählen: OBJ-Statistik prüfen, Import-Scale/Kollision setzen, speichern.
 4. Pfade zu Unreal Editor, `.uproject` und ggf. Blender eintragen und **SAVE PATHS** drücken. **COOK RAW ASSETS** starten: Schritte müssen nacheinander auf RUNNING/SUCCEEDED wechseln, Logzeilen erscheinen, unten links ein Eintrag unter **COOKED RAW LIBRARY**; einmal mit **CANCEL** abbrechen und prüfen, dass der Schritt CANCELED zeigt.
-5. **ADD TO ITEM MOD** drücken: Die App muss zu Item Studio wechseln und unter **COOKED RAW ASSETS (MERGE INTO THIS ITEM MOD)** das Asset mit klarer Statusmeldung listen. Ein Item bauen: Staging enthält `FortniteGame/Content/OnyxCooked/...`; `manifest.json` enthält `insertedRawAssets`; das `.pak` lässt sich mit `items pak-list` prüfen.
+5. **ADD TO ITEM MOD** drücken: Die App muss zu Item Studio wechseln und unter **COOKED RAW ASSETS (MERGE INTO THIS ITEM MOD)** das Asset mit klarer Statusmeldung listen. Ein Item bauen: Staging enthält `FortniteGame/Content/OFMTCooked/...`; `manifest.json` enthält `insertedRawAssets`; das `.pak` lässt sich mit `items pak-list` prüfen.
 6. **RETOC ENGINE** im Raw-Tab: einen Ordner mit `FortniteGame/Content/...` als Input, Ausgabeordner wählen, **PACK** (Classic) → `.pak` entsteht; **UNPACK** auf diese `.pak` → Dateien stimmen überein. **TO ZEN** mit leerem Ausgabefeld muss den Pfad `<Staging>/RetocOut/<Name>.utoc` verwenden (ohne retoc klare Fehlermeldung). Mit installiertem `retoc.exe`: TO ZEN/TO LEGACY/PACK IoStore gegen ein Testprojekt prüfen und danach den temporären `_legacy_tmp`-Ordner kontrollieren (darf nicht übrig bleiben). Ohne `retoc.exe`: IoStore-PACK/TO ZEN muss die klare Meldung mit Download-Link zeigen; Classic-PACK/UNPACK muss weiter funktionieren.
 
 ### E. Optional: Item Studio und Cook

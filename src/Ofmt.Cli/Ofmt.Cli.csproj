@@ -1,0 +1,19 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <ProjectReference Include="..\Ofmt.Pipeline\Ofmt.Pipeline.csproj" />
+    <ProjectReference Include="..\Ofmt.Infrastructure\Ofmt.Infrastructure.csproj" />
+    <ProjectReference Include="..\Ofmt.Weapons\Ofmt.Weapons.csproj" />
+    <ProjectReference Include="..\Ofmt.Runtime\Ofmt.Runtime.csproj" />
+    <ProjectReference Include="..\Ofmt.AppLogic\Ofmt.AppLogic.csproj" />
+  </ItemGroup>
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <AssemblyName>ofmt</AssemblyName>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+
+</Project>

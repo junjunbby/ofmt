@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Ofmt.Core\Ofmt.Core.csproj" />
+    <ProjectReference Include="..\..\UAssetAPI\UAssetAPI\UAssetAPI.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="EmbeddedTools\repak.exe.gz" LogicalName="Ofmt.EmbeddedTools.repak.exe.gz" />
+    <EmbeddedResource Include="EmbeddedTools\retoc.exe.gz" LogicalName="Ofmt.EmbeddedTools.retoc.exe.gz" />
+    <EmbeddedResource Include="EmbeddedTools\repak-LICENSE-MIT.txt" LogicalName="Ofmt.EmbeddedTools.repak-LICENSE-MIT.txt" />
+    <EmbeddedResource Include="EmbeddedTools\repak-LICENSE-APACHE.txt" LogicalName="Ofmt.EmbeddedTools.repak-LICENSE-APACHE.txt" />
+    <EmbeddedResource Include="EmbeddedTools\retoc-LICENSE-MIT.txt" LogicalName="Ofmt.EmbeddedTools.retoc-LICENSE-MIT.txt" />
+  </ItemGroup>
+
+</Project>

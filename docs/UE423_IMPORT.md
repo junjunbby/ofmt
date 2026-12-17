@@ -2,7 +2,7 @@
 
 **Stand:** 12.12.2026, erneut geprüft in Phase 2.1  
 **Status:** blockiert; kein Engine-Import ausgeführt.  
-**Gültig für:** Onyx Studio Phase 2/2.1, Testprojekt `OnyxUE423Test`.
+**Gültig für:** OFMT Phase 2/2.1, Testprojekt `OfmtUE423Test`.
 
 ---
 
@@ -32,7 +32,7 @@ Geprüft wurden:
 - `C:\Program Files\Epic Games\UE_4.23.1`
 - `D:\Epic Games\UE_4.23`
 - `D:\Program Files\Epic Games\UE_4.23`
-- die Umgebungsvariable `ONYXSTUDIO_UE423`
+- die Umgebungsvariable `OFMT_UE423`
 - die Epic-Registry `HKLM\Software\EpicGames\Unreal Engine\4.23` und `HKCU\Software\Epic Games\Unreal Engine\Builds`
 
 Ergebnis: keine dieser Quellen liefert einen UE-4.23-Editor (`Engine\Binaries\Win64\UE4Editor.exe`, `UnrealEditor.exe` oder `UE4Editor-Cmd.exe`).
@@ -51,7 +51,7 @@ Der frische Probe-Lauf liegt in `artifacts/phase2/probe.json`; der erneute Phase
 ## 3. Voraussetzungen für den echten Test
 
 1. Eine lizenzierte **Unreal Engine 4.23**-Installation (Epic-Konto und passende Lizenz vorausgesetzt).
-2. Ein leeres C++- oder Blueprint-Projekt, zum Beispiel `OnyxUE423Test`.
+2. Ein leeres C++- oder Blueprint-Projekt, zum Beispiel `OfmtUE423Test`.
 3. Die vier FBX-Dateien aus `artifacts/phase2/runs/*/mesh/`.
 4. Die zugehörigen PNGs aus `artifacts/phase2/runs/*/textures/`.
 5. Ein Screenshot oder Log des Importergebnisses.
@@ -66,7 +66,7 @@ Empfohlene Engine-Version: eine konkrete 4.23-Patchversion festlegen und im Beri
 ### 4.1 Projekt anlegen
 
 1. UE 4.23 starten.
-2. Neues Projekt `OnyxUE423Test` anlegen.
+2. Neues Projekt `OfmtUE423Test` anlegen.
 3. Kein Fortnite-Template und kein `FnGameProj` verwenden.
 4. Projekt einmal öffnen und speichern.
 
@@ -74,7 +74,7 @@ Empfohlene Engine-Version: eine konkrete 4.23-Patchversion festlegen und im Beri
 
 Für jedes Modell:
 
-1. Im Content Browser einen Ordner `OnyxTest/<Modell>` anlegen.
+1. Im Content Browser einen Ordner `OfmtTest/<Modell>` anlegen.
 2. `Import` wählen und die FBX-Datei importieren.
 3. Im FBX-Importdialog prüfen:
    - `Import Mesh`
@@ -94,7 +94,7 @@ Für jedes Modell:
 | `alpha_panel` | 2 | 1 | 2 × 2 × 0 m → 200 × 200 × 0 UU |
 | `complex_sphere` | 2.944 | 3 | 3 × 3 × 3 m → 300 × 300 × 300 UU |
 
-Die UE-Einheit ist Zentimeter. Ob der Blender-FBX-Export diese Erwartung tatsächlich erfüllt, ist **ungeprüft**. Phase 2.1 liest den FBX-`UnitScaleFactor` und normalisiert die Onyx-Bounds auf Meter; der Blender-Re-Import des aus dem Test-FBX erzeugten FBX bestätigt 2 m. Der UE-Import bleibt trotzdem eine separate, offene Prüfung.
+Die UE-Einheit ist Zentimeter. Ob der Blender-FBX-Export diese Erwartung tatsächlich erfüllt, ist **ungeprüft**. Phase 2.1 liest den FBX-`UnitScaleFactor` und normalisiert die OFMT-Bounds auf Meter; der Blender-Re-Import des aus dem Test-FBX erzeugten FBX bestätigt 2 m. Der UE-Import bleibt trotzdem eine separate, offene Prüfung.
 
 ### 4.4 Texturen
 

@@ -1,6 +1,33 @@
+# Build output
 bin/
 obj/
+
+# IDE and local user settings
 .vs/
+.vscode/
+.idea/
+*.suo
+
+# NuGet and packages
 packages/
+*.nupkg
+
+# Test results
+TestResults/
+*.trx
+*.coverage
+coverage*.xml
+
+# Binaries, extracted tools and debug symbols
 *.exe
 *.dll
+*.pdb
+Tools/
+
+# Temporary files
+*.tmp
+*.bak
+
+# OS files
+.DS_Store
+Thumbs.db

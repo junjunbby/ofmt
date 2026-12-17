@@ -1,6 +1,6 @@
-# Third-Party Notices
+# Third-Party Notices – OFMT (Onyx Fortnite Modding Tool)
 
-Onyx Studio Phases 3 and 4 use the following third-party components. The license texts are stored under `docs/licenses/` and are included with distributions of the application where required.
+OFMT uses the following third-party components. The license texts are stored under `docs/licenses/` and are included with distributions of the application where required.
 
 | Component | Version | License | Use |
 |---|---|---|---|
@@ -28,7 +28,7 @@ Onyx Studio Phases 3 and 4 use the following third-party components. The license
 | oo2core_9_win64.dll (Oodle) | external, not bundled | RAD Game Tools / Epic | Auto-detected in game/UE installs or via setup hint (OodleUE); never redistributed |
 | FModel `.fbkp` format research | format reference only | GPL-3.0 (FModel) | Only the documented backup format is parsed; no FModel code copied |
 | CUE4Parse / UnrealLocres / JsonAsAsset / UAssetEditor | ideas/reference only, not bundled | MIT / respective licenses | Locres format and JSON-driven physics workflow inspired by open research notes; no source files copied |
-| Ultimate Fortnite Modding Tool (UFMT) | reference only, not bundled | MIT | Reference for the Unreal cook command-line invocation; no source files copied |
+| Ultimate Fortnite Modding Tool (UFMT) | legacy upstream source under `UFMT/` (not part of the OFMT build) | MIT | Reference for the Unreal cook command-line invocation; legacy source tree kept for reference only, not linked into OFMT |
 
 ## Magick.NET
 
@@ -93,7 +93,7 @@ Project: https://github.com/assimp/assimp
 
 Copyright © 2010–2026 three.js authors.
 
-Licensed under the MIT License. The vendored files are in `src/OnyxStudio.App/Viewport/vendor/`.
+Licensed under the MIT License. The vendored files are in `src/Ofmt.App/Viewport/vendor/`.
 
 Full text: `docs/licenses/three.js-MIT.txt`  
 Project: https://threejs.org/
@@ -128,26 +128,26 @@ Project: https://github.com/microsoft/WindowsAppSDK
 
 ## Blender
 
-Blender is an external program. It is not bundled or redistributed by Onyx Studio. The application invokes a user-installed `blender.exe` to export and verify FBX files.
+Blender is an external program. It is not bundled or redistributed by OFMT. The application invokes a user-installed `blender.exe` to export and verify FBX files.
 
 Blender is free software under the GNU General Public License. The exact version and license are available in the Blender installation and at https://www.blender.org/about/license/.
 
 ## UAssetAPI and repak
 
-UAssetAPI is included as source under `UAssetAPI/` and is referenced by `OnyxStudio.Weapons`. It is licensed under the MIT License; the license text is in `UAssetAPI/LICENSE`. UAssetAPI embeds `repak_bind` from the repak project (MIT License, Copyright 2024 Truman Kilen and contributors).
+UAssetAPI is included as source under `UAssetAPI/` and is referenced by `Ofmt.Weapons`. It is licensed under the MIT License; the license text is in `UAssetAPI/LICENSE`. UAssetAPI embeds `repak_bind` from the repak project (MIT License, Copyright 2024 Truman Kilen and contributors).
 
-`repak` 0.2.3 and `retoc` 0.1.5 command-line tools for Windows x64 are bundled with Onyx Studio as gzip-compressed embedded resources (`src/OnyxStudio.Weapons/EmbeddedTools/`). On Windows they are extracted automatically on first use into `Tools` next to the executable (fallback: `%LOCALAPPDATA%\OnyxStudio\Tools`) with SHA-256 verification, and their license texts (`repak-LICENSE-MIT.txt`, `repak-LICENSE-APACHE.txt`, `retoc-LICENSE-MIT.txt`) are extracted next to them. Copies live in `docs/licenses/`. A manually configured path, environment variable or PATH entry still wins. On non-Windows platforms the Windows executables are not executed; the manual fallback applies.
+`repak` 0.2.3 and `retoc` 0.1.5 command-line tools for Windows x64 are bundled with OFMT as gzip-compressed embedded resources (`src/Ofmt.Weapons/EmbeddedTools/`). On Windows they are extracted automatically on first use into `Tools` next to the executable (fallback: `%LOCALAPPDATA%\OFMT\Tools`) with SHA-256 verification, and their license texts (`repak-LICENSE-MIT.txt`, `repak-LICENSE-APACHE.txt`, `retoc-LICENSE-MIT.txt`) are extracted next to them. Copies live in `docs/licenses/`. A manually configured path, environment variable or PATH entry still wins. On non-Windows platforms the Windows executables are not executed; the manual fallback applies.
 
-`UnrealPak`, Blender, Unreal Editor Python, `vgmstream-cli` and `oo2core_9_win64.dll` are not bundled. Onyx Studio auto-detects them in standard install folders or reports a clear setup hint and download link.
+`UnrealPak`, Blender, Unreal Editor Python, `vgmstream-cli` and `oo2core_9_win64.dll` are not bundled. OFMT auto-detects them in standard install folders or reports a clear setup hint and download link.
 
-## Ultimate Fortnite Modding Tool (UFMT) – reference only
+## Ultimate Fortnite Modding Tool (UFMT) – legacy source and reference
 
-Onyx Studio's Unreal cooking follows the cook command-line invocation used by the Ultimate Fortnite Modding Tool (UFMT): `UnrealEditor-Cmd.exe "<uproject>" -run=Cook -TargetPlatform=WindowsNoEditor -unversioned -iterate -NullRHI -NoWindow -Silent`.
+OFMT's Unreal cooking follows the cook command-line invocation used by the Ultimate Fortnite Modding Tool (UFMT): `UnrealEditor-Cmd.exe "<uproject>" -run=Cook -TargetPlatform=WindowsNoEditor -unversioned -iterate -NullRHI -NoWindow -Silent`.
 
 UFMT: https://github.com/zyron999/Ultimate-Fortnite-Modding-Tool  
 License: MIT License, Copyright (c) 2026 notzyron. The MIT license text is in the repository root `LICENSE`.
 
-No UFMT source files were copied into Onyx Studio. `src/OnyxStudio.Weapons/Services/UnrealCookService.cs` is an independent implementation written for Onyx Studio; UFMT was consulted only as a reference for the command-line arguments and workflow.
+The legacy UFMT source tree is kept unchanged under `UFMT/` (with its separate `UFMT.sln`) as an upstream reference. It is not referenced by `OFMT.slnx`, is not compiled into any `Ofmt.*` assembly and is not part of the OFMT application binaries or test suite. `src/Ofmt.Weapons/Services/UnrealCookService.cs` is an independent implementation written for OFMT; UFMT was consulted as a reference for the command-line arguments and workflow. Any third-party dependencies of the legacy `UFMT/` tree are outside the OFMT build and are not shipped by OFMT.
 
 ## Test-only packages
 
@@ -157,4 +157,4 @@ The test project uses xUnit (Apache-2.0), xunit.runner.visualstudio (Apache-2.0)
 
 - This notice is not legal advice. The project must review the final distribution, especially WebView2, ImageMagick and Blender, before shipping.
 - No Fortnite assets, Epic assets, FnGameProj files or extracted game content are included in this repository.
-- Test models and textures under `assets/test` were generated by `tools/OnyxStudio.TestAssetGenerator` from original geometry and colors.
+- Test models and textures under `assets/test` were generated by `tools/Ofmt.TestAssetGenerator` from original geometry and colors.

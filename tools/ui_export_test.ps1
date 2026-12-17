@@ -1,5 +1,5 @@
 param(
-    [string]$ProcessName = 'OnyxStudio.App',
+    [string]$ProcessName = 'ofmt',
     [string]$ButtonName = 'EXPORT FBX',
     [string]$Out = 'artifacts/phase21/ui_export_result.json'
 )
@@ -49,7 +49,7 @@ if (-not $button) { throw "Enabled button '$ButtonName' not found." }
 $started = Get-Date
 Invoke-Button $button
 
-$exportsRoot = Join-Path $env:LOCALAPPDATA 'OnyxStudio\exports'
+$exportsRoot = Join-Path $env:LOCALAPPDATA 'OFMT\exports'
 $report = $null
 $deadline = (Get-Date).AddSeconds(60)
 while ((Get-Date) -lt $deadline) {

@@ -1,139 +1,110 @@
-# Ultimate Fortnite Modding Tool
+# OFMT – Onyx Fortnite Modding Tool
 
-A modding tool for importing the latest Fortnite assets to older Fortnite builds.
+OFMT is a local Windows modding workbench for **Fortnite 14.60** assets and Unreal Engine 4.26 cooking. It combines a WinUI 3 desktop app (`ofmt.exe`) with a command-line tool (`ofmt.exe` / `ofmt.dll`) for inspecting, editing, cooking, packaging and testing local asset copies.
+
+> **Preview:** [`docs/screenshots/00-asset-library.png`](docs/screenshots/00-asset-library.png) is a rendered preview of the UI (not a real app screenshot). The committed preview images were rendered before the OFMT rename and still show the previous branding in the pixels; the descriptions use the new name. See [`docs/screenshots/README.md`](docs/screenshots/README.md) for all views and how they were generated.
+
+OFMT works only on local files that you provide. Original files are never overwritten in place. The repository contains **no Fortnite or Epic assets, no AES keys and no game files**.
 
 ## Features
 
-- **Automated mesh conversion** — Converts exported .psk mesh files to .fbx format automatically using Blender
-- **Automated animation conversion** — Converts exported .psa (lobby) animation file to .fbx format using Blender and applies the correct animation length automatically
-- **Automatic Physics Asset generation** — Converts exported .json physics asset(s) file(s) to physics assets using Physics Importer (All credits go to JsonAsAsset - More listed below)
-- **Automatic texture assignment** — Connects exported textures with their corresponding materials, with manual override options if needed
-- **Real-time preview rendering** — Render a preview of your skin before export (Note: The preview won't be 100% accurate since Blender is a different rendering engine than Unreal Engine)
-- **Automatic asset generation** — Automatically generates all required Fortnite cosmetic assets (CID, EID, Animation montages, Sound cues, HID, HS, CPs) and modifies them for game compatibility
-- **AssetRegistry generation** — Creates the AssetRegistry.bin file so Fortnite recognizes your custom cosmetics
-- **Official Engine Support** — Compatible with standard Unreal Engine versions (no custom FnGameProj builds required). See compatible versions below.
-- **Automatic packing** — u4Pak is not required, you can find the .pak next to FortniteGame folder in `[cosmetic codename]\[Fortnite Version]\Output`
-- **Fast workflow** — Backport a custom cosmetic in under 1 minute
+- **Asset Library** – catalog local `.uasset`/`.uexp` files, meshes and textures; browse, search, preview and export.
+- **Item Studio** – scan items and weapons, read and edit properties, compare diffs, create and link DataTables, cook with Unreal Engine 4.26, build mod packages (classic `.pak` or IoStore via `retoc`) and deploy them to a local test build.
+- **UAsset Workbench** – read and write `.uasset`/`.uexp` files with tree, JSON, header, names, imports, exports and container views. Includes DataTable creation and editing, CSV/JSON table tools, validation, asset diff, batch reference replacement, clipboard copy/paste, undo/redo and `.usmap` patch/compare/check tools.
+- **Raw Assets / Cooking** – edit raw textures, sounds and meshes, save import settings in `.ofmtraw.json` sidecars, run the Unreal Python import + cook + package pipeline, manage a cooked raw-asset library, and convert/pack IoStore and Legacy containers with `retoc`.
+- **Mod Tools** – bundled `repak` and `retoc`, Locres viewer/editor, DataTable grid, texture conversion with normal flip, sound conversion with optional `vgmstream-cli`, asset/build diff, Blender PSK/PSA → FBX conversion, cook queue, JSON physics-asset generation, and Fortnite/Retrac installation detection with direct install/rollback.
+- **Safe by default** – original assets are backed up; existing deploy targets are not overwritten; repair/migration and read-back checks report concrete blockers instead of faking results.
 
 ## Requirements
 
-Before using this tool, you need to install and configure:
+- **Windows 10/11 x64** for the WinUI app and WebView2 viewport.
+- **.NET 10 SDK** – <https://dotnet.microsoft.com/download>
+- **Microsoft Edge WebView2 Runtime** (usually installed with Windows 10/11).
+- **Unreal Engine 4.26** for cooking Models/Sounds/Textures (Fortnite 14.60 is based on UE 4.26).
+- Optional tools depending on your workflow: **FModel** (asset export), **UAssetGUI** (visual asset editing), **Blender** (FBX export/verification and PSK/PSA conversion), **retoc** and **repak** (largely bundled), and **vgmstream-cli** for extra sound formats. Paths can be set in **Settings → Paths & Tools** or through `OFMT_*` environment variables.
 
-- **Windows OS** (tested on Windows 10\11)
-- **.NET Framework** (version required by your system)
-- **Blender 5.0** — [Download here](https://www.blender.org/download/)
-  - Install these plugins via: Edit → Preferences → Add-ons → Install from File, select the plugin, and enable it
-  - **PSA\PSK Importer Plugin** — [Download here](https://extensions.blender.org/download/sha256:a134bfa33f54804b9434149dea11472fc6ea43bb851a72d07df3511c843a4a4d/add-on-io-scene-psk-psa-v9.1.2.zip?repository=%2Fapi%2Fv1%2Fextensions%2F&blender_version_min=5.0.0)
-  - **Better FBX Exporter** — [Download here](https://github.com/notzyron/Ultimate-Fortnite-Modding-Tool/releases/download/v1.5.3/better_fbx-6.3.5.zip)
-- **Unreal Engine (Check the app settings to see which UE version your Fortnite build requires)** — [Download from Epic Games Launcher](https://www.epicgames.com/store/en-US/download)
-Open Unreal Engine, create a new project, then go to Edit → Plugins and enable:
-  - `Python Editor Script Plugin` (built-in)
-  - `Editor Scripting Utilities` (built-in)
+## Build and Run
 
-## Youtube Tutorials
-- **[Installation & Setup Guide](https://www.youtube.com/watch?v=6Q10xLEo6HM)** — full walkthrough on how to install & set up UFMT
-- **[How To Import Custom Skins](https://www.youtube.com/watch?v=TRdgbyHvc3Y)** — step-by-step tutorial on backporting your first skin with UFMT
+From the repository root (where `OFMT.slnx` lives):
 
-## Installation
+```powershell
+# Build the full solution (Windows)
+dotnet build OFMT.slnx -c Release
 
-### Option 1: Use the Compiled .EXE (Recommended)
-1. Download the latest `.exe` from [Releases](https://github.com/notzyron/Ultimate-Fortnite-Modding-Tool/releases)
-2. Run the `.exe`
-3. **Configure settings** (first launch):
-   - Go to Settings page
-   - Set **Blender executable path** (e.g., `C:\Program Files\Blender Foundation\Blender 5.0\blender.exe`)
-   - Set **UE executable path** (e.g., `C:\Program Files\Epic Games\UE_4.26\Engine\Binaries\Win64\UE4Editor.exe`)
-   - Set **UE project path** (path to your Unreal Engine project for UFMT)
-   - Select **UE version** (Official UE build or a modded FnGameProj build)
-   - Select **FN version**
-   - Save settings
+# Run the desktop app
+dotnet run --project src/Ofmt.App/Ofmt.App.csproj -c Release
 
-### Option 2: Build from Source
-1. Clone or download this repository
-2. Open `UFMT.sln` in Visual Studio
-3. Build the solution (Build → Build Solution)
-4. Run the application
-5. Follow the settings configuration steps above
+# Run the CLI
+dotnet src/Ofmt.Cli/bin/Release/net10.0-windows/ofmt.dll --help
+```
 
-## Usage
+The built app executable is `ofmt.exe` (for example under `src/Ofmt.App/bin/.../ofmt.exe`), and the CLI produces `ofmt.exe` / `ofmt.dll` under `src/Ofmt.Cli/bin/.../`.
 
-### Setup
+On Windows, one command builds the solution, runs engine-independent CLI self-tests and checks paths:
 
-SKINS
-1. Go to Skins page
-2. Create a folder anywhere on your pc, that will contain your skin folders
-3. Click **"Create Skin Folder"** and enter your skin's codename (e.g., `QuarterClaspZoom` from the Character ID)
-4. Place your exported .psk meshes in `[skin codename]\Source\Meshes\[mesh character part type]` (eg. if your mesh is a body, place it in [skin codename]\Source\Meshes\Body)
-5. Place your exported .psa lobby pose in `[skin codename]\Source\Lobby_Animation` (if your skin has one) and .json if the pose has custom facial animations
-6. Place textures and icons in `[skin codename]\Source\Textures\`
-7. Place .json Physics Assets in `[skin codename]\Source\Physics\[mesh character part type]`
+```powershell
+scripts\windows-smoke.cmd
+```
 
-EMOTES
-1. Go to Emotes page
-2. Create a folder anywhere on your pc, that will contain your emote folders
-3. Click **"Create Emote Folder"** and enter your emote's codename (e.g., `JanuaryBop` from the Emote ID)
-4. Place your exported animations' .psa and .json files in `[emote codename]\Source\Animations\` (make sure to keep the animation names unchanged from their original names when exported from FModel)
-5. Place your exported .wav sound/music in `[emote codename]\Source\Sound`
-6. Place your exported icons in `[emote codename]\Source\Icons\`
+### Tests
 
-### Configure & Preview
+```powershell
+dotnet test tests/Ofmt.Tests/Ofmt.Tests.csproj -c Release
+```
 
-SKINS
-1. Specify your skin folder path in **"Current Skin Path"**
-2. The program auto-detects materials and assigns textures (may have issues with reskins)
-3. Manually adjust texture assignments if needed using the dropdowns
-4. If the skin has a skin boost color and exponent, enable the option in the material dropdowns and enter the option's red, green, blue and alpha values
-5. Enter skin details: **name**, **description**, **rarity**, **series**, **gender**
-6. Click **"Render"** to preview the skin
-7. If the skin looks too shiny, enable **"Swizzle Roughness to Green"** (This usually happens on skins that were made after chapter 4, due to Engine version switch)
+On non-Windows hosts add `-p:EnableWindowsTargeting=true`. The test suite includes engine-independent checks for the UAsset workbench, raw cooking/retoc pipeline, item/weapon building, CLI self-tests and branding/settings migration. A few baseline tests depend on Windows-only tools (`cmd.exe`, Assimp FBX/glTF native binaries, PipelineAnalysis) and are expected to fail on Linux.
 
-EMOTES
-1. Specify your emote folder path in **"Current Emote Path"**
-2. The program auto-detects animation length and icons
-3. Manually adjust animation length if the emote doesn't use the full animation length
-4. Check emote animation montages in FModel if they have a different frame position for loop section (e.g "Jabba's Switchway" uses 2,5684574 instead of 0)
-5. Check the emote sound wave compression quality in FModel and set the same value in UFMT.
-6. Enter emote details: **name**, **description**, **rarity**, **series**
+## Settings, Data Folder and Migration
 
-### Export & Deploy
+- Settings: `%LOCALAPPDATA%\OFMT\settings.json`
+- Data root: `%LOCALAPPDATA%\OFMT\` (logs `ofmt-YYYYMMDD.log`, catalog, thumbnails, viewport runtime, exports, `weapon_mods`, extracted `Tools`, etc.)
+- The UI and CLI share the same settings file.
 
-1. Click **"Export"**
-2. The program will:
-   - Convert .psk and .psa files to .fbx in Blender
-   - Import meshes, textures and animations into Unreal Engine and apply correct settings to them
-   - Generate all required cosmetic files
-   - Create AssetRegistry.bin for game recognition
-3. Your finished cosmetic will be in `[cosmetic codename]\[Fortnite Version]\Output\z_[cosmetic codename].pak` (eg. If you're doing a cosmetic for Fortnite 14.30, the FortniteGame folder will be in `[cosmetic codename]\14.30\Output`)
-4. Move the .pak to your Fortnite build Paks folder (`[Path To Your Fortnite Build]\FortniteGame\Content\Paks`), copy any .sig file from that folder and rename it the same as your custom .pak, then launch the game!
+On first start OFMT migrates local data automatically:
 
-**Note:** The export process may take a minute as Blender and UE scripts run in the background (export time varies depending on PC specs; typical systems take 15-30 seconds). Wait until the console displays "Your custom skin is ready! Check the output folder"
+1. Missing files from `%LOCALAPPDATA%\OnyxStudio\` (previous name) are copied first, including `settings.json` and extracted `Tools`.
+2. Missing files from the older `%LOCALAPPDATA%\S9Studio\` are copied next.
+3. Existing files in `%LOCALAPPDATA%\OFMT\` are **never overwritten**; old folders stay untouched. Regenerable `webview2`/`viewport-runtime` caches are skipped.
+4. The marker `.migrated-from-legacy` is written only after every copy succeeds; failed copies are retried on the next start.
 
-## Compatibility
+Environment variables use the `OFMT_*` prefix (for example `OFMT_BLENDER`, `OFMT_UASSETGUI`, `OFMT_FMODEL`, `OFMT_REPAK`, `OFMT_RETOC`, `OFMT_UE423`, `OFMT_UE_ROOT`, `OFMT_UNREAL_EDITOR`, `OFMT_FORTNITE_PATH`, `OFMT_RETRAC_MODS`, `OFMT_DESCRIPTIONS`, `OFMT_VGMSTREAM`). The old `ONYXSTUDIO_*` variables and the generic `FORTNITE_PATH`, `RETRAC_MODS_PATH`, `UE4_ROOT`, `UNREAL_ENGINE_PATH` and `VGMSTREAM_PATH` variables are still read as fallbacks.
 
-- **Unreal Engine:** 4.22, 4.23 Modded (FnGameProj8.51, FnGameProj9.10, FnGameProj9.41), 4.25, 4.25 Modded (FnGameProj12.41), 4.26, 4.26 Modded (FnGameProj14.30)
-- **Fortnite Versions:** v8.51, v9.10, v9.41, v12.41, v13.40, v14.30
-- **Blender:** 5.0
+Existing raw-asset sidecars named `<file>.onyxraw.json` are still read and are rewritten as `<file>.ofmtraw.json` on save.
 
-## Discord Server
-Join the Discord server for help and more info
-<p align="left">
-  <img src="https://cdn-icons-png.flaticon.com/512/5968/5968756.png" width="28" align="middle" alt="Discord Logo">&nbsp;&nbsp;
-  <a href="https://discord.gg/z74WCJS5N">Join our Discord Server</a>
-</p>
+## Documentation
 
-## Credits
-- **[UAssetAPI](https://github.com/atenfyr/UAssetAPI)** — Asset handling and parsing library
-- **WinUI 3** — UI framework
-- **[QueenIO](https://github.com/Code-Vein-Tool-Hub/QueenIO)** — Asset extraction techniques (adapted code with attribution)
-- **[AssetRegistryInjector](https://github.com/Code-Vein-Tool-Hub/AssetRegistryTool)** — Registry injection utilities (adapted code with attribution)
-- **[Zylox](https://github.com/zyloxmods)** — BetterFBX exporter plugin, Base Head (for facial animations)
-- **[JsonAsAsset](https://github.com/JsonAsAsset/JsonAsAsset)** — Converting .json Physics Assets into Physics Assets and importing .json animation sequences
-- **[U4pak](https://github.com/panzi/u4pak)** — Packing the skin after it's finished
-- **.teksik** — Shape key combiner (Converting newer 3L metahuman Fortnite heads's facial poses to the old Legacy ones)
-- **sspookifyy** — Fix for right food twitching on lobby idle animations
+- **[Complete guide from zero (German, Fortnite 14.60)](docs/COMPLETE_GUIDE.md)** – installation, paths, 14.60 build, export, cooking, Item Studio, UAsset Workbench, DataTables, build/deploy and troubleshooting.
+- **[14.60 technical assessment and research](docs/PHASE1_TECHNICAL_ASSESSMENT.md)**
+- [Raw Assets / Cooking and retoc](docs/RAW_ASSETS_AND_RETOC.md)
+- [UAsset Workbench features](docs/UASSET_WORKBENCH_FEATURES.md)
+- [Weapon modding](docs/PHASE4_WEAPON_MODDING.md) and [Item Studio](docs/PHASE5_ITEM_STUDIO.md)
+- [Troubleshooting](docs/TROUBLESHOOTING.md) and [Windows smoke test](docs/WINDOWS_SMOKE_TEST.md)
+- [Design system](docs/DESIGN_SYSTEM.md)
+- [Third-party notices](docs/THIRD_PARTY_NOTICES.md)
 
-## License
+## Repository Layout
 
-This project is licensed under the MIT License — see the [LICENSE](LICENSE) file for details.
+| Path | Purpose |
+|---|---|
+| `OFMT.slnx` | Main solution (11 `src/Ofmt.*` projects, tests and tools) |
+| `src/Ofmt.App` | WinUI 3 desktop application |
+| `src/Ofmt.Cli` | Command-line interface (`ofmt.exe` / `ofmt.dll`) |
+| `src/Ofmt.Core` | Shared models, identity (`OFMT`, data-folder names, env fallback) |
+| `src/Ofmt.Infrastructure` | Settings, legacy data migration, logging, Blender/Unreal probes |
+| `src/Ofmt.Assets`, `src/Ofmt.Mesh`, `src/Ofmt.Textures`, `src/Ofmt.Pipeline` | Asset catalog, importers, texture services and prototype pipeline |
+| `src/Ofmt.Weapons`, `src/Ofmt.Runtime`, `src/Ofmt.AppLogic` | Weapon/item modding, UAsset workbench, raw cooking, retoc, mod tools |
+| `tests/Ofmt.Tests` | xUnit test suite (including branding/migration tests) |
+| `tools/Ofmt.*` | Fixture and test-asset generators |
+| `assets/test` | Generated synthetic test fixtures (no game assets) |
+| `docs` | Guides, notices and rendered preview descriptions |
+| `UAssetAPI/` | Embedded MIT-licensed UAssetAPI source |
+| `UFMT/` and `UFMT.sln` | Unchanged legacy upstream source tree kept for reference; **not** part of the OFMT build |
 
-**Have questions or found a bug?** Open an issue on GitHub!
+## License and Credits
+
+- OFMT is licensed under the **MIT License**; see [`LICENSE`](LICENSE) (Copyright © 2026 notzyron).
+- Third-party components and licenses are listed in [`docs/THIRD_PARTY_NOTICES.md`](docs/THIRD_PARTY_NOTICES.md). License texts are under `docs/licenses/`.
+- `UAssetAPI/` is included as source under the MIT License.
+- `UFMT/` is a legacy upstream reference tree (Ultimate Fortnite Modding Tool, MIT, Copyright © 2026 notzyron); it is not compiled into OFMT.
+- Unreal Engine, Fortnite, Blender, FModel, UAssetGUI, `vgmstream-cli` and Oodle are external tools and are not bundled or redistributed.
+- Repository target: `junjunbby/ofmt`.

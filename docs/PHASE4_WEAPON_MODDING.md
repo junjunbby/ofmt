@@ -1,21 +1,21 @@
-# Onyx Studio – Phase 4: Waffen-Assets lesen und ersetzen
+# OFMT – Phase 4: Waffen-Assets lesen und ersetzen
 
 **Datum:** 15.12.2026  
 **Status:** Kernbibliothek, CLI, WinUI-Overlay, Fixture-Generator und 22 neue Tests implementiert. Solution-Build: 0 Warnungen, 0 Fehler. Tests: **76 von 76 bestanden** (54 bestehende + 22 neue).  
 **Getestet mit:** synthetischen UE-4.26-Fixtures (WID + DataTable, Single- und Split-Export, UAssetGUI-edited Fixtures, klassisches `.pak` und IoStore via `retoc`). Die „UAssetGUI-edited“-Fixtures sind mit UAssetAPI erzeugte Testdateien; die UAssetGUI-Anwendung selbst wurde nicht ausgeführt.  
 **Nicht getestet:** ein echter Fortnite-14.60-Build, echte 14.60-WID-/DataTable-Dateien, das Laden der Pakete im Spiel und die WinUI-Oberfläche per Klick/Screenshot. Auf dem Rechner liegt kein 14.60-Build (erneut geprüft am 15.12.2026, siehe Abschnitt 2.2).  
-**Grenzen:** Nur lokale, rechtmäßig eigene Dateien. Keine Downloads von Epic oder der Hub-Engine, keine Entschlüsselung, keine Umgehung von Anti-Cheat oder Online-Schutz, keine Änderung an Phase 3 oder am Design `docs/UNIVERSAL_ASSET_CONVERSION_DESIGN.md`. Die angehängten Hub-Configs und `ObjectPivotPoint.uasset` sind reine Referenz; Onyx Studio kopiert oder verändert sie nicht.
+**Grenzen:** Nur lokale, rechtmäßig eigene Dateien. Keine Downloads von Epic oder der Hub-Engine, keine Entschlüsselung, keine Umgehung von Anti-Cheat oder Online-Schutz, keine Änderung an Phase 3 oder am Design `docs/UNIVERSAL_ASSET_CONVERSION_DESIGN.md`. Die angehängten Hub-Configs und `ObjectPivotPoint.uasset` sind reine Referenz; OFMT kopiert oder verändert sie nicht.
 
 ---
 
 ## 1. Kurzfassung
 
-Onyx Studio kann Waffen-Assets aus einem lokalen, vom Nutzer bereitgestellten Build lesen, Rohwerte und lesbare Werte anzeigen, Eigenschaften ändern und vorhandene Assets ersetzen. **Hauptweg für das Ersetzen vorhandener Waffen ist der UAssetGUI-Weg:** Assets in UAssetGUI bearbeiten, als separate `.uasset`/`.uexp`-Dateien speichern, und Onyx Studio prüft, diffed, sichert, paketiert und deployt. Alternativ bearbeitet Onyx Studio die Eigenschaften direkt über UAssetAPI (dieselbe Bibliothek, auf der UAssetGUI aufbaut).
+OFMT kann Waffen-Assets aus einem lokalen, vom Nutzer bereitgestellten Build lesen, Rohwerte und lesbare Werte anzeigen, Eigenschaften ändern und vorhandene Assets ersetzen. **Hauptweg für das Ersetzen vorhandener Waffen ist der UAssetGUI-Weg:** Assets in UAssetGUI bearbeiten, als separate `.uasset`/`.uexp`-Dateien speichern, und OFMT prüft, diffed, sichert, paketiert und deployt. Alternativ bearbeitet OFMT die Eigenschaften direkt über UAssetAPI (dieselbe Bibliothek, auf der UAssetGUI aufbaut).
 
 | Weg | Funktion | Status |
 |---|---|---|
 | A (Hauptweg) | **UAssetGUI-edited assets**: in UAssetGUI bearbeitete WID und/oder DataTable (`AthenaRangedWeapons`) als separate Dateien einsetzen | mit Fixtures getestet: beide Dateien, nur Tabelle, nur WID, Export-Umbenennung (WID und DataTable), andere DataTable-Zeilen, Split/Single und Mischbetrieb, Roundtrip, Pak, IoStore |
-| B | Eigenschaften direkt in Onyx Studio ändern (z. B. `DmgMid`, `ClipSize`, `FiringRate`, `Rarity`, `MinLevel`) | mit Fixtures getestet, Roundtrip bestanden |
+| B | Eigenschaften direkt in OFMT ändern (z. B. `DmgMid`, `ClipSize`, `FiringRate`, `Rarity`, `MinLevel`) | mit Fixtures getestet, Roundtrip bestanden |
 | C | Anderes vorhandenes Waffen-Asset an die Stelle der Zielwaffe setzen | mit Fixtures getestet |
 | D | Eigenes `.uasset` einsetzen | mit Fixtures getestet; Nicht-Waffen-Assets werden abgewiesen |
 | Paket | Klassisches `*_P.pak` (V8B, Zlib, Mount `../../../`) | mit Fixtures gebaut, mit `PakReader` und `repak info/list` gelesen |
@@ -62,11 +62,11 @@ Die Hub-Antwort beschreibt einen **Engine-/Koch-Ablauf** („für 14.40 und spä
 
 | Hub-Punkt | Für 14.60 / unseren Weg |
 |---|---|
-| Engine-Fork 14.40, `.uproject` kompilieren, `UCameraShakeBase`-Fix | Nur nötig, wenn man eigene Inhalte mit der Community-Engine **kocht/paketiert**. Vom Hub für 14.40+ beschrieben, also auch für 14.60 gemeint; von uns **nicht** geprüft (keine Engine geladen, kein 14.60-Build). Für das Ersetzen vorhandener WID/DataTable mit UAssetGUI/Onyx Studio **nicht nötig**. |
-| `ObjectPivotPoint.uasset` | Nur eine Engine-Materialfunktion für den Koch-/Kompilierweg. **Nicht Teil des Waffen-Moduls**; nicht benötigt, um WID/DataTable zu lesen, zu ändern oder `_P`-Pakete zu bauen. Datei liegt beim Nutzer, wird von Onyx Studio weder gelesen noch kopiert. |
-| `rail_api64.dll` | Nur für den gestagten Engine-/Client-Ablauf des Hub-Projekts. **Nicht Teil des Waffen-Moduls**; Onyx Studio kopiert keine Binärdateien/DLLs und lädt keine herunter. |
-| Chunk-Configs (`bGenerateChunks`, `bForceOneChunkPerFile`, `DefaultChunkID=300`, `ChunkId=300`, `bShouldAcquireMissingChunksOnLoad`) | Nur für Unreal-Kochen/Staging mit Chunk-Paks relevant. **Onyx Studio braucht keine Chunk-IDs** (siehe Abschnitt 5.3) und liest oder schreibt diese `.ini`-Dateien nicht. „300“ nur ersetzen, wenn man später den Engine-Weg nutzt – nicht für Onyx-Studio-Builds. |
-| „Normal paketieren“ / Chunks | Der Hub-Nutzer sagte, Waffen-Assets werden mit **UAssetGUI** bearbeitet und dann paketiert. UAssetGUI selbst **paketiert keine `.pak`-Dateien**; es liefert das bearbeitete Asset. Das Paketieren übernimmt Onyx Studio (klassisch oder IoStore), ohne Engine und ohne Chunk-Config. |
+| Engine-Fork 14.40, `.uproject` kompilieren, `UCameraShakeBase`-Fix | Nur nötig, wenn man eigene Inhalte mit der Community-Engine **kocht/paketiert**. Vom Hub für 14.40+ beschrieben, also auch für 14.60 gemeint; von uns **nicht** geprüft (keine Engine geladen, kein 14.60-Build). Für das Ersetzen vorhandener WID/DataTable mit UAssetGUI/OFMT **nicht nötig**. |
+| `ObjectPivotPoint.uasset` | Nur eine Engine-Materialfunktion für den Koch-/Kompilierweg. **Nicht Teil des Waffen-Moduls**; nicht benötigt, um WID/DataTable zu lesen, zu ändern oder `_P`-Pakete zu bauen. Datei liegt beim Nutzer, wird von OFMT weder gelesen noch kopiert. |
+| `rail_api64.dll` | Nur für den gestagten Engine-/Client-Ablauf des Hub-Projekts. **Nicht Teil des Waffen-Moduls**; OFMT kopiert keine Binärdateien/DLLs und lädt keine herunter. |
+| Chunk-Configs (`bGenerateChunks`, `bForceOneChunkPerFile`, `DefaultChunkID=300`, `ChunkId=300`, `bShouldAcquireMissingChunksOnLoad`) | Nur für Unreal-Kochen/Staging mit Chunk-Paks relevant. **OFMT braucht keine Chunk-IDs** (siehe Abschnitt 5.3) und liest oder schreibt diese `.ini`-Dateien nicht. „300“ nur ersetzen, wenn man später den Engine-Weg nutzt – nicht für OFMT-Builds. |
+| „Normal paketieren“ / Chunks | Der Hub-Nutzer sagte, Waffen-Assets werden mit **UAssetGUI** bearbeitet und dann paketiert. UAssetGUI selbst **paketiert keine `.pak`-Dateien**; es liefert das bearbeitete Asset. Das Paketieren übernimmt OFMT (klassisch oder IoStore), ohne Engine und ohne Chunk-Config. |
 | `bUseIoStore=True` in den Hub-Configs | Starker Hinweis, dass der 14.x-Engine-Projektweg IoStore-Container staged (`StagingDirectory=F:/Utoc Output`). Kein Nachweis für den 14.60-Client; vor dem Build mit `weapons inspect` am echten Build prüfen. |
 
 ### 2.4 Wie der Container-Typ am echten Build festgestellt wird
@@ -74,7 +74,7 @@ Die Hub-Antwort beschreibt einen **Engine-/Koch-Ablauf** („für 14.40 und spä
 Vor dem Bauen den lokalen Build bzw. den Paks-Ordner prüfen:
 
 ```text
-OnyxStudio.Cli.exe weapons inspect "<Pfad zum Build oder zu FortniteGame\Content\Paks>"
+ofmt.exe weapons inspect "<Pfad zum Build oder zu FortniteGame\Content\Paks>"
 ```
 
 Die Ausgabe zeigt:
@@ -89,14 +89,14 @@ Die Ausgabe zeigt:
 Regel für die Paketwahl:
 
 - Nur `.pak` (keine `.utoc/.ucas`): **klassisches `*_P.pak`** verwenden.
-- `.utoc/.ucas` vorhanden und Build lädt IoStore: **IoStore-Ausgabe** wählen. Eine klassische `_P.pak` kann in einem reinen IoStore-Build ignoriert werden; Onyx Studio warnt, wenn ein Build-Ordner mit `.utoc/.ucas` als `--build-folder`/Build-Ordner angegeben wird und klassisch gebaut wird.
+- `.utoc/.ucas` vorhanden und Build lädt IoStore: **IoStore-Ausgabe** wählen. Eine klassische `_P.pak` kann in einem reinen IoStore-Build ignoriert werden; OFMT warnt, wenn ein Build-Ordner mit `.utoc/.ucas` als `--build-folder`/Build-Ordner angegeben wird und klassisch gebaut wird.
 - Beide Container vorhanden: mit dem Nutzer abklären, welcher von 14.60 tatsächlich geladen wird; nicht raten.
 
 ### 2.5 Keine Schlüssel, keine Entschlüsselung
 
 - Verschlüsselte oder signierte `.pak`-Dateien werden nicht gelesen; es werden keine AES-Schlüssel verwendet oder beschafft.
 - IoStore-Container werden nicht entpackt. Um echte 14.60-Assets zu bearbeiten, müssen WID- und DataTable-Dateien als exportierte `.uasset`/`.uexp` vorliegen (z. B. mit FModel/retoc aus dem eigenen Build exportiert).
-- Onyx Studio arbeitet ausschließlich auf lokalen Dateien und verändert weder Anti-Cheat noch Online-Systeme.
+- OFMT arbeitet ausschließlich auf lokalen Dateien und verändert weder Anti-Cheat noch Online-Systeme.
 
 ---
 
@@ -106,7 +106,7 @@ Regel für die Paketwahl:
 
 - Einzelne WID-`.uasset` (Single-File oder Split mit `.uexp`; bei Split muss die `.uexp` neben der `.uasset` liegen).
 - Ein Ordner mit exportierten Assets (rekursiv), typischerweise `WID_*.uasset` plus `AthenaRangedWeapons.uasset`.
-- Ein klassisches, unverschlüsseltes `.pak` oder ein Ordner mit solchen Paks, wenn keine losen WID-Dateien vorliegen. Onyx Studio versucht dann, passende `.uasset/.uexp`-Einträge (WID_, Weapon, RangedWeapons, MeleeWeapons) in einen Temp-Cache zu lesen.
+- Ein klassisches, unverschlüsseltes `.pak` oder ein Ordner mit solchen Paks, wenn keine losen WID-Dateien vorliegen. OFMT versucht dann, passende `.uasset/.uexp`-Einträge (WID_, Weapon, RangedWeapons, MeleeWeapons) in einen Temp-Cache zu lesen.
 - Nicht unterstützt: verschlüsselte Paks, IoStore-Entpacken, `.utoc`-Scans ohne Export.
 
 ### 3.2 WID und verknüpfte DataTable
@@ -151,9 +151,9 @@ Dieser Weg ist in der UI als **Modus A** vorausgewählt und in der CLI über `--
 
 **Wer macht was:**
 
-| Schritt | UAssetGUI (Nutzer, extern) | Onyx Studio |
+| Schritt | UAssetGUI (Nutzer, extern) | OFMT |
 |---|---|---|
-| 1. Original-Assets besorgen | — | Scan des lokalen Export-Ordners mit `WID_*.uasset` + `AthenaRangedWeapons.uasset` (+ `.uexp`); Zielwaffe und verknüpfte Zeile werden erkannt. Export selbst (z. B. FModel/retoc) macht der Nutzer außerhalb von Onyx Studio. |
+| 1. Original-Assets besorgen | — | Scan des lokalen Export-Ordners mit `WID_*.uasset` + `AthenaRangedWeapons.uasset` (+ `.uexp`); Zielwaffe und verknüpfte Zeile werden erkannt. Export selbst (z. B. FModel/retoc) macht der Nutzer außerhalb von OFMT. |
 | 2. Asset bearbeiten | WID (`WID_*.uasset`) und/oder Stat-Tabelle (`AthenaRangedWeapons.uasset`) in UAssetGUI öffnen, Werte ändern. | — |
 | 3. Gültiges Asset speichern | In UAssetGUI als **eigene Kopie** speichern: `.uasset` und – falls Split – die zugehörige `.uexp` im selben Ordner. Originale nicht überschreiben. | — |
 | 4. Dateien auswählen | — | UI: „CHOOSE EDITED WID (.uasset)“ und/oder „CHOOSE EDITED DATATABLE (.uasset)“. CLI: `--edited-wid <datei>` und/oder `--edited-table <datei>`. |
@@ -168,9 +168,9 @@ Dieser Weg ist in der UI als **Modus A** vorausgewählt und in der CLI über `--
 
 - Bearbeitete WID und bearbeitete DataTable können **einzeln oder zusammen** eingesetzt werden. Nur Tabelle: Staging/Pak enthalten nur `AthenaRangedWeapons.uasset/.uexp`. Nur WID: Staging/Pak enthalten nur die Ziel-WID (die Stat-Zeile kommt dann aus dem Build des Nutzers).
 - Für eine bearbeitete DataTable muss die **Original-Tabelle mit Ziel-Zeile** im Scan geladen sein (sie liefert Zielpfad, `RowName`, Diff-Basis und Backup). Ohne sie: klare Fehlermeldung, kein Workspace.
-- Wenn die bearbeitete WID auf ein anderes `WeaponStatHandle` zeigt als das Ziel, warnt Onyx Studio; die WID behält ihr eigenes Handle. Ist zusätzlich die DataTable bearbeitet, wurde sie gegen die **ursprüngliche Ziel-Zeile** validiert, gediffed und geprüft (nicht gegen die neue Zeile der WID); auch darauf weist Onyx Studio hin.
+- Wenn die bearbeitete WID auf ein anderes `WeaponStatHandle` zeigt als das Ziel, warnt OFMT; die WID behält ihr eigenes Handle. Ist zusätzlich die DataTable bearbeitet, wurde sie gegen die **ursprüngliche Ziel-Zeile** validiert, gediffed und geprüft (nicht gegen die neue Zeile der WID); auch darauf weist OFMT hin.
 - Die ganze bearbeitete DataTable wird gepackt. Änderungen an anderen Zeilen (z. B. Shotgun) erscheinen deshalb vor dem Schreiben im Diff und werden im Roundtrip für alle Zeilen geprüft.
-- Wenn die bearbeitete WID oder Tabelle nicht als `.uexp`-Begleiter vorliegt, obwohl sie ein Split-Export ist, meldet Onyx Studio den Parse-Fehler mit dem Hinweis, die passende `.uexp` daneben zu legen.
+- Wenn die bearbeitete WID oder Tabelle nicht als `.uexp`-Begleiter vorliegt, obwohl sie ein Split-Export ist, meldet OFMT den Parse-Fehler mit dem Hinweis, die passende `.uexp` daneben zu legen.
 - Builder, CLI-Vorschau und App nutzen dieselbe Validierungs- und Diff-Logik (`WeaponEditedAssetInspector`); Pfad-, Original-, Inhaltsgleichheits- und Zeilenprüfungen liefern dadurch überall dieselben Regeln und Meldungen.
 - **Asset-Hash:** Für Identitäts- und Unverändert-Prüfungen wird bei Split-Exporten nicht nur die `.uasset`-Hülle gehasht, sondern `.uasset` + vorhandene `.uexp` (sowie `.ubulk`/`.uptnl`). Grund: Bei UE4-Split-Exporten kann die `.uasset`-Hülle identisch sein, während alle geänderten Werte in der `.uexp` stehen. Ein reiner Header-Vergleich würde Änderungen fälschlich als „identisch“ ablehnen oder übersehen.
 - Der Diff zeigt alle ausgelesenen Eigenschaften der WID und alle DataTable-Zeilen. Komplexe WID-Properties (Structs, Arrays, Texte, Referenzen) werden im Diff über die vom Reader erzeugte Zusammenfassung dargestellt; Änderungen darin erscheinen ggf. nur als Datei-Hash-Zeile (`AssetFile`). Die vollständige Struktur wird im Roundtrip per rekursivem Snapshot und über die Pak-Prüfung abgesichert, nicht Property-für-Property erklärt.
@@ -178,12 +178,12 @@ Dieser Weg ist in der UI als **Modus A** vorausgewählt und in der CLI über `--
 **CLI-Beispiele:**
 
 ```text
-OnyxStudio.Cli.exe weapons build "<OriginalExportOrdner>" --weapon WID_Assault_Auto_Athena_R_Ore_T03 ^
+ofmt.exe weapons build "<OriginalExportOrdner>" --weapon WID_Assault_Auto_Athena_R_Ore_T03 ^
   --edited-wid "<UAssetGUI>\WID_Assault_Auto_Athena_R_Ore_T03.uasset" ^
   --edited-table "<UAssetGUI>\AthenaRangedWeapons.uasset" ^
   --name MyGuiMod --out "<Workspace>" --paks "<PaksOrdner>"
 
-OnyxStudio.Cli.exe weapons build "<OriginalExportOrdner>" --weapon <zielId> ^
+ofmt.exe weapons build "<OriginalExportOrdner>" --weapon <zielId> ^
   --edited-table "<UAssetGUI>\AthenaRangedWeapons.uasset" --name MyStats --out "<Workspace>"
 ```
 
@@ -191,13 +191,13 @@ Die CLI gibt den Diff **vor** dem Schreiben aus („Diff (old → new, preview b
 
 **Grenzen des UAssetGUI-Wegs:**
 
-- Onyx Studio ruft UAssetGUI nicht automatisch auf und ändert keine `.uasset`-Datei in einem UAssetGUI-Format jenseits der Standard-UAssetAPI-Dateien; der Nutzer bearbeitet und speichert in UAssetGUI selbst.
+- OFMT ruft UAssetGUI nicht automatisch auf und ändert keine `.uasset`-Datei in einem UAssetGUI-Format jenseits der Standard-UAssetAPI-Dateien; der Nutzer bearbeitet und speichert in UAssetGUI selbst.
 - Kein Batch-Import und kein automatisches Bearbeiten von UAssetGUI-JSON-Exporten; pro Build wird eine Zielwaffe mit optional einer WID- und einer DataTable-Datei verarbeitet.
 - Komplexe Eigenschaften (Referenzen, Structs, Arrays, Texte) werden im Diff über die Reader-Zusammenfassung bzw. Datei-Hash sichtbar; gezieltes Editieren im UAssetGUI-Weg ist Sache von UAssetGUI. Die Roundtrip-Prüfung vergleicht die vollständigen Property-Snapshots.
 - Die bearbeitete DataTable muss die Ziel-Zeile enthalten; eine ganz andere Tabelle mit anderem `RowStruct` wird nicht umgebaut.
 - 14.60-Kompatibilität der Dateien bleibt ungetestet, bis ein echter 14.60-Build und echte Assets vorliegen.
 
-### 4.2 Weg B: Eigenschaften direkt in Onyx Studio ändern
+### 4.2 Weg B: Eigenschaften direkt in OFMT ändern
 
 Bearbeitbar sind skalare Eigenschaften der WID und der verknüpften Stat-Zeile:
 
@@ -248,7 +248,7 @@ Ablauf beim Bauen:
 Jeder Build schreibt:
 
 - `changes.diff.txt`: alt → neu je Änderung mit Rolle, Rohwert und lesbarem Wert,
-- `manifest.json` (`schema: onyxstudio.weapon-mod/1`): Ziel, Modus, Quelle (`source` bei Ersetzen), `editedAssets` (`weapon`/`dataTable` mit Pfad und Bundle-SHA-256 im UAssetGUI-Modus), Änderungen, Backups mit SHA-256, Staging-Dateien, Ausgabedateien mit SHA-256, Verifikationszeilen, Warnungen, verwendete externe Werkzeuge, Workspace-/Output-Pfade.
+- `manifest.json` (`schema: ofmt.weapon-mod/1`): Ziel, Modus, Quelle (`source` bei Ersetzen), `editedAssets` (`weapon`/`dataTable` mit Pfad und Bundle-SHA-256 im UAssetGUI-Modus), Änderungen, Backups mit SHA-256, Staging-Dateien, Ausgabedateien mit SHA-256, Verifikationszeilen, Warnungen, verwendete externe Werkzeuge, Workspace-/Output-Pfade.
 
 ---
 
@@ -276,7 +276,7 @@ Jeder Build schreibt:
 ### 5.3 Chunk-IDs und Hub-Configs (nur Referenz)
 
 - Die Hub-Configs steuern Unreal-Editors Koch- und Staging-Pipeline: `bUseIoStore=True`, `bGenerateChunks=True`, `bForceOneChunkPerFile=True/False`, `DefaultChunkID=300`, `ChunkId=300` in `PrimaryAssetTypesToScan`, `bShouldAcquireMissingChunksOnLoad=True`. Die `300` ist dort ein Platzhalter, der laut Hub für eigene Chunk-Pakete ersetzt wird (oder im Asset Manager).
-- Onyx Studio verwendet **keine Chunk-IDs**:
+- OFMT verwendet **keine Chunk-IDs**:
   - Klassisches Pak: eine einzelne `*_P.pak` mit flachen Einträgen unter `FortniteGame/Content/...`; keine `pakchunkN`-Aufteilung, kein Chunk-Manifest.
   - IoStore: `retoc to-zen` packt alle Staging-Dateien in einen `.utoc/.ucas`-Container; auch hier werden keine Chunk-Nummern aus `.ini`-Dateien übernommen.
 - Deshalb werden `DefaultEngine.ini`, `DefaultGame.ini`, `DefaultInstallBundle.ini`, `WindowsEngine.ini` und `WindowsGame.ini` **nicht** ins Waffen-Modul übernommen, nicht gelesen und nicht verändert. `ObjectPivotPoint.uasset` und `rail_api64.dll` gehören ebenfalls nur zum Engine-/Koch-Weg aus Abschnitt 2.3.
@@ -299,7 +299,7 @@ Jeder Build schreibt:
 - Mitte: Detailkopf (Name, ID, Datei, Klasse, Kennzahlen, Stat-Tabelle/Zeile, Warnungen) und Eigenschaftsliste mit Suche und Rollenfilter (Rohwert + lesbarer Wert + EDIT/READ).
 - Rechts:
   - **Modus A (Standard) „UAssetGUI-edited assets (recommended)“**: Erklärung, „CHOOSE EDITED WID (.uasset)“, „CHOOSE EDITED DATATABLE (.uasset)“, Statusmeldungen; Diff-Vorschau vor dem Schreiben.
-  - Modus B „Edit properties in Onyx Studio“: Eigenschaft wählen, Wert eingeben, „ADD CHANGE“; Diff-Vorschau.
+  - Modus B „Edit properties in OFMT“: Eigenschaft wählen, Wert eingeben, „ADD CHANGE“; Diff-Vorschau.
   - Modus C „Replace with existing weapon“: andere gescannte Waffe wählen; Diff-Vorschau.
   - Modus D „Insert custom .uasset“: eigene `.uasset` wählen und prüfen lassen; Diff-Vorschau.
   - „BUILD & DEPLOY“: Mod-Name, Workspace, Container (Classic/IoStore), optional Build-Ordner, Paks-Ordner, „BUILD MOD PACKAGE“, „DEPLOY NEW *_P FILES“; Ergebnis mit Pfaden, Verifikation, Warnungen, Deployment und Aktivitätsprotokoll.
@@ -308,12 +308,12 @@ Jeder Build schreibt:
 ### 6.2 CLI
 
 ```text
-OnyxStudio.Cli.exe weapons inspect <buildOderPaksOrdner>
-OnyxStudio.Cli.exe weapons scan <ordnerOderDatei> [--detail <weaponId>] [--json <datei>]
-OnyxStudio.Cli.exe weapons build <quelle> --weapon <zielId> --edited-wid <bearbeiteteWid.uasset> [--edited-table <bearbeiteteTabelle.uasset>] --name MyGuiMod --out <workspace> [--container classic|iostore] [--build-folder <pfad>] [--paks <PaksFolder>]
-OnyxStudio.Cli.exe weapons build <quelle> --weapon <zielId> --set Stats.DmgMid=99.5 --set Weapon.Rarity=Legendary --name MyMod --out <workspace>
-OnyxStudio.Cli.exe weapons build <quelle> --weapon <zielId> --replace-weapon <andereIdOderPfad> --name Swap --out <workspace>
-OnyxStudio.Cli.exe weapons build <quelle> --weapon <zielId> --replace-custom <eigeneWid.uasset> --name Custom --out <workspace>
+ofmt.exe weapons inspect <buildOderPaksOrdner>
+ofmt.exe weapons scan <ordnerOderDatei> [--detail <weaponId>] [--json <datei>]
+ofmt.exe weapons build <quelle> --weapon <zielId> --edited-wid <bearbeiteteWid.uasset> [--edited-table <bearbeiteteTabelle.uasset>] --name MyGuiMod --out <workspace> [--container classic|iostore] [--build-folder <pfad>] [--paks <PaksFolder>]
+ofmt.exe weapons build <quelle> --weapon <zielId> --set Stats.DmgMid=99.5 --set Weapon.Rarity=Legendary --name MyMod --out <workspace>
+ofmt.exe weapons build <quelle> --weapon <zielId> --replace-weapon <andereIdOderPfad> --name Swap --out <workspace>
+ofmt.exe weapons build <quelle> --weapon <zielId> --replace-custom <eigeneWid.uasset> --name Custom --out <workspace>
 ```
 
 - `--edited-wid` und/oder `--edited-table` sind der UAssetGUI-Weg; beide können kombiniert werden. Sie lassen sich nicht mit `--set`, `--replace-weapon` oder `--replace-custom` mischen.
@@ -328,7 +328,7 @@ OnyxStudio.Cli.exe weapons build <quelle> --weapon <zielId> --replace-custom <ei
 
 | Komponente | Aufgabe |
 |---|---|
-| `src/OnyxStudio.Weapons/Models` | `WeaponRecord`, `WeaponProperty`, Filter, Changes, Request/Result, Container-Info; `WeaponReplaceMode.UAssetGuiEdited`; `EditedWeaponPath`/`EditedDataTablePath` |
+| `src/Ofmt.Weapons/Models` | `WeaponRecord`, `WeaponProperty`, Filter, Changes, Request/Result, Container-Info; `WeaponReplaceMode.UAssetGuiEdited`; `EditedWeaponPath`/`EditedDataTablePath` |
 | `Services/WeaponContainerInspector.cs` | Container-Erkennung (`.uasset/.pak/.utoc/.ucas`), Versionshinweise, Paks-Ordnerauflösung |
 | `Services/WeaponAssetReader.cs` | WID-/DataTable-Scan, `WeaponStatHandle`-Auflösung, Roh-/Anzeigewerte, Stats-Zusammenfassung, direkter DataTable-Zeilenleser (`ReadDataTableRowProperties`), Bundle-SHA-256 (`.uasset` + `.uexp/.ubulk/.uptnl`), optionales Lesen unverschlüsselter klassischer Paks |
 | `Services/UAssetSession.cs` | UAssetAPI-Laden (versioniert; `VER_UE4_26`-Fallback), verständliche Parse-Fehler inkl. `.uexp`-Hinweis, Export-/Zeilenfindung, Importpfad-Auflösung |
@@ -340,13 +340,13 @@ OnyxStudio.Cli.exe weapons build <quelle> --weapon <zielId> --replace-custom <ei
 | `Services/IoStorePackService.cs` | `retoc to-zen` mit `UE4_26`, `retoc info/list`-Prüfung |
 | `Services/WeaponDeploymentService.cs` | neues Kopieren in Paks-Ordner, Überschreibschutz, Rollback eigener Dateien |
 | `Services/ExternalToolLocator.cs` | `repak`/`retoc` suchen und Befehle mit Timeout ausführen |
-| `src/OnyxStudio.Cli/WeaponCommands.cs` | `weapons inspect|scan|build`, `--edited-wid`, `--edited-table`, Diff-Vorschau vor dem Schreiben |
-| `src/OnyxStudio.App/ViewModels/WeaponModdingViewModel.cs` | Overlay-Zustand, Modus A (UAssetGUI, Standard) bis D, Prüfung der bearbeiteten Dateien, Diff-Vorschau, Build/Deploy |
-| `src/OnyxStudio.App/ViewModels/WeaponItemRow.cs`, `WeaponPropertyRow.cs` | UI-Zeilen |
-| `src/OnyxStudio.App/MainWindow.xaml`, `MainWindow.xaml.cs` | Phase-3-Ansicht unverändert; `WEAPONS`-Schalter, Overlay `WeaponOverlay`, Picker für bearbeitete WID/DataTable |
-| `tools/OnyxStudio.WeaponFixtureGenerator` | erzeugt synthetische UE-4.26-WID + DataTable (Single/Split), Custom-WID und UAssetGUI-edited Fixtures (`generate <out> [--split] [--uassetgui-edits]`) |
+| `src/Ofmt.Cli/WeaponCommands.cs` | `weapons inspect|scan|build`, `--edited-wid`, `--edited-table`, Diff-Vorschau vor dem Schreiben |
+| `src/Ofmt.App/ViewModels/WeaponModdingViewModel.cs` | Overlay-Zustand, Modus A (UAssetGUI, Standard) bis D, Prüfung der bearbeiteten Dateien, Diff-Vorschau, Build/Deploy |
+| `src/Ofmt.App/ViewModels/WeaponItemRow.cs`, `WeaponPropertyRow.cs` | UI-Zeilen |
+| `src/Ofmt.App/MainWindow.xaml`, `MainWindow.xaml.cs` | Phase-3-Ansicht unverändert; `WEAPONS`-Schalter, Overlay `WeaponOverlay`, Picker für bearbeitete WID/DataTable |
+| `tools/Ofmt.WeaponFixtureGenerator` | erzeugt synthetische UE-4.26-WID + DataTable (Single/Split), Custom-WID und UAssetGUI-edited Fixtures (`generate <out> [--split] [--uassetgui-edits]`) |
 
-Workspace-Aufbau je Build (Standard `%LOCALAPPDATA%\OnyxStudio\weapon_mods` in der UI bzw. `--out` in der CLI):
+Workspace-Aufbau je Build (Standard `%LOCALAPPDATA%\OFMT\weapon_mods` in der UI bzw. `--out` in der CLI):
 
 ```text
 <ModName>_<Zeitstempel>/
@@ -367,14 +367,14 @@ Workspace-Aufbau je Build (Standard `%LOCALAPPDATA%\OnyxStudio\weapon_mods` in d
 
 | Prüfung | Ergebnis |
 |---|---|
-| `dotnet build OnyxStudio.slnx -c Release -p:Platform=x64` | 0 Warnungen, 0 Fehler |
-| `dotnet test tests/OnyxStudio.Tests/OnyxStudio.Tests.csproj -c Release -p:Platform=x64` | **76 von 76 bestanden**, 0 fehlgeschlagen |
+| `dotnet build OFMT.slnx -c Release -p:Platform=x64` | 0 Warnungen, 0 Fehler |
+| `dotnet test tests/Ofmt.Tests/Ofmt.Tests.csproj -c Release -p:Platform=x64` | **76 von 76 bestanden**, 0 fehlgeschlagen |
 | Bestehende Tests (Phase 2/3) | 54 von 54 weiterhin bestanden |
 | Neue Waffen-Tests | 22 von 22 bestanden (davon IoStore mit `retoc` vollständig ausgeführt) |
 
 Für den Solution-Build wurde in `UAssetAPI/UAssetAPI/UAssetAPI.csproj` beim Git-Commit-Target `IgnoreExitCode="true"` ergänzt, damit das nicht vorhandene Git-Repository keine MSB3073-Warnung mehr erzeugt; das Verhalten von UAssetAPI bleibt unverändert.
 
-### 8.1 Neue Tests (`tests/OnyxStudio.Tests/WeaponModdingTests.cs`)
+### 8.1 Neue Tests (`tests/Ofmt.Tests/WeaponModdingTests.cs`)
 
 22 Tests, alle bestanden. Die 18 Tests aus dem ersten Phase-4-Lauf (Lesen, Anzeigen, Bearbeiten, Ersetzen, Backup, Pak, Deployment, Container, IoStore) bestehen unverändert weiter; hinzugekommen sind:
 
@@ -406,12 +406,12 @@ Hinweis: Der IoStore-Test kehrt auf Maschinen ohne `retoc` zurück, ohne zu baue
 1. **Kein 14.60-Build:** 14.60-Kompatibilität von Parsing, Schreiben, DataTable-Format und Pak-Laden ist ungetestet. Der Scanner prüft keine Engine-Version am Asset; er liest versionierte Assets über UAssetAPI und zeigt Versionshinweise nur an, wenn `Build.version`/`.uproject` vorliegen.
 2. **Kein 14.60-Container-Nachweis:** Ob der 14.60-Client IoStore oder klassische Paks lädt, ist offen. Die Hub-Configs sprechen für IoStore im dortigen Engine-Projekt, sind aber kein Client-Nachweis. Beide Ausgabewege sind vorhanden; die Wahl muss am echten Build geprüft werden.
 3. **Hub-Engine/Chunks nicht Teil des Moduls:** Engine-Fork, `ObjectPivotPoint.uasset`, `UCameraShakeBase`-Fix, `rail_api64.dll` und die Chunk-Configs (`300`) werden nicht angewendet, nicht verändert und nicht gebraucht. Der 14.60-Nutzer kann den Engine-Weg getrennt davon nutzen; dessen Funktionieren auf 14.60 ist ungeprüft.
-4. **UAssetGUI ist extern:** UAssetGUI wird nicht mitgeliefert und nicht gesteuert. Onyx Studio liest die von UAssetGUI gespeicherten `.uasset`/`.uexp`-Dateien über UAssetAPI (dieselbe Bibliothek) und paketiert sie. Ein automatischer UAssetGUI-Aufruf oder JSON-Batch-Import fehlt. Die Interoperabilität ist mit UAssetAPI-erzeugten Fixtures getestet, **nicht** mit einer echten UAssetGUI-Installation oder deren Ausgabedateien.
+4. **UAssetGUI ist extern:** UAssetGUI wird nicht mitgeliefert und nicht gesteuert. OFMT liest die von UAssetGUI gespeicherten `.uasset`/`.uexp`-Dateien über UAssetAPI (dieselbe Bibliothek) und paketiert sie. Ein automatischer UAssetGUI-Aufruf oder JSON-Batch-Import fehlt. Die Interoperabilität ist mit UAssetAPI-erzeugten Fixtures getestet, **nicht** mit einer echten UAssetGUI-Installation oder deren Ausgabedateien.
 5. **Verschlüsselung/Signierung:** Keine AES-Schlüssel, keine `.sig`-Erzeugung, kein Entpacken verschlüsselter Paks oder IoStore-Container.
-6. **Unversionierte Assets / .usmap:** UAssetAPI braucht für unversionierte Assets passende Mappings. Onyx Studio übergibt keine `.usmap`; 14.60-Cooked-Assets werden als versioniert erwartet. Schlägt das Parsing fehl, gibt es eine klare Fehlermeldung (inkl. `.uexp`-Hinweis bei fehlendem Companion).
-7. **Split-Exporte:** Eine `.uasset` aus einem Split-Export braucht die passende `.uexp` im selben Ordner. Onyx Studio schreibt Staging immer als Split `.uasset/.uexp`. Gehasht wird das Bundle, damit gleiche `.uasset`-Hüllen mit unterschiedlicher `.uexp` korrekt erkannt werden.
+6. **Unversionierte Assets / .usmap:** UAssetAPI braucht für unversionierte Assets passende Mappings. OFMT übergibt keine `.usmap`; 14.60-Cooked-Assets werden als versioniert erwartet. Schlägt das Parsing fehl, gibt es eine klare Fehlermeldung (inkl. `.uexp`-Hinweis bei fehlendem Companion).
+7. **Split-Exporte:** Eine `.uasset` aus einem Split-Export braucht die passende `.uexp` im selben Ordner. OFMT schreibt Staging immer als Split `.uasset/.uexp`. Gehasht wird das Bundle, damit gleiche `.uasset`-Hüllen mit unterschiedlicher `.uexp` korrekt erkannt werden.
 8. **Nur Standard-Properties:** Direkt bearbeitbar sind WID + eine DataTable-Zeile; keine verschachtelten Gameplay-Effekte, Actor-Klassen oder Meshes. Komplexe Properties werden gelesen/angezeigt, aber nicht direkt bearbeitet. Im UAssetGUI-Weg wird die ganze DataTable übernommen; alle Zeilen erscheinen im Diff und die vollständigen Property-Snapshots werden im Roundtrip verglichen. Nicht vom Reader ausgeparste Bestandteile können im Diff nur über die Datei-Hash-Zeile erscheinen.
-9. **DataTable muss vorliegen:** Ohne `AthenaRangedWeapons.uasset` (oder passende Tabelle) fehlen Stats, und der UAssetGUI-Weg für die DataTable ist gesperrt. Die bearbeitete DataTable muss die ursprüngliche Ziel-Zeile enthalten; zeigt eine bearbeitete WID zusätzlich auf eine andere Zeile, warnt Onyx Studio und prüft/diffed die Tabelle weiterhin gegen die Ziel-Zeile.
+9. **DataTable muss vorliegen:** Ohne `AthenaRangedWeapons.uasset` (oder passende Tabelle) fehlen Stats, und der UAssetGUI-Weg für die DataTable ist gesperrt. Die bearbeitete DataTable muss die ursprüngliche Ziel-Zeile enthalten; zeigt eine bearbeitete WID zusätzlich auf eine andere Zeile, warnt OFMT und prüft/diffed die Tabelle weiterhin gegen die Ziel-Zeile.
 10. **Ersetzen kopiert nur die WID:** Abhängigkeiten der Custom-/Quellwaffe (Meshes, Ammo-Assets, andere Tabellen) werden nicht mitgepackt. Der eigene `WeaponStatHandle` muss auf eine im Ziel-Build vorhandene Zeile zeigen. Klassenwechsel kann im Spiel unbrauchbar sein.
 11. **Unbekannte DataTable-/Stat-Struktur:** Der Reader geht von DataTable-Zeilen mit den genannten Feldern aus. Weicht 14.60 davon ab oder nutzt andere Tabellen, werden Werte ggf. nicht erkannt.
 12. **Pakete sind nicht im Spiel getestet:** Kein Start von Fortnite, kein Laden im Build, kein Anti-Cheat-/Online-Test. Das Paket ist strukturell verifiziert, mehr nicht.
@@ -425,7 +425,7 @@ Hinweis: Der IoStore-Test kehrt auf Maschinen ohne `retoc` zurück, ohne zu baue
 
 ## 10. Was vom Nutzer gebraucht wird
 
-Stand 15.12.2026 fehlen echte 14.60-Dateien. Für den echten Test braucht Onyx Studio aus dem **eigenen lokalen 14.60-Build**:
+Stand 15.12.2026 fehlen echte 14.60-Dateien. Für den echten Test braucht OFMT aus dem **eigenen lokalen 14.60-Build**:
 
 1. **Pfad zum lokalen 14.60-Build** (oder zu `FortniteGame\Content\Paks`) für `weapons inspect <Pfad>`, damit der Container-Typ (klassisch vs. IoStore) festgestellt wird. Bitte die Ausgabe bereitstellen oder den Build-Ordner in der App wählen.
 2. **Exportierte Original-Assets**, am besten in einem Ordner mit ihrer bisherigen Struktur:
@@ -434,7 +434,7 @@ Stand 15.12.2026 fehlen echte 14.60-Dateien. Für den echten Test braucht Onyx S
    - optional eine weitere WID für Weg C oder eine eigene WID für Weg D.
    Export aus dem eigenen Build (z. B. FModel/retoc); keine Dateien von Epic werden heruntergeladen. Die DataTable darf nicht fehlen, sonst sind weder Stats noch der DataTable-Teil des UAssetGUI-Wegs prüfbar.
 3. **Für den UAssetGUI-Weg:** die in UAssetGUI bearbeiteten Dateien als **separate Kopien** (`.uasset` + ggf. `.uexp`) – nicht die Originale überschreiben.
-4. **Angabe des Paks-Zielordners** und Freigabe für einen lokalen Test; Onyx Studio überschreibt nichts.
+4. **Angabe des Paks-Zielordners** und Freigabe für einen lokalen Test; OFMT überschreibt nichts.
 5. **Rückmeldung aus dem lokalen Test:** Lädt 14.60 das `_P`-Paket (klassisch oder IoStore), erscheinen die geänderten Werte, und werden WID-/DataTable-Assets korrekt erkannt? Damit können die ungetesteten Punkte gezielt geprüft und dokumentiert werden.
 
 ---
@@ -442,9 +442,9 @@ Stand 15.12.2026 fehlen echte 14.60-Dateien. Für den echten Test braucht Onyx S
 ## 11. Werkzeuge und Lizenzen (neu in Phase 4)
 
 - **UAssetAPI 1.1.1** (MIT, Quellcode im Repository unter `UAssetAPI/`): Lesen/Schreiben von `.uasset`/`.uexp`, eingebettete `repak`-Bindung für klassische Paks. In `docs/THIRD_PARTY_NOTICES.md` ergänzt.
-- **UAssetGUI** (extern, nicht mitgeliefert): grafisches Werkzeug auf UAssetAPI-Basis für den Nutzer; Onyx Studio verwendet es nicht automatisch und bettet es nicht ein.
+- **UAssetGUI** (extern, nicht mitgeliefert): grafisches Werkzeug auf UAssetAPI-Basis für den Nutzer; OFMT verwendet es nicht automatisch und bettet es nicht ein.
 - **repak** (extern, optional, 0.2.3 auf diesem Rechner): unabhängige Prüfung klassischer Paks; nicht mitgeliefert, nicht benötigt.
 - **retoc / retoc-cli** (extern, optional, 0.1.5 auf diesem Rechner): IoStore-Packen; nicht mitgeliefert, nicht im Repository enthalten.
-- **Fixture-Generator** (`tools/OnyxStudio.WeaponFixtureGenerator`): erzeugt synthetische Testdateien (inkl. `--uassetgui-edits`), keine Spielinhalte.
+- **Fixture-Generator** (`tools/Ofmt.WeaponFixtureGenerator`): erzeugt synthetische Testdateien (inkl. `--uassetgui-edits`), keine Spielinhalte.
 - **FNGameProj-14.60**: nur als Quellcode-/Header-Referenz für Feldnamen genutzt; keine Assets oder Projekte übernommen oder mitgeliefert.
 - **Hub-Referenzen:** `ObjectPivotPoint.uasset`, `Config.rar` und die angehängten `.ini`-Dateien (DefaultEngine, DefaultGame, DefaultInstallBundle, WindowsEngine, WindowsGame) sind Nutzer-/Referenzmaterial für den Engine-Weg und nicht Teil des Waffen-Moduls.

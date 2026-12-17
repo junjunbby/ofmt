@@ -1,7 +1,7 @@
-# Fehlerbehebung – Onyx Studio
+# Fehlerbehebung – OFMT
 
 **Stand:** 16.12.2026  
-Jede Meldung in Onyx Studio soll **was passiert ist** und **was du tun kannst** nennen. Diese Seite ordnet die häufigsten Fälle ein.
+Jede Meldung in OFMT soll **was passiert ist** und **was du tun kannst** nennen. Diese Seite ordnet die häufigsten Fälle ein.
 
 ---
 
@@ -11,9 +11,9 @@ Jede Meldung in Onyx Studio soll **was passiert ist** und **was du tun kannst** 
 |---|---|---|
 | `dotnet was not found on PATH` | Das Skript findet das .NET SDK nicht. | .NET 10 SDK von https://dotnet.microsoft.com/download installieren, ein neues Terminal öffnen und `dotnet --version` prüfen (muss `10.x` zeigen). |
 | `dotnet build failed with exit code …` | Die Lösung ließ sich nicht bauen. | `artifacts\windows-smoke\build.log` öffnen; die erste Zeile mit `error` suchen. Häufig fehlt das Windows-SDK/WindowsAppSDK oder NuGet-Pakete konnten nicht geladen werden (Internet/Proxy prüfen). |
-| `OnyxStudio.Cli.dll not found` | Der Build hat kein CLI-Ausgabeverzeichnis erzeugt. | Ohne `-SkipBuild` laufen lassen oder `dotnet build src\OnyxStudio.Cli\OnyxStudio.Cli.csproj -c Release` ausführen. |
-| `OnyxStudio.App.exe was not found` | Die App-Ausgabe fehlt oder liegt in einem anderen Unterordner. | Build-Log prüfen; die App mit `dotnet run --project src\OnyxStudio.App\OnyxStudio.App.csproj -c Release` starten. |
-| `No settings file yet` | Erster Start oder Datei gelöscht. | App starten, **SETTINGS → PATHS & TOOLS** ausfüllen, **SAVE SETTINGS** drücken. Die Datei liegt unter `%LOCALAPPDATA%\OnyxStudio\settings.json`. |
+| `ofmt.dll not found` | Der Build hat kein CLI-Ausgabeverzeichnis erzeugt. | Ohne `-SkipBuild` laufen lassen oder `dotnet build src\Ofmt.Cli\Ofmt.Cli.csproj -c Release` ausführen. |
+| `ofmt.exe was not found` | Die App-Ausgabe fehlt oder liegt in einem anderen Unterordner. | Build-Log prüfen; die App mit `dotnet run --project src\Ofmt.App\Ofmt.App.csproj -c Release` starten. |
+| `No settings file yet` | Erster Start oder Datei gelöscht. | App starten, **SETTINGS → PATHS & TOOLS** ausfüllen, **SAVE SETTINGS** drücken. Die Datei liegt unter `%LOCALAPPDATA%\OFMT\settings.json`. |
 | `found … but it could not be parsed` | `settings.json` ist beschädigt. | In der App **SETTINGS** öffnen und **SAVE SETTINGS** drücken (schreibt die Datei neu) oder die Datei nach Sicherung löschen. |
 | App startet nicht / Fenster leer | Meist fehlt WebView2 oder die Windows-App-Runtime. | Microsoft Edge WebView2 Evergreen Runtime installieren; Windows-Update prüfen; Build-Log lesen. |
 | `items cook --dry-run` gibt Fehler | Unreal-Pfad oder `.uproject` fehlt. | In **SETTINGS → PATHS & TOOLS** UNREAL EDITOR (Datei oder Engine-Ordner) und UNREAL PROJECT setzen und speichern. Das ist vor der Einrichtung normal und im Schnelltest nur eine Warnung. |
@@ -101,9 +101,9 @@ Grundsatz: **SAVE COPY AS .UASSET** schreibt immer eine neue Datei und überschr
 ## 6. Wo stehen Logs und Berichte?
 
 - Windows-Schnelltest: `artifacts\windows-smoke\` (`report.txt`, `smoke-report.json`, `build.log`, `selftest.log`, `selftest.json`, `tools.log`, `cook-dry-run.log`).
-- Einstellungen: `%LOCALAPPDATA%\OnyxStudio\settings.json`.
-- Cook/Staging: `<CookStagingRoot>\<name>_<Zeitstempel>\Logs\cook.log` und `manifest.json` (Standard `CookStagingRoot`: `%LOCALAPPDATA%\OnyxStudio\cook`).
-- Mod-Builds/Backups: `<WorkspaceRoot>` (Standard `%LOCALAPPDATA%\OnyxStudio\weapon_mods`).
+- Einstellungen: `%LOCALAPPDATA%\OFMT\settings.json`.
+- Cook/Staging: `<CookStagingRoot>\<name>_<Zeitstempel>\Logs\cook.log` und `manifest.json` (Standard `CookStagingRoot`: `%LOCALAPPDATA%\OFMT\cook`).
+- Mod-Builds/Backups: `<WorkspaceRoot>` (Standard `%LOCALAPPDATA%\OFMT\weapon_mods`).
 
 
 ---
@@ -116,10 +116,10 @@ Grundsatz: **SAVE COPY AS .UASSET** schreibt immer eine neue Datei und überschr
 | `The Unreal project has no Content folder` | `.uproject`-Ordner enthält kein `Content` | Projekt einmal in Unreal öffnen oder Ordner anlegen. |
 | `Blender PSK conversion failed` | Kein Blender-Pfad oder PSK-Add-on fehlt | **BLENDER.EXE** setzen; PSK-Add-on in Blender installieren oder Mesh vorher als FBX exportieren. |
 | Import-Schritt schlägt fehl (`Unreal Python import failed`) | Python-Plugin nicht aktiv, Enum-Wert unbekannt, Property-Readback weicht ab oder Datei nicht importierbar | Im `.uproject` **Python Editor Script Plugin** und **Editor Scripting Utilities** aktivieren; `Prepared/../Logs/import.log` lesen; die Meldung nennt die nicht angewendete Property (z. B. `compression_settings`, `lod_group`, `loading_behavior`). |
-| `PSA animation files are not supported` | `.psa`-Datei im Raw-Ordner | `.psa` entfernen; Onyx erzeugt noch keine AnimSequence/AnimMontage-Assets. Animationen ggf. mit UFMT konvertieren oder als FBX importieren. |
+| `PSA animation files are not supported` | `.psa`-Datei im Raw-Ordner | `.psa` entfernen; OFMT erzeugt noch keine AnimSequence/AnimMontage-Assets. Animationen ggf. mit UFMT konvertieren oder als FBX importieren. |
 | `Two raw files map to the same Unreal package` | Zwei Rohdateien mit gleichem Namen in verschiedenen Unterordnern | Eine Datei umbenennen (z. B. `T_Rock_A.png` / `T_Rock_B.png`) und neu kochen. |
 | `Editor properties were not applied` / `Mesh import options failed` | UE-Version unterstützt eine gewählte Property oder einen Enum-Wert nicht | Meldung im Import-Log prüfen, Property auf Standard setzen (z. B. Ladeverhalten `INHERITED`, Kollision `Default`) oder UE-Version prüfen. |
-| `Cooking finished, but no cooked .uasset was found for …` | Import landete nicht unter `/Game/OnyxCooked/...` oder Cook hat das Asset nicht erfasst | Import-Skript und Cook-Log prüfen; Pfad im generierten Skript und Projekt-Content kontrollieren. |
+| `Cooking finished, but no cooked .uasset was found for …` | Import landete nicht unter `/Game/OFMTCooked/...` oder Cook hat das Asset nicht erfasst | Import-Skript und Cook-Log prüfen; Pfad im generierten Skript und Projekt-Content kontrollieren. |
 | `Raw asset … has no cooked files … Re-cook it` | Gekochtes Asset wurde aus `<Staging>/RawAssetLibrary` gelöscht | In **Raw Assets / Cooking** neu kochen, dann in Item Studio **REFRESH RAW LIBRARY**. |
 | `Saving resizes/rewrites` schlägt fehl (`Width must be a whole number`) | Ungültige Zahl im Editorfeld | Ganzzahl bzw. Dezimalzahl mit Punkt eingeben (z. B. `1.5`). |
 | Wellenform fehlt bei Sound | Nur PCM-WAV wird analysiert | WAV verwenden; andere Formate (OGG/MP3/FLAC) lassen sich trotzdem abspielen/ersetzen, zeigen aber keine Wellenform/Dauer. |

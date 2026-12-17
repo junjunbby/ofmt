@@ -1,4 +1,4 @@
-# ONYX STUDIO – Phase 1: Technische Bestandsaufnahme
+# OFMT – Phase 1: Technische Bestandsaufnahme
 
 **Version:** 1.0.0  
 **Datum:** 12.12.2026  
@@ -9,19 +9,19 @@
 
 ## 0. Kurzfassung
 
-UFMT v1.6.2 ist ein spezialisiertes Fortnite-Backport-Werkzeug. Es importiert exportierte Fortnite-Assets in ältere Fortnite-Builds, erzeugt Fortnite-Cosmetic-Assets, injiziert eine `AssetRegistry.bin` und packt das Ergebnis als `.pak`. Genau dieser Zweck ist im ONYX-STUDIO-Brief ausdrücklich ausgeschlossen.
+UFMT v1.6.2 ist ein spezialisiertes Fortnite-Backport-Werkzeug. Es importiert exportierte Fortnite-Assets in ältere Fortnite-Builds, erzeugt Fortnite-Cosmetic-Assets, injiziert eine `AssetRegistry.bin` und packt das Ergebnis als `.pak`. Genau dieser Zweck ist im OFMT-Brief ausdrücklich ausgeschlossen.
 
 Die wichtigsten Befunde:
 
-1. **UFMT ist keine geeignete Codebasis für ONYX STUDIO.** Die Anwendung hat keine der zehn geforderten Onyx-Studio-Seiten. Vorhanden sind nur „Skins“, „Emotes“ und eine einfache Einstellungsseite.
+1. **UFMT ist keine geeignete Codebasis für OFMT.** Die Anwendung hat keine der zehn geforderten OFMT-Seiten. Vorhanden sind nur „Skins“, „Emotes“ und eine einfache Einstellungsseite.
 2. **Der Großteil des UFMT-Mehrwerts ist rechtlich und fachlich nicht wiederverwendbar.** Das Repository enthält Epic-/Fortnite-Assets, kommerzielle Fonts, Fortnite-Templates und Code, der auf unlizenzierten Drittquellen aufbaut. Die MIT-Lizenz von UFMT deckt diese Inhalte nicht ab.
-3. **Rechtlich sauber wiederverwendbar ist vor allem UAssetAPI (MIT).** UAssetAPI ist eine allgemeine Bibliothek zum Lesen und Schreiben von Unreal-Assets. Sie unterstützt UE 4.23 und ist als NuGet-Paket verfügbar. Für ONYX STUDIO reicht zunächst der schreibgeschützte Einsatz für Metadaten.
+3. **Rechtlich sauber wiederverwendbar ist vor allem UAssetAPI (MIT).** UAssetAPI ist eine allgemeine Bibliothek zum Lesen und Schreiben von Unreal-Assets. Sie unterstützt UE 4.23 und ist als NuGet-Paket verfügbar. Für OFMT reicht zunächst der schreibgeschützte Einsatz für Metadaten.
 4. **Der Build funktioniert, aber nicht mit dem Standardbefehl.** `dotnet build UFMT.sln -c Release` scheitert an der Plattformzuordnung (ARM64 gegen x64). `dotnet build UFMT/UFMT.csproj -c Release -p:Platform=x64` baut mit 0 Fehlern und 5.690 Warnungen. Die Anwendung wurde nicht gestartet.
 5. **Standard-UE 4.23 wird von UFMT nicht unterstützt.** Die vier 4.23-Einträge sind modifizierte `FnGameProj`-Builds für Fortnite 8.51, 9.10 und 9.41. Ein normales UE-4.23-Projekt ist nicht auswählbar.
 6. **Die empfohlene Architektur ist ein Neubau.** .NET 10 LTS, WinUI 3, eine schlanke Domänenschicht, SQLite für den Asset-Index, Assimp (Silk.NET.Assimp) für den Import, Magick.NET für Texturen, Three.js im WebView2 für den 3D-Viewport, Blender als externer FBX-Konverter und UE 4.23 als externer Import-Adapter.
 7. **Der nächste Schritt ist ein vertikaler Prototyp, keine vollständige App.** Zuerst müssen der UE-4.23-Import, der Blender-FBX-Export und der 3D-Viewport technisch bewiesen werden. Erst danach werden die zehn Module ausgebaut.
 
-**Gesamturteil:** UFMT liefert Anschauungsmaterial und einzelne allgemeine Bausteine. Es liefert keine Grundlage für die ONYX-STUDIO-Pipeline. Ein Neubau ist rechtlich sauberer und mit geringerem Risiko; die Geschwindigkeit ist nicht gemessen.
+**Gesamturteil:** UFMT liefert Anschauungsmaterial und einzelne allgemeine Bausteine. Es liefert keine Grundlage für die OFMT-Pipeline. Ein Neubau ist rechtlich sauberer und mit geringerem Risiko; die Geschwindigkeit ist nicht gemessen.
 
 ---
 
@@ -202,7 +202,7 @@ Diese Funktionen sind im Quellcode vollständig angelegt und der Build läuft. E
    `AssetRegistryHelper` parst und schreibt ein internes Format mit festen Offsets und einer eigenen String-Tabelle. Das ist kein stabiler, dokumentierter UE-Weg.
 
 4. **PSK/PSA-Leser ohne Robustheit**  
-   `PskReader` und `PsaReader` prüfen weder Chunk-Grenzen noch beschädigte Dateien. Für ONYX STUDIO sind eigene, getestete Parser oder etablierte Bibliotheken nötig.
+   `PskReader` und `PsaReader` prüfen weder Chunk-Grenzen noch beschädigte Dateien. Für OFMT sind eigene, getestete Parser oder etablierte Bibliotheken nötig.
 
 5. **WAV-Längenberechnung mit festen Offsets**  
    `EmoteFolderScanner.GetSoundWavLength` liest feste Positionen im WAV-Header. WAV-Dateien mit zusätzlichen Chunks oder extensible Headern werden falsch behandelt.
@@ -216,9 +216,9 @@ Diese Funktionen sind im Quellcode vollständig angelegt und der Build läuft. E
 8. **Kein Testprojekt für UFMT**  
    Im UFMT-Teil gibt es keine Unit-, Integrations- oder UI-Tests. UAssetAPI hat eigene MSTest-Tests, aber die UFMT-Pipeline wird davon nicht abgedeckt.
 
-### 3.4 Fehlende Funktionen für ONYX STUDIO
+### 3.4 Fehlende Funktionen für OFMT
 
-| Onyx-Modul | Fehlende Kernfunktionen |
+| OFMT-Modul | Fehlende Kernfunktionen |
 |---|---|
 | Dashboard | Projektübersicht, letzte Assets, Job-Status, Schnellaktionen, Systemstatus |
 | Asset Browser | Index, Ordnerbaum, Thumbnails, Suche, Filter, Sortierung, Metadaten, Favoriten, Mehrfachauswahl, Drag-and-drop, Importstatus |
@@ -254,7 +254,7 @@ Diese Funktionen sind im Quellcode vollständig angelegt und der Build läuft. E
 - Viele `catch`-Blöcke loggen nur `ex.Message` und verlieren den Stacktrace.
 - Es gibt `async void`-Eventhandler ohne umfassende Fehlergrenze.
 - `UnrealProcessRunner` schreibt immer nach `%TEMP%\ue_import_data.json`. Zwei parallele Importe überschreiben sich.
-- `UnrealProcessRunner` baut Argumente per String-Interpolation. Pfade mit Anführungszeichen oder Sonderzeichen können den Aufruf brechen. Für ONYX STUDIO ist `ProcessStartInfo.ArgumentList` Pflicht.
+- `UnrealProcessRunner` baut Argumente per String-Interpolation. Pfade mit Anführungszeichen oder Sonderzeichen können den Aufruf brechen. Für OFMT ist `ProcessStartInfo.ArgumentList` Pflicht.
 
 **Performance**
 
@@ -271,7 +271,7 @@ Diese Funktionen sind im Quellcode vollständig angelegt und der Build läuft. E
 - Keine Statusleiste, keine Job-Anzeige, keine Toasts, keine Fehlerdialoge.
 - Die Skin-Seite ist ein langer `ScrollViewer` mit `StackPanel`; keine Inspector-Spalte, keine Werkzeugleiste, kein Viewport.
 - Die Vorschau ist ein von Blender gerendertes Bild, kein interaktives 3D-Fenster.
-- Die Navigation hat keine Icons für die zehn Onyx-Module und keine Tastaturkürzel.
+- Die Navigation hat keine Icons für die zehn OFMT-Module und keine Tastaturkürzel.
 
 **Projektverwaltung**
 
@@ -295,18 +295,18 @@ Diese Funktionen sind im Quellcode vollständig angelegt und der Build läuft. E
 
 ### 4.1 Lizenzmatrix
 
-| Komponente | Lizenz | Wiederverwendung für ONYX STUDIO | Bedingungen |
+| Komponente | Lizenz | Wiederverwendung für OFMT | Bedingungen |
 |---|---|---|---|
 | UFMT (Originalcode) | MIT, Copyright 2026 notzyron | Teilweise möglich | MIT-Hinweis mitführen; keine Rechte an Epic-Assets oder unlizenzierten Drittteilen |
 | UAssetAPI | MIT, Copyright 2020–2026 atenfyr | Ja | LICENSE und NOTICE mitführen; Apache-2.0-Anteile beachten |
 | UAssetAPI-TestAssets | Keine eigene Lizenz, überwiegend Fremdspiel-Assets | Nein | Nicht ausliefern; durch eigene Testassets ersetzen |
-| UAssetAPI `AC7Decrypt`/`AC7Key.bin` | Spielspezifischer Decrypt-Helfer | Nein | Für ONYX STUDIO nicht erforderlich; nicht übernehmen |
+| UAssetAPI `AC7Decrypt`/`AC7Key.bin` | Spielspezifischer Decrypt-Helfer | Nein | Für OFMT nicht erforderlich; nicht übernehmen |
 | QueenIO | MIT | Ja, aber nicht nötig | Attribution; Code stammt aus einem anderen Spielkontext |
 | AssetRegistryTool | Keine Lizenz hinterlegt | Nein | Ohne ausdrückliche Erlaubnis nicht verwenden |
 | JsonAsAsset | MIT | Fachlich nein | Unterstützt UE 4.26/4.27/5.x, nicht 4.23; nicht nötig |
 | panzi/u4pak | MIT | Rechtlich ja, fachlich nein | Attribution; Pak-Erzeugung für Fortnite ist ausgeschlossen |
 | BetterFBX | Kommerzielle Komponente: GPL-Python + kostenpflichtige C++-Komponente | Nein, nicht bündeln | Nutzer müsste Lizenz erwerben; keine harte Abhängigkeit |
-| io_scene_psk_psa | GPL-3.0-or-later | Nein, nicht bündeln | Bei Weitergabe GPL-Pflichten; PSK/PSA ist für ONYX STUDIO nicht erforderlich |
+| io_scene_psk_psa | GPL-3.0-or-later | Nein, nicht bündeln | Bei Weitergabe GPL-Pflichten; PSK/PSA ist für OFMT nicht erforderlich |
 | Blender | GPL-3.0 | Nur als externes Werkzeug | Nicht einbetten, nicht mitliefern; Nutzer installiert Blender |
 | Unreal Engine 4.23 | Epic-EULA | Nur als externes Ziel | Nicht mitliefern; Nutzer installiert UE |
 | Burbank-Fonts | House Industries, kostenpflichtige Lizenz | Nein | Nicht nachweislich frei weiterverteilbar; durch OFL- oder Systemfont ersetzen |
@@ -316,7 +316,7 @@ Diese Funktionen sind im Quellcode vollständig angelegt und der Build läuft. E
 
 **Direkte und transitive Abhängigkeiten von UFMT:**
 
-| Abhängigkeit | Version | Lizenz | Status für ONYX STUDIO |
+| Abhängigkeit | Version | Lizenz | Status für OFMT |
 |---|---|---|---|
 | Microsoft.WindowsAppSDK | 2.0.1 | Microsoft Software License Terms | Ja, Bedingungen einhalten |
 | Microsoft.Windows.SDK.BuildTools | 10.0.28000.1839 | Microsoft | Nur Build-Werkzeug; nicht mitliefern |
@@ -324,21 +324,21 @@ Diese Funktionen sind im Quellcode vollständig angelegt und der Build läuft. E
 | System.Drawing.Common | 10.0.7 | MIT | Nur für das alte Icon; im Neubau durch WinUI-Ressourcen ersetzen |
 | ZstdSharp.Port | 0.8.1 | MIT | Transitiv über UAssetAPI; NOTICE mitführen |
 | PostSharp.Patterns.Diagnostics | 2026.0.7 | Kommerziell | Nur `DebugTracing`; nicht in Release übernehmen |
-| repak | UAssetAPI-Build | MIT | In UAssetAPI-NOTICE; für ONYX STUDIO nicht nötig |
+| repak | UAssetAPI-Build | MIT | In UAssetAPI-NOTICE; für OFMT nicht nötig |
 | dotmore | UAssetAPI-Build | MIT | In UAssetAPI-NOTICE; nicht direkt verwendet |
 | ZstdNet | UAssetAPI-Build | BSD | In UAssetAPI-NOTICE; nicht direkt verwendet |
 | zstd | UAssetAPI-Build | BSD | In UAssetAPI-NOTICE; nicht direkt verwendet |
 | CUE4Parse | UAssetAPI-NOTICE | Apache-2.0 | Adaptierter Code; NOTICE mitführen, wenn UAssetAPI verwendet wird |
 | UEAssetToolkitGenerator | UAssetAPI-NOTICE | Apache-2.0 | Adaptierter Code; NOTICE mitführen, wenn UAssetAPI verwendet wird |
-| Microsoft.Web.WebView2 | neu in ONYX STUDIO | Microsoft | WebView2-Runtime prüfen; auf Windows 10 Evergreen installieren |
-| CommunityToolkit.Mvvm | neu in ONYX STUDIO | MIT | Ja |
-| Microsoft.Extensions.Hosting | neu in ONYX STUDIO | MIT | Ja |
-| Serilog | neu in ONYX STUDIO | Apache-2.0 | Ja, NOTICE beachten |
-| Microsoft.Data.Sqlite | neu in ONYX STUDIO | MIT | Ja |
-| Silk.NET.Assimp | neu in ONYX STUDIO | MIT; Assimp BSD-3 | Ja, beide Lizenzen mitführen |
-| Magick.NET-Q8-AnyCPU | neu in ONYX STUDIO | Apache-2.0 | Ja, NOTICE beachten |
-| Three.js | neu in ONYX STUDIO | MIT | Ja, lokal bündeln |
-| xUnit | neu in ONYX STUDIO | Apache-2.0 | Nur Tests |
+| Microsoft.Web.WebView2 | neu in OFMT | Microsoft | WebView2-Runtime prüfen; auf Windows 10 Evergreen installieren |
+| CommunityToolkit.Mvvm | neu in OFMT | MIT | Ja |
+| Microsoft.Extensions.Hosting | neu in OFMT | MIT | Ja |
+| Serilog | neu in OFMT | Apache-2.0 | Ja, NOTICE beachten |
+| Microsoft.Data.Sqlite | neu in OFMT | MIT | Ja |
+| Silk.NET.Assimp | neu in OFMT | MIT; Assimp BSD-3 | Ja, beide Lizenzen mitführen |
+| Magick.NET-Q8-AnyCPU | neu in OFMT | Apache-2.0 | Ja, NOTICE beachten |
+| Three.js | neu in OFMT | MIT | Ja, lokal bündeln |
+| xUnit | neu in OFMT | Apache-2.0 | Nur Tests |
 
 ### 4.2 Kritische Lizenzbefunde
 
@@ -362,7 +362,7 @@ Der Dateikopf nennt QueenIO (MIT). Ein späterer Kommentar sagt:
 > „Based on AssetRegistryInjector by Code-Vein-Tool-Hub, but with modifications to make it work“  
 > `https://github.com/Code-Vein-Tool-Hub/AssetRegistryTool`
 
-Für `AssetRegistryTool` ist laut GitHub-API keine Lizenz hinterlegt (`license: null`). Ohne ausdrückliche Erlaubnis darf dieser Code nicht weiterverwendet werden. ONYX STUDIO braucht diese Funktion für eigene UE-Projekte nicht, weil der Unreal-Editor die AssetRegistry selbst erzeugt. Der einfachste und sicherste Weg ist: **nicht übernehmen**.
+Für `AssetRegistryTool` ist laut GitHub-API keine Lizenz hinterlegt (`license: null`). Ohne ausdrückliche Erlaubnis darf dieser Code nicht weiterverwendet werden. OFMT braucht diese Funktion für eigene UE-Projekte nicht, weil der Unreal-Editor die AssetRegistry selbst erzeugt. Der einfachste und sicherste Weg ist: **nicht übernehmen**.
 
 **Befund 3: Die mitgelieferten Fortnite-Assets sind ein Ausschlusskriterium.**
 
@@ -377,7 +377,7 @@ Für `AssetRegistryTool` ist laut GitHub-API keine Lizenz hinterlegt (`license: 
 
 `UFMT/CookedUeAssets` und `UFMT/RawUeAssets` enthalten zusätzlich 333 Dateien mit Fortnite-`.uasset`-/`.uexp`-Templates und AssetRegistry-Binaries.
 
-Diese Inhalte dürfen nicht in ONYX STUDIO wandern. Sie sind keine Beispiele für „eigene oder lizenzierte Inhalte“. Sie sind Epic-Inhalte.
+Diese Inhalte dürfen nicht in OFMT wandern. Sie sind keine Beispiele für „eigene oder lizenzierte Inhalte“. Sie sind Epic-Inhalte.
 
 **Befund 4: UAssetAPI ist nutzbar, aber nicht als Komplettpaket.**
 
@@ -385,9 +385,9 @@ UAssetAPI selbst ist MIT-lizenziert. Die Bibliothek enthält jedoch:
 
 - `UAssetAPI.Tests/TestAssets` mit 51 MB und 176 `.uasset`/`.umap`-Dateien, überwiegend aus Fremdspielen,
 - `Resources/AC7Key.bin` und `AC7Decrypt.cs` für einen spielspezifischen Decrypt-Fall,
-- Pak- und native Repak-Bindings, die für ONYX STUDIO nicht gebraucht werden.
+- Pak- und native Repak-Bindings, die für OFMT nicht gebraucht werden.
 
-Für ONYX STUDIO gilt:
+Für OFMT gilt:
 
 - UAssetAPI als NuGet-Paket referenzieren, nicht den gesamten Quellbaum forken.
 - `LICENSE` und `NOTICE.md` mitführen.
@@ -409,11 +409,11 @@ Das ist eine Veränderung eines geschützten Fortnite-Clients. Der Brief verbiet
 
 > „Keine Eingriffe in geschützte Fortnite-Clients, keine Umgehung von Verschlüsselung oder Anti-Cheat und keine unautorisierte Extraktion oder Wiederverwendung von Fortnite-Inhalten.“
 
-ONYX STUDIO darf diese Pipeline daher weder übernehmen noch nachbauen. Das ist keine technische Einschränkung, sondern eine Produktgrenze.
+OFMT darf diese Pipeline daher weder übernehmen noch nachbauen. Das ist keine technische Einschränkung, sondern eine Produktgrenze.
 
 **Befund 6: UFMT hat keine NOTICE-Datei für die adaptierten MIT-Komponenten.**
 
-Die README nennt QueenIO, AssetRegistryTool, JsonAsAsset und u4pak. Das ist eine Danksagung, kein Lizenztext. Bei einer Wiederverwendung müssten die MIT-Texte und Copyright-Hinweise mitgeliefert werden. Für ONYX STUDIO werden diese Komponenten nicht übernommen. UAssetAPI bringt `LICENSE` und `NOTICE.md` mit; diese werden übernommen.
+Die README nennt QueenIO, AssetRegistryTool, JsonAsAsset und u4pak. Das ist eine Danksagung, kein Lizenztext. Bei einer Wiederverwendung müssten die MIT-Texte und Copyright-Hinweise mitgeliefert werden. Für OFMT werden diese Komponenten nicht übernommen. UAssetAPI bringt `LICENSE` und `NOTICE.md` mit; diese werden übernommen.
 
 ### 4.3 Was rechtmäßig wiederverwendet werden kann
 
@@ -423,13 +423,13 @@ Die README nennt QueenIO, AssetRegistryTool, JsonAsAsset und u4pak. Das ist eine
    Als allgemeine Bibliothek für eigene UE-Assets. Lizenz und NOTICE mitführen. Nur die allgemeinen Asset-Klassen verwenden, keine spielspezifischen Keys oder TestAssets.
 
 2. **Allgemeine Ideen und Schnittstellenmuster**  
-   Zum Beispiel: Blender als separater Prozess starten, FBX erzeugen, UE per Python importieren. Diese Muster sind keine geschützte Codeübernahme. Der Code für ONYX STUDIO wird neu geschrieben.
+   Zum Beispiel: Blender als separater Prozess starten, FBX erzeugen, UE per Python importieren. Diese Muster sind keine geschützte Codeübernahme. Der Code für OFMT wird neu geschrieben.
 
 3. **Der u4pak-Port (MIT)**  
    Rechtlich wiederverwendbar, aber fachlich nicht nötig. Für eigene UE-Projekte ist `UnrealPak` der richtige Weg. Für Fortnite-Pak-Injection ist er ausgeschlossen.
 
 4. **QueenIO-Anteile (MIT)**  
-   Rechtlich möglich, aber nur relevant für die AssetRegistry-Injection, die ONYX STUDIO nicht braucht. Nicht übernehmen.
+   Rechtlich möglich, aber nur relevant für die AssetRegistry-Injection, die OFMT nicht braucht. Nicht übernehmen.
 
 **Nein:**
 
@@ -455,7 +455,7 @@ Die README nennt QueenIO, AssetRegistryTool, JsonAsAsset und u4pak. Das ist eine
 | UI-Framework | WinUI 3 / Windows App SDK 2.0.1 |
 | Architektur | x64-Build erfolgreich; ARM64-Konfiguration im Solution-Standard fehlerhaft |
 | Deployment | unpackaged, self-contained, Single-File; Release-EXE laut GitHub 359 MB |
-| .NET-Support | .NET 8 ist seit November 2026 EOL; für ONYX STUDIO .NET 10 LTS verwenden |
+| .NET-Support | .NET 8 ist seit November 2026 EOL; für OFMT .NET 10 LTS verwenden |
 | DPI | `PerMonitorV2` im Manifest vorhanden |
 | Long Paths | nicht im Manifest aktiviert; für tiefe Exportpfade ergänzen |
 
@@ -478,7 +478,7 @@ Die README nennt QueenIO, AssetRegistryTool, JsonAsAsset und u4pak. Das ist eine
 - Die Exportlogik erzeugt Fortnite-Cosmetics und eine Fortnite-`AssetRegistry.bin`, keine generischen UE-Assets.
 - Die Byte-Patches in `UeVersion.cs` sind an konkrete Cook-Versionen gebunden.
 
-**Was für ONYX STUDIO neu bewiesen werden muss:**
+**Was für OFMT neu bewiesen werden muss:**
 
 1. Ein FBX aus Blender lässt sich mit UE 4.23 über `AssetImportTask` und `FbxImportUI` importieren.
 2. Die Eigenschaftsnamen und Enums (`FBXImportType`, `FbxSkeletalMeshImportData`, `FbxAnimSequenceImportData`) sind in 4.23 vorhanden und verhalten sich wie erwartet.
@@ -486,13 +486,13 @@ Die README nennt QueenIO, AssetRegistryTool, JsonAsAsset und u4pak. Das ist eine
 4. Texturen erhalten die richtigen Einstellungen (`TC_Default`, `TC_Normalmap`, `TC_Masks`, sRGB).
 5. Der Import läuft ohne Fortnite-Klassen und ohne Epic-Templates.
 
-**Wichtig:** Es gibt in dieser Umgebung keine UE-4.23-Installation. Diese Punkte sind in Phase 2 mit einem echten 4.23-Projekt zu testen. Bis dahin darf ONYX STUDIO keine „getestete UE-4.23-Integration“ behaupten.
+**Wichtig:** Es gibt in dieser Umgebung keine UE-4.23-Installation. Diese Punkte sind in Phase 2 mit einem echten 4.23-Projekt zu testen. Bis dahin darf OFMT keine „getestete UE-4.23-Integration“ behaupten.
 
-**glTF/GLB:** Eine stabile, dokumentierte native glTF-Pipeline für UE 4.23 ist nicht belegt. ONYX STUDIO sollte glTF/GLB als **Eingabeformate** unterstützen, sie aber für den UE-Export nach FBX konvertieren. FBX ist der sichere, dokumentierte UE-4.23-Weg.
+**glTF/GLB:** Eine stabile, dokumentierte native glTF-Pipeline für UE 4.23 ist nicht belegt. OFMT sollte glTF/GLB als **Eingabeformate** unterstützen, sie aber für den UE-Export nach FBX konvertieren. FBX ist der sichere, dokumentierte UE-4.23-Weg.
 
 ### 5.3 Blender und Dateiformate
 
-| Format | Import in ONYX STUDIO | Export nach UE 4.23 | Bemerkung |
+| Format | Import in OFMT | Export nach UE 4.23 | Bemerkung |
 |---|---|---|---|
 | FBX | ja, über Assimp/Three.js | ja, über Blender | Hauptformat für Meshes und Animationen |
 | OBJ | ja | ja, statisch | Kein Skelett, keine Animation |
@@ -502,7 +502,7 @@ Die README nennt QueenIO, AssetRegistryTool, JsonAsAsset und u4pak. Das ist eine
 | TGA | ja | ja | 32-Bit-Alpha unterstützen |
 | JPG | ja | ja | Kein Alpha |
 | WAV | ja | ja | PCM, Kanäle und Samplerate prüfen |
-| PSK/PSA | optional | nur über Blender-Add-on | Nicht Kern von ONYX STUDIO, GPL-/Add-on-Abhängigkeit |
+| PSK/PSA | optional | nur über Blender-Add-on | Nicht Kern von OFMT, GPL-/Add-on-Abhängigkeit |
 | DDS | optional lesen | ja, wenn UE-kompatibel | Kanal-/Kompressionsprüfung nötig |
 
 **Blender-Strategie:**
@@ -510,10 +510,10 @@ Die README nennt QueenIO, AssetRegistryTool, JsonAsAsset und u4pak. Das ist eine
 - Blender ist ein externes Werkzeug, kein Bestandteil der App.
 - Keine Bündelung von Blender oder GPL-Add-ons.
 - Keine harte Abhängigkeit von BetterFBX. Blender 4.2 LTS+ und 5.x mit dem integrierten FBX-Exporter testen.
-- Der Nutzer kann BetterFBX optional selbst installieren; ONYX STUDIO erkennt es, verlangt es aber nicht.
+- Der Nutzer kann BetterFBX optional selbst installieren; OFMT erkennt es, verlangt es aber nicht.
 - PSK/PSA nur als optionales Zusatzformat, nicht als Pflichtpfad.
 
-**Skalierung und Achsen:** Blender, FBX und UE verwenden unterschiedliche Einheiten und Achsen. UFMT löst das mit `my_scale=0.01` im BetterFBX-Export. Für ONYX STUDIO muss die Skalierung pro Exportprofil getestet werden: 1 Blender-Meter = 100 UE-Zentimeter. Ein falscher Faktor ist ein häufiger Fehler und muss in der Vorschau und im Exportbericht geprüft werden.
+**Skalierung und Achsen:** Blender, FBX und UE verwenden unterschiedliche Einheiten und Achsen. UFMT löst das mit `my_scale=0.01` im BetterFBX-Export. Für OFMT muss die Skalierung pro Exportprofil getestet werden: 1 Blender-Meter = 100 UE-Zentimeter. Ein falscher Faktor ist ein häufiger Fehler und muss in der Vorschau und im Exportbericht geprüft werden.
 
 ### 5.4 UAssetAPI
 
@@ -523,23 +523,23 @@ Die README nennt QueenIO, AssetRegistryTool, JsonAsAsset und u4pak. Das ist eine
 | Lizenz | MIT, mit NOTICE für Apache-2.0-Anteile |
 | Unterstützte Engine-Versionen | ca. 4.13 bis 5.7 |
 | UE 4.23 | eigener Testfall im UAssetAPI-Testsatz |
-| Schreiben | möglich, aber nicht für ONYX STUDIO v1.0 nötig |
+| Schreiben | möglich, aber nicht für OFMT v1.0 nötig |
 | Risiko | niedrig, wenn nur lesend und mit eigenen Assets verwendet |
 
 **Empfehlung:** UAssetAPI optional und schreibgeschützt einsetzen, um eigene `.uasset`-Dateien im Asset Browser zu inspizieren. Keine `.uasset`-Erzeugung und keine Binary-Injection in v1.0. Der Export erfolgt über FBX/Texturen/JSON und den UE-Editor.
 
 ### 5.5 Weitere technische Hindernisse
 
-1. **Kein Echtzeit-Viewport in UFMT.** Die Vorschau ist ein Blender-Render. ONYX STUDIO braucht einen eigenen Viewport.
+1. **Kein Echtzeit-Viewport in UFMT.** Die Vorschau ist ein Blender-Render. OFMT braucht einen eigenen Viewport.
 2. **Skinned Meshes und Animationen.** FBX-Skelette, Bone-Mapping, Root Motion und Retargeting sind komplexer als statische Meshes. Der Prototyp muss skeletal Meshes und eine einfache Animation enthalten.
 3. **Materialexport.** UE-Materialgraphen lassen sich nicht zuverlässig als JSON serialisieren. Der sichere Weg ist ein dokumentiertes Material-JSON plus ein getesteter UE-4.23-Importskript für Material-Instanzen. Kein Versprechen eines vollautomatischen Materialgraph-Baus.
-4. **Projekterstellung.** Ein `.uproject` allein ist noch kein vollständiges UE-Projekt. ONYX STUDIO kann eine Projektbeschreibung und Ordnerstruktur anlegen; die vollständige Generierung muss gegen UE 4.23 getestet werden. Bis dahin ist „Projekt registrieren/öffnen“ der sichere Weg.
+4. **Projekterstellung.** Ein `.uproject` allein ist noch kein vollständiges UE-Projekt. OFMT kann eine Projektbeschreibung und Ordnerstruktur anlegen; die vollständige Generierung muss gegen UE 4.23 getestet werden. Bis dahin ist „Projekt registrieren/öffnen“ der sichere Weg.
 5. **Lange Pfade, Unicode, Dateisperren.** Windows-Explorer, Antivirus und UE halten Dateien teilweise offen. Exporte brauchen Retry, klare Fehlermeldungen und einen Staging-Ordner.
 6. **Kindprozesse.** Blender und UE müssen mit `ArgumentList`, Timeout, Log-Capture und `Kill(entireProcessTree: true)` gesteuert werden. UFMT macht das nicht.
 
 ---
 
-## 6. Abgleich mit dem ONYX-STUDIO-Brief
+## 6. Abgleich mit dem OFMT-Brief
 
 ### 6.1 Modulstatus
 
@@ -556,7 +556,7 @@ Die README nennt QueenIO, AssetRegistryTool, JsonAsAsset und u4pak. Das ist eine
 | Settings | Pfadfelder, keine Validierung | ca. 40 % |
 | Logs & Diagnostics | Konsole und Crash-Datei | ca. 10 % |
 
-**Gesamtbild:** Es gibt keine Seite, die die Onyx-Anforderungen erfüllt. Die Prozentwerte sind grobe Anteile an Ideen oder Einzelroutinen, kein wiederverwendbarer Produktumfang.
+**Gesamtbild:** Es gibt keine Seite, die die OFMT-Anforderungen erfüllt. Die Prozentwerte sind grobe Anteile an Ideen oder Einzelroutinen, kein wiederverwendbarer Produktumfang.
 
 ### 6.2 Anforderungsabgleich
 
@@ -574,7 +574,7 @@ Die README nennt QueenIO, AssetRegistryTool, JsonAsAsset und u4pak. Das ist eine
 | Hintergrundjobs, Abbruch, Fortschritt | teilweise | Async/await vorhanden, aber keine Queue/Abbruch |
 | Fehlerbehandlung, Logs | teilweise | Konsole, Crash-Datei; keine strukturierten Logs |
 | Tests | nein | Keine UFMT-Tests |
-| Dokumentation | teilweise | README für Fortnite-Workflow, keine Onyx-Dokumentation |
+| Dokumentation | teilweise | README für Fortnite-Workflow, keine OFMT-Dokumentation |
 
 ### 6.3 Was UFMT als Anschauungsmaterial liefert
 
@@ -587,7 +587,7 @@ UFMT zeigt, wie man:
 - Einstellungen in JSON speichert,
 - eine einfache WinUI-3-Navigation baut.
 
-Diese Muster sind nützlich, aber sie sind kein Produktcode für ONYX STUDIO. Sie werden neu und sauber implementiert.
+Diese Muster sind nützlich, aber sie sind kein Produktcode für OFMT. Sie werden neu und sauber implementiert.
 
 ---
 
@@ -619,7 +619,7 @@ Warum WinUI 3 und nicht Avalonia?
 | Mesh-Import | Assimp über Silk.NET.Assimp | MIT/BSD-3 | FBX, OBJ, glTF, GLB; Metadaten und Validierung |
 | 3D-Viewport | Three.js im WebView2 | MIT | FBX/OBJ/GLTF/GLB, Skelett, Animation, Wireframe, BBox |
 | Texturen | Magick.NET-Q8-AnyCPU | Apache-2.0 | PNG/TGA/JPG/DDS, Alpha, Kanäle, Thumbnails |
-| Materialien | Eigenes JSON-Schema `.onyxmat` | Eigen | Dokumentiert, versionierbar, UE-unabhängig |
+| Materialien | Eigenes JSON-Schema `.ofmtmat` | Eigen | Dokumentiert, versionierbar, UE-unabhängig |
 | UAsset-Metadaten | UAssetAPI (nur lesen) | MIT | Eigene `.uasset`-Inspektion, optional |
 | FBX-Export | Blender CLI (extern) | GPL-3.0 | Zuverlässiger FBX-Export ohne proprietäre SDK-Bindung |
 | UE-Import | UE 4.23 Python (extern) | Epic-EULA | Dokumentierter Editor-Weg, keine Binary-Injection |
@@ -641,27 +641,27 @@ Warum WinUI 3 und nicht Avalonia?
 ### 7.3 Projektstruktur
 
 ```text
-OnyxStudio.slnx
+OFMT.slnx
 src/
-  OnyxStudio.App/                 WinUI 3 Shell, Views, ViewModels, Designsystem
-  OnyxStudio.Core/                Domänenmodelle, Ergebnisse, Verträge
-  OnyxStudio.Assets/              Asset-Index, Suche, Thumbnails, Metadaten
-  OnyxStudio.Mesh/                Import, Analyse, Transformation, Batch
-  OnyxStudio.Textures/            Dekodieren, Konvertieren, Kanäle, Optimieren
-  OnyxStudio.Materials/           .onyxmat, Validierung, UE-Mapping
-  OnyxStudio.Animations/          Clips, Timeline, Skelettinformationen
-  OnyxStudio.Projects/            .uproject, UE-Versionen, Pfade, UEFN-Abgrenzung
-  OnyxStudio.Export/              Profile, Ordnerstruktur, Manifest, Berichte
-  OnyxStudio.Infrastructure/      Logging, Config, Jobs, Prozesse, Cache
-  OnyxStudio.Viewport/            WebView2-Host und lokale Three.js-Assets
+  Ofmt.App/                 WinUI 3 Shell, Views, ViewModels, Designsystem
+  Ofmt.Core/                Domänenmodelle, Ergebnisse, Verträge
+  Ofmt.Assets/              Asset-Index, Suche, Thumbnails, Metadaten
+  Ofmt.Mesh/                Import, Analyse, Transformation, Batch
+  Ofmt.Textures/            Dekodieren, Konvertieren, Kanäle, Optimieren
+  Ofmt.Materials/           .ofmtmat, Validierung, UE-Mapping
+  Ofmt.Animations/          Clips, Timeline, Skelettinformationen
+  Ofmt.Projects/            .uproject, UE-Versionen, Pfade, UEFN-Abgrenzung
+  Ofmt.Export/              Profile, Ordnerstruktur, Manifest, Berichte
+  Ofmt.Infrastructure/      Logging, Config, Jobs, Prozesse, Cache
+  Ofmt.Viewport/            WebView2-Host und lokale Three.js-Assets
 tests/
-  OnyxStudio.Core.Tests/
-  OnyxStudio.Assets.Tests/
-  OnyxStudio.Mesh.Tests/
-  OnyxStudio.Textures.Tests/
-  OnyxStudio.Materials.Tests/
-  OnyxStudio.Projects.Tests/
-  OnyxStudio.Export.Tests/
+  Ofmt.Core.Tests/
+  Ofmt.Assets.Tests/
+  Ofmt.Mesh.Tests/
+  Ofmt.Textures.Tests/
+  Ofmt.Materials.Tests/
+  Ofmt.Projects.Tests/
+  Ofmt.Export.Tests/
 assets/
   test/                         Eigene Testmodelle, Texturen, WAVs
 docs/
@@ -672,7 +672,7 @@ docs/
 
 **Regeln:**
 
-- `OnyxStudio.Core` referenziert keine UI, keine WinUI-Typen und keine Prozess-APIs.
+- `Ofmt.Core` referenziert keine UI, keine WinUI-Typen und keine Prozess-APIs.
 - Jedes Modul hat eine öffentliche Schnittstelle und eine interne Implementierung.
 - Blender und UE sind Adapter hinter `IBlenderRunner` und `IUnrealImporter`.
 - Die UI kennt nur ViewModels und Anwendungsdienste.
@@ -683,11 +683,11 @@ docs/
 
 | Projekt | Darf referenzieren | Darf nicht referenzieren |
 |---|---|---|
-| `OnyxStudio.App` | alle Fachmodule, `Infrastructure`, `Viewport` | nichts aus `Core`-Interna |
-| `OnyxStudio.Assets`, `Mesh`, `Textures`, `Materials`, `Animations`, `Projects`, `Export` | `Core`, `Infrastructure.Contracts` | `App`, WinUI, konkrete Prozess-/Dateisystem-Adapter |
-| `OnyxStudio.Infrastructure` | `Core` | `App`, ViewModels |
-| `OnyxStudio.Viewport` | `Core`, `Infrastructure.Contracts` | `App`, Fachmodule |
-| `OnyxStudio.Core` | nichts | alles andere |
+| `Ofmt.App` | alle Fachmodule, `Infrastructure`, `Viewport` | nichts aus `Core`-Interna |
+| `Ofmt.Assets`, `Mesh`, `Textures`, `Materials`, `Animations`, `Projects`, `Export` | `Core`, `Infrastructure.Contracts` | `App`, WinUI, konkrete Prozess-/Dateisystem-Adapter |
+| `Ofmt.Infrastructure` | `Core` | `App`, ViewModels |
+| `Ofmt.Viewport` | `Core`, `Infrastructure.Contracts` | `App`, Fachmodule |
+| `Ofmt.Core` | nichts | alles andere |
 
 Ein Architektur-Test prüft die Assembly-Referenzen. Damit kann `Core` nicht versehentlich WinUI, Blender oder UE-Typen aufnehmen.
 
@@ -756,7 +756,7 @@ SizeBytes, ModifiedUtc, ContentHash, Dimensions, TriangleCount, VertexCount
 ImportStatus (Unknown/Ready/Missing/Invalid), Favorite, Tags, LastPreviewUtc
 ```
 
-**Material `.onyxmat`**
+**Material `.ofmtmat`**
 
 ```json
 {
@@ -777,7 +777,7 @@ ImportStatus (Unknown/Ready/Missing/Invalid), Favorite, Tags, LastPreviewUtc
 
 ```text
 ExportId, CreatedUtc, ProfileName, ProjectPath, SourceAssets[], Outputs[]
-Warnings[], Errors[], ToolVersions{ Blender, UE, OnyxStudio }, ContentHashes{}
+Warnings[], Errors[], ToolVersions{ Blender, UE, Ofmt }, ContentHashes{}
 ```
 
 ### 7.6 Viewport
@@ -814,7 +814,7 @@ Die C#-Seite übergibt nur lokale Dateipfade und Einstellungen. Die WebView2-Sei
 | JS → C# | `error` | Code, Benutzermeldung, technische Details |
 | JS → C# | `selectionChanged` | optionales Unterobjekt |
 
-Es werden nur lokale `https://onyxstudio.local/...`-URLs geladen. Navigation, Pop-ups, Downloads und Remote-Ressourcen sind blockiert. Die WebView2-Seite hat keinen Netzwerkzugriff.
+Es werden nur lokale `https://ofmt.local/...`-URLs geladen. Navigation, Pop-ups, Downloads und Remote-Ressourcen sind blockiert. Die WebView2-Seite hat keinen Netzwerkzugriff.
 
 ### 7.7 Job- und Performance-Modell
 
@@ -822,7 +822,7 @@ Es werden nur lokale `https://onyxstudio.local/...`-URLs geladen. Navigation, Po
 - Ein Worker für Blender/UE (maximale Parallelität 1), mehrere Worker für CPU-Jobs.
 - Jeder Job hat `JobId`, `CancellationToken`, `IProgress<JobProgress>` und einen eigenen Temp-Ordner.
 - Abbruch tötet den gesamten Kindprozessbaum und räumt den Temp-Ordner auf.
-- Thumbnails werden in `%LocalAppData%\OnyxStudio\cache\thumbs` gespeichert.
+- Thumbnails werden in `%LocalAppData%\OFMT\cache\thumbs` gespeichert.
 - SQLite im WAL-Modus; Schreibzugriffe serialisiert.
 - Asset-Listen sind virtualisiert; Metadaten werden seitenweise geladen.
 - Große Dateien werden gestreamt, nicht vollständig in den Speicher geladen.
@@ -831,7 +831,7 @@ Es werden nur lokale `https://onyxstudio.local/...`-URLs geladen. Navigation, Po
 
 ### 7.8 Fehler- und Logging-Modell
 
-- Serilog-Rolling-Datei: `%LocalAppData%\OnyxStudio\logs\onyxstudio-YYYYMMDD.log`, 14 Tage, 10 MB pro Datei.
+- Serilog-Rolling-Datei: `%LocalAppData%\OFMT\logs\ofmt-YYYYMMDD.log`, 14 Tage, 10 MB pro Datei.
 - UI-Log-Ansicht mit Filter nach Level, Modul und JobId.
 - Jeder Job hat eine CorrelationId; Blender-/UE-Ausgaben werden mit dieser ID geloggt.
 - Benutzermeldungen sind kurz und konkret; technische Details stehen im Log und im Exportbericht.
@@ -921,7 +921,7 @@ Es werden nur lokale `https://onyxstudio.local/...`-URLs geladen. Navigation, Po
 
 ### 8.4 Release-Kriterien für v1.0.0
 
-Die Release-Kriterien aus dem Brief bleiben unverändert. Zusätzlich für ONYX STUDIO:
+Die Release-Kriterien aus dem Brief bleiben unverändert. Zusätzlich für OFMT:
 
 - Alle zehn Seiten sind funktional, nicht leer.
 - Jede Seite hat einen getesteten Happy Path und mindestens einen Fehlerpfad.
@@ -938,7 +938,7 @@ Die Release-Kriterien aus dem Brief bleiben unverändert. Zusätzlich für ONYX 
 
 ### 9.1 Anpassung des Phasenplans
 
-Der Brief nennt elf Phasen. Für ONYX STUDIO ist die Reihenfolge sinnvoll, aber Phase 2 muss zuerst die drei größten Risiken beweisen:
+Der Brief nennt elf Phasen. Für OFMT ist die Reihenfolge sinnvoll, aber Phase 2 muss zuerst die drei größten Risiken beweisen:
 
 1. UE-4.23-Import via Python,
 2. Blender-FBX-Export mit korrekter Skalierung,
@@ -952,7 +952,7 @@ Erst danach lohnt sich der Ausbau aller Module. Sonst entstehen viele schöne Se
 
 **Aufgaben:**
 
-1. `OnyxStudio.slnx` mit den Modulen aus Abschnitt 7.3 anlegen.
+1. `OFMT.slnx` mit den Modulen aus Abschnitt 7.3 anlegen.
 2. WinUI-3-Shell mit den zehn Navigationspunkten bauen. Jede Seite zeigt ihren echten Status; keine fake-fertigen Buttons.
 3. Dark-Designsystem: Farb-Tokens, Typografie, Abstände, Fokusrahmen, Icons.
 4. Serilog, Konfiguration, DI, Job-Queue und Fehlergrenze.
@@ -979,7 +979,7 @@ Erst danach lohnt sich der Ausbau aller Module. Sonst entstehen viele schöne Se
 | 3 – Asset Browser | Index, Suche, Filter, Thumbnails, Favoriten, Drag-and-drop | SQLite, Magick.NET, Viewport |
 | 4 – Mesh Studio | Viewport, Transformationen, Normalen/UV, statisch/skeletal, Batch | Assimp, Three.js, Blender |
 | 5 – Texture Studio | Konvertierung, Kanäle, Alpha, Optimierung, Batch | Magick.NET |
-| 6 – Material Studio | `.onyxmat`, PBR-Parameter, Vorschau, UE-Export | Viewport, UE-4.23-Spike |
+| 6 – Material Studio | `.ofmtmat`, PBR-Parameter, Vorschau, UE-Export | Viewport, UE-4.23-Spike |
 | 7 – Animation Studio | FBX-Clips, Timeline, Skelett, Export | Assimp, Three.js, Blender |
 | 8 – Project Manager | `.uproject`, UE-Version, UEFN-Abgrenzung, Status | keine |
 | 9 – Export Center | Profile, Ordnerstruktur, Manifest, Berichte | Phase 3–7, UE-4.23-Spike |
@@ -1039,7 +1039,7 @@ Diese Funktionen wurden nur gelesen, nicht ausgeführt. Die README beschreibt si
 
 ### 10.3 Rechtliche offene Punkte
 
-- Die genaue Lizenz der gebündelten `PhysicsImporter`-ZIPs wurde nicht geprüft. Sie werden für ONYX STUDIO nicht benötigt.
+- Die genaue Lizenz der gebündelten `PhysicsImporter`-ZIPs wurde nicht geprüft. Sie werden für OFMT nicht benötigt.
 - Die Herkunft einzelner Fortnite-Assets ist nicht dokumentiert. Sie werden nicht übernommen.
 - Die Marken- und Font-Lizenzen von Burbank wurden nicht im Detail geprüft. Die Fonts werden nicht übernommen.
 - Für den Release ist eine juristische Prüfung der eigenen Lizenz, der Drittlizenzen und der Markennutzung erforderlich.
@@ -1122,7 +1122,7 @@ UFMT/Assets/PythonScripts/UE_Import_Skin.py  9bd7020817226e130bf8ec368d76d345bdc
 | `UFMT/Blender/FbxConverter.cs` | PSK/PSA → FBX |
 | `UFMT/Blender/BlenderPreviewRenderer.cs` | Blender-Preview |
 | `UFMT/AssetRegistry/AssetRegistryHelper.cs` | AssetRegistry-Injection (nicht übernehmen) |
-| `UFMT/u4Pak/u4Pak.cs` | Pak-v3-Port (nicht für Onyx nötig) |
+| `UFMT/u4Pak/u4Pak.cs` | Pak-v3-Port (nicht für OFMT nötig) |
 | `UAssetAPI/UAssetAPI/UAssetAPI.csproj` | UAssetAPI 1.1.1, net8.0 |
 | `UAssetAPI/UAssetAPI.Tests/AssetUnitTests.cs` | 4.23-Testfälle |
 | `UAssetAPI/NOTICE.md` | Apache-2.0-Anteile |
@@ -1150,7 +1150,7 @@ UFMT/Assets/PythonScripts/UE_Import_Skin.py  9bd7020817226e130bf8ec368d76d345bdc
 
 ## Anhang D: Entscheidungsvorlage für Phase 2
 
-**Frage 1:** Soll ONYX STUDIO auf WinUI 3 + WebView2/Three.js oder auf Avalonia + OpenGL setzen?
+**Frage 1:** Soll OFMT auf WinUI 3 + WebView2/Three.js oder auf Avalonia + OpenGL setzen?
 
 **Empfehlung:** WinUI 3 + WebView2/Three.js. Grund: vorhandene C#/WinUI-Erfahrung, natives Windows-Verhalten, schneller professioneller Viewport. Fallback nach dem Prototyp, falls Performance oder Offline-Verhalten nicht reichen.
 

@@ -8,8 +8,8 @@ the source code under copyright law.
 The SQLite source code was originally created by D. Richard Hipp. The project
 and its documentation are available at https://www.sqlite.org/.
 
-The native SQLite library used by Onyx Studio is bundled through the
+The native SQLite library used by OFMT is bundled through the
 SQLitePCLRaw.lib.e_sqlite3 NuGet package. SQLite is used only for the local
-asset catalog. No SQLite source code is modified by Onyx Studio.
+asset catalog. No SQLite source code is modified by OFMT.
 
 Official notice: https://www.sqlite.org/copyright.html

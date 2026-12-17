@@ -1,7 +1,7 @@
 # UAsset Workbench – Funktionen, Typen und Grenzen
 
 **Stand:** 16.12.2026  
-**Gilt für:** Onyx Studio App (Tab **UASSET**), CLI (`asset …`) und den engine-unabhängigen Selbsttest (`selftest`).
+**Gilt für:** OFMT App (Tab **UASSET**), CLI (`asset …`) und den engine-unabhängigen Selbsttest (`selftest`).
 
 Dieses Dokument beschreibt, was die UAsset Workbench kann, welche UAssetGUI-Funktionen nachgezogen wurden und wo bewusst Grenzen bleiben. Alles Genannte ist ohne Windows-Build, echte Engine und echte Fortnite-Assets getestet (Linux: Unit-/Integrationstests, CLI-Selbsttest, App-Stub-Kompilierung, Quell-Asserts). Was nur auf Windows/Unreal/14.60 endgültig geprüft werden kann, steht am Ende.
 
@@ -24,7 +24,7 @@ Die Workbench liest und schreibt `.uasset`/`.uexp`-Dateien über UAssetAPI. Sie 
 
 ---
 
-## 2. UAssetGUI-Funktionen in Onyx Studio
+## 2. UAssetGUI-Funktionen in OFMT
 
 ### 2.1 Replace all references
 
@@ -45,7 +45,7 @@ Ersetzt **alle `FName`-Einträge** im geladenen Asset, nicht nur die sichtbaren 
 
 Map-Properties mit Structs brauchen bei Assets ohne Schema manchmal einen Hinweis, welcher Struct-Typ in Key und Value steckt. Das Format ist `MapPropertyName=KeyStruct:ValueStruct`; ein leerer Teil bedeutet „Standard/kein Override“ (z. B. `Ids=:LinearColor` oder `Flags=Guid:`). Die Overrides werden vor `UAsset.Read` gesetzt, damit UAssetAPI die Map von Anfang an richtig liest. Formatfehler nennen das erwartete Muster und das betroffene Feld.
 
-Die Einträge werden in `%LOCALAPPDATA%\OnyxStudio\settings.json` gespeichert (Schlüssel normalisiert, z. B. `Ids = " : LinearColor "` → `:LinearColor`).
+Die Einträge werden in `%LOCALAPPDATA%\OFMT\settings.json` gespeichert (Schlüssel normalisiert, z. B. `Ids = " : LinearColor "` → `:LinearColor`).
 
 ### 2.3 Zwischenablage zwischen Assets
 
@@ -84,7 +84,7 @@ Getestet mit einer minimalen gültigen `.usmap` (v0, keine Einträge): Kopie, In
 
 ### 2.6 C#-Skripte
 
-UAssetGUI kann C#-Skripte über Roslyn ausführen. Onyx Studio hat das **nicht** nachgebaut: Eine Roslyn-Abhängigkeit und das Ausführen beliebigen fremden Codes im App-Prozess wären ein Sicherheits- und Wartungsrisiko und passen nicht zum lokalen, eng geführten Workbench-Modell. Für Automatisierung gibt es die eigene CLI (`asset …`) und JSON-Export/Import. Das ist eine bewusste Entscheidung, kein fehlender Platzhalter.
+UAssetGUI kann C#-Skripte über Roslyn ausführen. OFMT hat das **nicht** nachgebaut: Eine Roslyn-Abhängigkeit und das Ausführen beliebigen fremden Codes im App-Prozess wären ein Sicherheits- und Wartungsrisiko und passen nicht zum lokalen, eng geführten Workbench-Modell. Für Automatisierung gibt es die eigene CLI (`asset …`) und JSON-Export/Import. Das ist eine bewusste Entscheidung, kein fehlender Platzhalter.
 
 ### 2.7 `.umap`
 
@@ -125,7 +125,7 @@ Der Workbench-Kern (`UAssetWorkbench`) delegiert reine Aufgaben an eigene Dienst
 - `UAssetPropertyTypeCatalog`: zentrale Typ-Tabelle (27 Kinds, Aliase, PropertyType-Namen, numerisch ja/nein, Struct-Pflicht, Schema-Unterstützung, Standardwerte, Beschreibungen). Workbench, CLI und UI lesen aus dieser Tabelle statt aus Kopien.
 - `UAssetClipboardCodec`: Clipboard-JSON und Map-Override-Parsing/-Formatierung/-Anwendung.
 - `UAssetDataTableTools`, `UAssetDiffService`, `UsmapTools`, `UAssetOpenGuard`: DataTable-Massenbearbeitung, Diff/Batch, `.usmap`-Analyse und Sicherheitsprüfungen.
-- `OnyxStudio.AppLogic`: plattformunabhängige, testbare UI-Logik (`UAssetExpansionMemory`, `UAssetUndoHistory<T>`, `UAssetSelectionLogic`, `UAssetTreeFilter`, `UAssetRefreshCoordinator`). Das ViewModel enthält nur noch WinUI-Bindings und ruft diese Klassen auf; alle Aktualisierungen laufen über einen gemeinsamen Refresh-Pfad (`RefreshFromPlan` mit den Plänen aus `UAssetRefreshCoordinator`).
+- `Ofmt.AppLogic`: plattformunabhängige, testbare UI-Logik (`UAssetExpansionMemory`, `UAssetUndoHistory<T>`, `UAssetSelectionLogic`, `UAssetTreeFilter`, `UAssetRefreshCoordinator`). Das ViewModel enthält nur noch WinUI-Bindings und ruft diese Klassen auf; alle Aktualisierungen laufen über einen gemeinsamen Refresh-Pfad (`RefreshFromPlan` mit den Plänen aus `UAssetRefreshCoordinator`).
 
 ---
 
@@ -172,7 +172,7 @@ Zusätzlich bearbeitbar: **StringTableEntry-Text** (`TableId::Key`), **SoftObjec
 
 ```powershell
 # Baum mit Filter, ohne read-only Zeilen:
-dotnet src/OnyxStudio.Cli/bin/Release/net10.0-windows/OnyxStudio.Cli.dll asset tree <datei.uasset> --export 0 --filter Dmg --hide-readonly
+dotnet src/Ofmt.Cli/bin/Release/net10.0-windows/ofmt.dll asset tree <datei.uasset> --export 0 --filter Dmg --hide-readonly
 
 # Alle Referenzen ersetzen:
 ... asset replace-references <quelle.uasset> OldName NewName --out <kopie.uasset>
@@ -218,7 +218,7 @@ dotnet src/OnyxStudio.Cli/bin/Release/net10.0-windows/OnyxStudio.Cli.dll asset t
 
 **Getestet (Linux):**
 
-- `OnyxStudio.Tests`: **245 bestanden, 7 Fehler, 252 gesamt**. Die 7 Fehler sind die bekannten Linux-Umgebungsfehler (fehlende `libassimp.so`/Blender/`cmd.exe`: `AssetImportTests`, `AssimpFbxImportTests`, `ProcessRunnerTests`, `PipelineAnalysisTests`), unabhängig von Runde 8 und unverändert gegenüber Runde 7. Alle Workbench-, Runde-7- und Runde-8-Tests bestehen.
+- `Ofmt.Tests`: **245 bestanden, 7 Fehler, 252 gesamt**. Die 7 Fehler sind die bekannten Linux-Umgebungsfehler (fehlende `libassimp.so`/Blender/`cmd.exe`: `AssetImportTests`, `AssimpFbxImportTests`, `ProcessRunnerTests`, `PipelineAnalysisTests`), unabhängig von Runde 8 und unverändert gegenüber Runde 7. Alle Workbench-, Runde-7- und Runde-8-Tests bestehen.
 - Neue Runde-8-Testklassen: `DataTableToolsTests` (7), `DiffBatchTests` (4), `UiLogicTests` (34), `HardeningTests` (11 inkl. deterministischem 150er-Fuzz), `PerformanceTests` (2: 1.000/5.000 Zeilen × 13 Spalten), `RealisticFixtureTests` (4), `PropertyTypeCatalogTests` (6), `UsmapToolsTests` (7), `UndoDeltaTests` (2), `Round8Tests` (Quell-/Doku-/Preview-Verdrahtung); bestehende `Round7Tests` (12) unverändert grün.
 - CLI-Selbsttest `selftest`: **16/16** Checks (Engine-Versionen, Settings/Overrides, DataTable-Anlage, Undo/Redo, Replace, Clipboard-Copy, neue Typen, Save/Read-back, Cross-Asset-Paste, CSV/JSON-Export+Validierung, DataTable-Massenänderungen/Import, Diff+Batch-Replace, `.usmap`-Vergleich/-Prüfung, Usmap-Patch, In-place-Backup, Fehlermeldungen inkl. Guard-Ablehnung abgeschnittener Dateien).
 - CLI-Release-Build und App-Stub-Kompilierung (WinUI-Referenzen, XAML-Namen, Code-Behind, AppLogic-Referenz) ohne Fehler; XAML-XML-Wohlgeformtheit geprüft.

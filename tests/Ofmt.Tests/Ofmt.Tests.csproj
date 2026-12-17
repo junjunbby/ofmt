@@ -1,0 +1,34 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+    <Platforms>x64</Platforms>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />
+    <PackageReference Include="xunit" Version="2.9.3" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="3.1.4">
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+      <PrivateAssets>all</PrivateAssets>
+    </PackageReference>
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Ofmt.Core\Ofmt.Core.csproj" />
+    <ProjectReference Include="..\..\src\Ofmt.Assets\Ofmt.Assets.csproj" />
+    <ProjectReference Include="..\..\src\Ofmt.Mesh\Ofmt.Mesh.csproj" />
+    <ProjectReference Include="..\..\src\Ofmt.Textures\Ofmt.Textures.csproj" />
+    <ProjectReference Include="..\..\src\Ofmt.Infrastructure\Ofmt.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\src\Ofmt.Pipeline\Ofmt.Pipeline.csproj" />
+    <ProjectReference Include="..\..\src\Ofmt.Weapons\Ofmt.Weapons.csproj" />
+    <ProjectReference Include="..\..\src\Ofmt.Runtime\Ofmt.Runtime.csproj" />
+    <ProjectReference Include="..\..\src\Ofmt.AppLogic\Ofmt.AppLogic.csproj" />
+    <ProjectReference Include="..\..\tools\Ofmt.WeaponFixtureGenerator\Ofmt.WeaponFixtureGenerator.csproj" />
+  </ItemGroup>
+
+</Project>

@@ -1,5 +1,5 @@
 param(
-    [string]$App = 'src/OnyxStudio.App/bin/x64/Release/net10.0-windows10.0.19041.0/win-x64/OnyxStudio.App.exe',
+    [string]$App = 'src/Ofmt.App/bin/x64/Release/net10.0-windows10.0.19041.0/win-x64/ofmt.exe',
     [string]$Catalog = 'artifacts/phase3/smoke/catalog.db',
     [string]$Thumbs = 'artifacts/phase3/smoke/thumbs',
     [string]$Out = 'artifacts/phase3/ui_preview/result.json',
@@ -107,7 +107,7 @@ if (-not (Test-Path -LiteralPath $catalogPath)) {
     throw "The preview test needs the smoke catalog: $catalogPath"
 }
 
-Get-Process OnyxStudio.App -ErrorAction SilentlyContinue | Stop-Process -Force
+Get-Process ofmt -ErrorAction SilentlyContinue | Stop-Process -Force
 Get-Process PickerHost -ErrorAction SilentlyContinue | Stop-Process -Force
 Start-Sleep -Milliseconds 500
 
@@ -136,7 +136,7 @@ try {
             $root = Get-AppRoot $process.Id
         }
     }
-    if (-not $root) { throw 'The Onyx Studio window did not appear.' }
+    if (-not $root) { throw 'The OFMT window did not appear.' }
     $result.appStarted = $true
 
     $deadline = (Get-Date).AddSeconds(30)

@@ -1,4 +1,4 @@
-# Onyx Studio – Phase 3: Professional Asset Browser
+# OFMT – Phase 3: Professional Asset Browser
 
 **Version:** 0.3.0  
 **Datum:** 12.12.2026  
@@ -10,7 +10,7 @@
 
 ## 0. Kurzfassung
 
-Phase 3 ergänzt Onyx Studio um einen lokalen Asset Browser für Static Meshes und Texturen. Der Browser verwaltet eigene Dateien in einer SQLite-Datenbank, erzeugt einheitliche Vorschaubilder, durchsucht und filtert die Sammlung und zeigt Modelle im vorhandenen Three.js-Viewport.
+Phase 3 ergänzt OFMT um einen lokalen Asset Browser für Static Meshes und Texturen. Der Browser verwaltet eigene Dateien in einer SQLite-Datenbank, erzeugt einheitliche Vorschaubilder, durchsucht und filtert die Sammlung und zeigt Modelle im vorhandenen Three.js-Viewport.
 
 Nachgewiesen:
 
@@ -151,12 +151,12 @@ Skeletal Meshes, Skinning und Animationen bleiben außerhalb des Umfangs.
 
 | Projekt | Aufgabe |
 |---|---|
-| `OnyxStudio.Core` | Domänenmodelle `AssetRecord`, `AssetKind`, `AssetStatus`, `AssetQuery`, `AssetPage`, `ProjectRecord`, `ProjectRoot`, `ImportRun`, `AssetMetadata`, Importoptionen und -fortschritt |
-| `OnyxStudio.Assets` | SQLite-Katalog, Importdienst, Thumbnail-Cache, Textur-Thumbnails, Pfad- und Formatschutz |
-| `OnyxStudio.Mesh` | Mesh-Import über den eigenen OBJ-Parser und AssimpNetter für FBX/glTF/GLB |
-| `OnyxStudio.Textures` | Texturprüfung und PNG-Export über Magick.NET |
-| `OnyxStudio.App` | WinUI-3-Oberfläche, ViewModel, nativer Picker, Drag-and-drop, Viewport und Inspector |
-| `OnyxStudio.Tests` | Unit- und Integrationstests für Katalog, Import, Thumbnails, Persistenz und große Sammlungen |
+| `Ofmt.Core` | Domänenmodelle `AssetRecord`, `AssetKind`, `AssetStatus`, `AssetQuery`, `AssetPage`, `ProjectRecord`, `ProjectRoot`, `ImportRun`, `AssetMetadata`, Importoptionen und -fortschritt |
+| `Ofmt.Assets` | SQLite-Katalog, Importdienst, Thumbnail-Cache, Textur-Thumbnails, Pfad- und Formatschutz |
+| `Ofmt.Mesh` | Mesh-Import über den eigenen OBJ-Parser und AssimpNetter für FBX/glTF/GLB |
+| `Ofmt.Textures` | Texturprüfung und PNG-Export über Magick.NET |
+| `Ofmt.App` | WinUI-3-Oberfläche, ViewModel, nativer Picker, Drag-and-drop, Viewport und Inspector |
+| `Ofmt.Tests` | Unit- und Integrationstests für Katalog, Import, Thumbnails, Persistenz und große Sammlungen |
 
 Neue zentrale Typen:
 
@@ -344,9 +344,9 @@ Hinweise:
 
 | Nachweis | Datei |
 |---|---|
-| Import OBJ + PNG + TGA + JPG | `tests/OnyxStudio.Tests/AssetImportTests.cs` |
-| Import glTF 2.0 + GLB | `tests/OnyxStudio.Tests/AssetImportTests.cs` |
-| Import FBX | `tests/OnyxStudio.Tests/AssetImportTests.cs`, `AssimpFbxImportTests.cs` |
+| Import OBJ + PNG + TGA + JPG | `tests/Ofmt.Tests/AssetImportTests.cs` |
+| Import glTF 2.0 + GLB | `tests/Ofmt.Tests/AssetImportTests.cs` |
+| Import FBX | `tests/Ofmt.Tests/AssetImportTests.cs`, `AssimpFbxImportTests.cs` |
 | Interaktive Vorschau OBJ/FBX/glTF/GLB | `artifacts/phase3/ui_preview/result.json` |
 | Thumbnails für alle Formate | `artifacts/phase3/smoke/result.json` |
 
@@ -578,7 +578,7 @@ Nicht gemessen wurden:
 | NU1903 / CVE-2025-6965 | verwundbare native SQLite-Version | explizite Referenz `SQLitePCLRaw.lib.e_sqlite3` 2.1.14 | Build 0 Warnungen |
 | Nativer Dialog im Test nicht gefunden | Dialog hing im UIA-Baum unter der App, nicht unter `PickerHost` | Suche im App-Baum, `#32770` und Titel `Open` | Picker-Test |
 | Nicht-ASCII-Regex im Test | PowerShell-Encoding interpretierte `·` falsch | Trenner mit `.*` überbrückt | Picker-Test |
-| Kachel hieß `OnyxStudio.App.ViewModels.AssetTile` | kein `ToString`-Override | `AssetTile.ToString()` liefert den Dateinamen | UI-Test und Accessibility |
+| Kachel hieß `Ofmt.App.ViewModels.AssetTile` | kein `ToString`-Override | `AssetTile.ToString()` liefert den Dateinamen | UI-Test und Accessibility |
 | Ordnerimport-Test fehlte | Ordnerlogik war nur indirekt geprüft | `ImportsSupportedFilesFromFolderRecursively` | 54 Tests |
 | Favoritenansicht behielt die Kachel nach dem Entfernen | Ansicht wurde nach dem Toggle nicht neu geladen | `ToggleFavoriteAsync` lädt die Favoritenansicht neu | UI-Browser-Test |
 | Projektansicht versteckte unzugeordnete Assets | jede Abfrage filterte auf `CurrentProject` | „Alle Assets“ katalogweit, eigene Ansicht „Projekt-Assets“ | Projekt-UI-Test |
@@ -599,7 +599,7 @@ Nicht gemessen wurden:
 - Ein Import außerhalb des Katalogs kann nicht mehr vor der Initialisierung laufen.
 - Das Entfernen eines Projektordners löscht keine Assets; es entfernt nur die Ordnerwurzel.
 - Das Schließen eines Projekts behält Katalog, Projektzuordnungen und Favoriten.
-- Fehler werden im Aktivitätsprotokoll und in der Logdatei unter `%LOCALAPPDATA%\OnyxStudio\logs\` gespeichert.
+- Fehler werden im Aktivitätsprotokoll und in der Logdatei unter `%LOCALAPPDATA%\OFMT\logs\` gespeichert.
 
 ---
 
@@ -696,8 +696,8 @@ Phase 4 sollte erst beginnen, wenn:
 ## Anhang B: Reproduktion
 
 ```text
-dotnet build OnyxStudio.slnx -c Release -p:Platform=x64
-dotnet test tests/OnyxStudio.Tests/OnyxStudio.Tests.csproj -c Release -p:Platform=x64
+dotnet build OFMT.slnx -c Release -p:Platform=x64
+dotnet test tests/Ofmt.Tests/Ofmt.Tests.csproj -c Release -p:Platform=x64
 ```
 
 UI-Tests:

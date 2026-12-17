@@ -6,13 +6,13 @@ $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName UIAutomationClient
 Add-Type -AssemblyName UIAutomationTypes
 
-$appProcess = Get-Process OnyxStudio.App | Sort-Object StartTime -Descending | Select-Object -First 1
+$appProcess = Get-Process ofmt | Sort-Object StartTime -Descending | Select-Object -First 1
 $appRoot = [System.Windows.Automation.AutomationElement]::RootElement.FindFirst(
     [System.Windows.Automation.TreeScope]::Children,
     [System.Windows.Automation.PropertyCondition]::new(
         [System.Windows.Automation.AutomationElement]::ProcessIdProperty,
         $appProcess.Id))
-if (-not $appRoot) { throw 'The Onyx Studio window was not found.' }
+if (-not $appRoot) { throw 'The OFMT window was not found.' }
 
 $walker = [System.Windows.Automation.TreeWalker]::RawViewWalker
 function Find-Raw($element, [scriptblock]$predicate) {

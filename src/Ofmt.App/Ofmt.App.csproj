@@ -1,0 +1,48 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows10.0.19041.0</TargetFramework>
+    <TargetPlatformMinVersion>10.0.17763.0</TargetPlatformMinVersion>
+    <RootNamespace>Ofmt.App</RootNamespace>
+    <AssemblyName>ofmt</AssemblyName>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <Platforms>x64</Platforms>
+    <PlatformTarget>x64</PlatformTarget>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <WindowsPackageType>None</WindowsPackageType>
+    <WindowsAppSDKSelfContained>true</WindowsAppSDKSelfContained>
+    <UseWinUI>true</UseWinUI>
+    <EnableMsixTooling>false</EnableMsixTooling>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <LangVersion>latest</LangVersion>
+    <PublishReadyToRun>false</PublishReadyToRun>
+    <PublishTrimmed>false</PublishTrimmed>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.3719.77" />
+    <PackageReference Include="Microsoft.WindowsAppSDK" Version="2.0.1" />
+    <PackageReference Include="Microsoft.Windows.SDK.BuildTools" Version="10.0.28000.1839" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Ofmt.Core\Ofmt.Core.csproj" />
+    <ProjectReference Include="..\Ofmt.Assets\Ofmt.Assets.csproj" />
+    <ProjectReference Include="..\Ofmt.Mesh\Ofmt.Mesh.csproj" />
+    <ProjectReference Include="..\Ofmt.Textures\Ofmt.Textures.csproj" />
+    <ProjectReference Include="..\Ofmt.Infrastructure\Ofmt.Infrastructure.csproj" />
+    <ProjectReference Include="..\Ofmt.Pipeline\Ofmt.Pipeline.csproj" />
+    <ProjectReference Include="..\Ofmt.Weapons\Ofmt.Weapons.csproj" />
+    <ProjectReference Include="..\Ofmt.Runtime\Ofmt.Runtime.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Content Include="Viewport\**\*">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+      <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
+    </Content>
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Ofmt.AppLogic\Ofmt.AppLogic.csproj" />
+  </ItemGroup>
+</Project>

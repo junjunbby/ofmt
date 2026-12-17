@@ -1,9 +1,9 @@
-# Tutorial-Analyse und UAssetGUI-Workflow in Onyx Studio
+# Tutorial-Analyse und UAssetGUI-Workflow in OFMT
 
 **Stand:** 16.12.2026  
 **Video:** „How to Make Custom Weapons for OG Fortnite“ – ByZNexus (ByZNs), 14.12.2025  
 **Quelle:** https://www.youtube.com/watch?v=byJg13-DAbc  
-**Zweck:** Den Ablauf des Tutorials als Schritt-für-Schritt-Doku festhalten, jeden Schritt ehrlich als „Onyx Studio kann das schon“ oder „kann das noch nicht“ markieren und die UAssetGUI-Funktionen in Onyx Studio einordnen.
+**Zweck:** Den Ablauf des Tutorials als Schritt-für-Schritt-Doku festhalten, jeden Schritt ehrlich als „OFMT kann das schon“ oder „kann das noch nicht“ markieren und die UAssetGUI-Funktionen in OFMT einordnen.
 
 ---
 
@@ -36,15 +36,15 @@ Es liegen daher **keine gesprochenen Worte und keine Zeitstempel** aus dem Video
 
 ## 1. Rekonstruierter Standard-Ablauf (Schritt für Schritt)
 
-**Kennzeichnung:** Jeder Schritt nennt Werkzeug, Datei, Aktion, Ergebnis und den Stand von Onyx Studio. „Onyx kann das schon“ heißt: in Onyx Studio vorhanden und getestet (soweit die Linux-Umgebung Tests erlaubt). „Onyx kann das noch nicht“ heißt: bleibt externes Werkzeug oder fehlt bewusst.
+**Kennzeichnung:** Jeder Schritt nennt Werkzeug, Datei, Aktion, Ergebnis und den Stand von OFMT. „OFMT kann das schon“ heißt: in OFMT vorhanden und getestet (soweit die Linux-Umgebung Tests erlaubt). „OFMT kann das noch nicht“ heißt: bleibt externes Werkzeug oder fehlt bewusst.
 
 ### Schritt 1 – Passende Fortnite-Version bereitstellen
 - **Werkzeug:** Browser / GitHub.
-- **Quelle:** Fortnite-Builds laut Beschreibung: `https://github.com/ByZNexus/Fortnite-Versions` (der Nutzer muss die Builds selbst herunterladen; Onyx Studio lädt keine Spieldateien).
+- **Quelle:** Fortnite-Builds laut Beschreibung: `https://github.com/ByZNexus/Fortnite-Versions` (der Nutzer muss die Builds selbst herunterladen; OFMT lädt keine Spieldateien).
 - **Datei:** Build-Ordner mit den `.pak`-Dateien (OG-/Chapter-2-Zeitstand passend zum Ziel, in der Regel UE 4.26).
 - **Aktion:** Passende Version wählen und lokal entpacken/ablegen. Keine Epic-Downloads, keine Umgehung von Schutzmaßnahmen; nur rechtmäßig eigene/bereitgestellte Dateien verwenden.
 - **Ergebnis:** Lokaler Build-Ordner als Eingabe für FModel.
-- **Onyx Studio:** **kann das noch nicht** – Onyx lädt keine Builds herunter. Onyx kann einen vorhandenen Build-Ordner bzw. exportierte Dateien lesen, pakken und deployen.
+- **OFMT:** **kann das noch nicht** – OFMT lädt keine Builds herunter. OFMT kann einen vorhandenen Build-Ordner bzw. exportierte Dateien lesen, pakken und deployen.
 
 ### Schritt 2 – AES-Keys einrichten
 - **Werkzeug:** Browser / GitHub, FModel-Einstellungen.
@@ -52,7 +52,7 @@ Es liegen daher **keine gesprochenen Worte und keine Zeitstempel** aus dem Video
 - **Datei:** Key-Datei bzw. Key-Eintrag für die gewählte Fortnite-Version.
 - **Aktion:** Key in FModel unter Settings eintragen (bzw. die passende Key-Datei importieren), damit verschlüsselte Assets gelesen werden können.
 - **Ergebnis:** FModel kann die Pak-Inhalte des Builds lesen.
-- **Onyx Studio:** **kann das noch nicht** – keine Key-Verwaltung, keine Entschlüsselung. Onyx arbeitet ausschließlich mit bereits lesbaren exportierten `.uasset/.uexp`-Dateien.
+- **OFMT:** **kann das noch nicht** – keine Key-Verwaltung, keine Entschlüsselung. OFMT arbeitet ausschließlich mit bereits lesbaren exportierten `.uasset/.uexp`-Dateien.
 
 ### Schritt 3 – Ziel-Assets mit FModel exportieren
 - **Werkzeug:** FModel (`https://github.com/4sval/FModel`).
@@ -61,97 +61,97 @@ Es liegen daher **keine gesprochenen Worte und keine Zeitstempel** aus dem Video
   - verknüpfte DataTable mit den Item-/Waffenwerten, z. B. `AthenaItems.uasset` (Tabellenname kann je nach Version abweichen).
 - **Aktion:** In FModel durch den Pak-Baum zu `FortniteGame/Content/Items/...` navigieren, Asset markieren, Export (Save/Export Raw Data bzw. Asset-Export) in einen lokalen Ordner. Darauf achten, dass `.uasset` und zugehörige `.uexp` gemeinsam exportiert werden (Split-Export).
 - **Ergebnis:** Lokaler Exportordner mit `.uasset` (+ `.uexp`) für WID und DataTable.
-- **Onyx Studio:** **teilweise schon / teilweise noch nicht:**
+- **OFMT:** **teilweise schon / teilweise noch nicht:**
   - **kann das schon:** Exportordner scannen, WID und DataTable erkennen, Items lesen und im Item Studio anzeigen (`SCAN FOLDER`, `items scan`).
-  - **kann das noch nicht:** Builds entschlüsseln und Assets aus Pak/IoStore extrahieren – dafür bleibt FModel das externe Werkzeug. Onyx kann vorhandene `.pak`-Dateien lesen/auflisten/entpacken (`PakToolService`/repak) und packen/deployen, ersetzt aber nicht FModels Asset-Export.
+  - **kann das noch nicht:** Builds entschlüsseln und Assets aus Pak/IoStore extrahieren – dafür bleibt FModel das externe Werkzeug. OFMT kann vorhandene `.pak`-Dateien lesen/auflisten/entpacken (`PakToolService`/repak) und packen/deployen, ersetzt aber nicht FModels Asset-Export.
 
 ### Schritt 4 – Asset in UAssetGUI öffnen
-- **Werkzeug:** UAssetGUI (Open Source, MIT) bzw. Onyx Studio UAsset Workbench.
+- **Werkzeug:** UAssetGUI (Open Source, MIT) bzw. OFMT UAsset Workbench.
 - **Datei:** Exportierte `.uasset`, z. B. `WID_Assault_Auto_Athena_R_Ore_T03.uasset` (mit `.uexp` im selben Ordner).
 - **Aktion in UAssetGUI:** `File → Open`, Datei wählen, im Dialog Engine-Version (`4.26`) bestätigen; bei unversionierten Assets ggf. `.usmap`-Mappings laden.
-- **Aktion in Onyx Studio:** Topbar → **UASSET**, `OPEN ASSET`, `.uasset` oder `.uexp` wählen; Engine-Version im Feld `ENGINE VERSION` (Auto oder explizit, z. B. `UE 4.26`); optional `.usmap` unter `.USMAP MAPPINGS`.
+- **Aktion in OFMT:** Topbar → **UASSET**, `OPEN ASSET`, `.uasset` oder `.uexp` wählen; Engine-Version im Feld `ENGINE VERSION` (Auto oder explizit, z. B. `UE 4.26`); optional `.usmap` unter `.USMAP MAPPINGS`.
 - **Ergebnis:** Asset ist geöffnet, Header/Exports/Properties sind lesbar.
-- **Onyx Studio:** **kann das schon** – Single- und Split-Assets, `.uexp`-Auflösung, Engine-Auto-Erkennung mit Fallback, `.usmap`, Header, NameMap, Imports, Exports.
+- **OFMT:** **kann das schon** – Single- und Split-Assets, `.uexp`-Auflösung, Engine-Auto-Erkennung mit Fallback, `.usmap`, Header, NameMap, Imports, Exports.
 
 ### Schritt 5 – Struktur prüfen (Header, Exports, Properties)
-- **Werkzeug:** UAssetGUI (Baumansicht) bzw. Onyx Studio Workbench.
+- **Werkzeug:** UAssetGUI (Baumansicht) bzw. OFMT Workbench.
 - **Datei:** geöffnetes Asset.
 - **Aktion in UAssetGUI:** Baum aufklappen (`View → Expand All`), Export auswählen, Properties und Werte im Grid ansehen; ggf. `Edit → Find...`.
-- **Aktion in Onyx Studio:** Export oben im Dropdown wählen; Tabs `PROPERTIES`, `JSON`, `HEADER`, `NAMES`, `IMPORTS`, `EXPORTS`, `CONTAINER`; Filterfeld für Property-Name/Typ/Wert/Pfad; `EXPAND ALL` / `COLLAPSE ALL` / `REFRESH`; Anzeige-Optionen (`Default`/`All`/`Collapsed`, Expand/Collapse merken, `HIDE READ-ONLY`) unter **SETTINGS → UASSET WORKBENCH**.
+- **Aktion in OFMT:** Export oben im Dropdown wählen; Tabs `PROPERTIES`, `JSON`, `HEADER`, `NAMES`, `IMPORTS`, `EXPORTS`, `CONTAINER`; Filterfeld für Property-Name/Typ/Wert/Pfad; `EXPAND ALL` / `COLLAPSE ALL` / `REFRESH`; Anzeige-Optionen (`Default`/`All`/`Collapsed`, Expand/Collapse merken, `HIDE READ-ONLY`) unter **SETTINGS → UASSET WORKBENCH**.
 - **Ergebnis:** Übersicht über alle Eigenschaften und Rohwerte.
-- **Onyx Studio:** **kann das schon** – rekursiver Property-Baum, Filter, Header-Felder inkl. Custom Versions, NameMap, Imports, Exports, JSON-Ansicht, Container-Baum (Package, NameMap, Imports, Exports, Soft Object Paths).
+- **OFMT:** **kann das schon** – rekursiver Property-Baum, Filter, Header-Felder inkl. Custom Versions, NameMap, Imports, Exports, JSON-Ansicht, Container-Baum (Package, NameMap, Imports, Exports, Soft Object Paths).
 
 ### Schritt 6 – Eigenschaften im WID-Asset ändern
-- **Werkzeug:** UAssetGUI (DataGridView) bzw. Onyx Studio Workbench.
+- **Werkzeug:** UAssetGUI (DataGridView) bzw. OFMT Workbench.
 - **Datei:** WID-Asset (z. B. `WID_Assault_Auto_Athena_R_Ore_T03.uasset`).
 - **Aktion in UAssetGUI:** Export markieren, Property-Zeile auswählen, Wert in der Zelle ändern (z. B. Seltenheit/Rarity, Tier, Name, Zahlenwerte), mit Enter bestätigen. Strukturen, Arrays, Maps und Texte werden im Baum aufgeklappt und dort bearbeitet.
-- **Aktion in Onyx Studio:** Property-Zeile im Baum auswählen → rechts erscheint `SELECTED ROW` mit Pfad, Vorschau und Editor; Zahlen erscheinen im hervorgehobenen Zahlenfeld (`NumberFieldStyle`), Text in der normalen Eingabe; `APPLY VALUE`. Container-Zeilen bieten `ADD FIELD` / `ADD ITEM` / `ADD ENTRY`; `DUPLICATE` und `DELETE` legen Einträge an bzw. entfernen sie. `UNDO (Ctrl+Z)` / `REDO (Ctrl+Y)` nehmen bis zu 20 Schritte zurück bzw. stellen sie wieder her; `COPY ENTRY` / `PASTE ENTRY` kopieren Einträge zwischen Assets.
+- **Aktion in OFMT:** Property-Zeile im Baum auswählen → rechts erscheint `SELECTED ROW` mit Pfad, Vorschau und Editor; Zahlen erscheinen im hervorgehobenen Zahlenfeld (`NumberFieldStyle`), Text in der normalen Eingabe; `APPLY VALUE`. Container-Zeilen bieten `ADD FIELD` / `ADD ITEM` / `ADD ENTRY`; `DUPLICATE` und `DELETE` legen Einträge an bzw. entfernen sie. `UNDO (Ctrl+Z)` / `REDO (Ctrl+Y)` nehmen bis zu 20 Schritte zurück bzw. stellen sie wieder her; `COPY ENTRY` / `PASTE ENTRY` kopieren Einträge zwischen Assets.
 - **Beispiele für Typen:** Float, Double, Int8/16/32/64, UInt16/32/64, Bool, Byte, Enum, Name, String, Text, Object-/SoftObject-Referenz, Struct, Array, Set, Map, GameplayTagContainer – auch verschachtelt; dazu **SoftObjectPath, FieldPath, Delegate, MulticastDelegate, RawStruct** (27 hinzufügbare Typen).
 - **Ergebnis:** Änderung ist im Speicher aktiv, `DirtyState` zeigt ungespeicherte Änderungen, der Baum wird neu aufgebaut.
-- **Onyx Studio:** **kann das schon** für alle genannten Typen. **Nur lesbar** (grau, über JSON-Import/Export oder extern in UAssetGUI änderbar): Format-/Transform-Text-Historien (`FormatText` usw.), StringTableEntry/Format-Text, unbekannte/rohe Property-Typen und Raw-Exports. **Einschränkung RawStruct:** Bei bekanntem Struct-Typ mit falscher Byte-Länge (z. B. `Guid` mit 4 Bytes) kann UAssetAPI Folge-Properties verlieren; nur die erwartete Länge oder unbekannte Struct-Typen verwenden. Details: `docs/UASSET_WORKBENCH_FEATURES.md`.
+- **OFMT:** **kann das schon** für alle genannten Typen. **Nur lesbar** (grau, über JSON-Import/Export oder extern in UAssetGUI änderbar): Format-/Transform-Text-Historien (`FormatText` usw.), StringTableEntry/Format-Text, unbekannte/rohe Property-Typen und Raw-Exports. **Einschränkung RawStruct:** Bei bekanntem Struct-Typ mit falscher Byte-Länge (z. B. `Guid` mit 4 Bytes) kann UAssetAPI Folge-Properties verlieren; nur die erwartete Länge oder unbekannte Struct-Typen verwenden. Details: `docs/UASSET_WORKBENCH_FEATURES.md`.
 
 ### Schritt 7 – Verknüpfte DataTable (Item-/Waffenwerte) ändern
-- **Werkzeug:** UAssetGUI bzw. Onyx Studio Workbench / Item Studio.
+- **Werkzeug:** UAssetGUI bzw. OFMT Workbench / Item Studio.
 - **Datei:** verknüpfte DataTable, z. B. `AthenaItems.uasset` (Split mit `.uexp`).
 - **Aktion in UAssetGUI:** DataTable-Asset öffnen, Export `DataTableExport` aufklappen, die Zeile des Items suchen (z. B. `WID_Assault_Auto_Athena_R_Ore_T03`), Felder wie Schaden (`DmgPB`, `DmgMid`, `DmgFar`), Feuerrate, Magazin, Nachladezeit oder Max-Stack bearbeiten. Neue Zeilen über `Copy`/`Paste`/`Delete` bzw. Einträge im Baum.
-- **Aktion in Onyx Studio:** DataTable-Asset in der Workbench öffnen, `DataTableExport` wählen, Zeile im Baum aufklappen und Zahlenfeld bearbeiten; `+ ROW` legt eine Zeile an (mit oder ohne Kopie der Felder der ausgewählten Zeile), `DUPLICATE` kopiert eine Zeile, `DELETE` entfernt sie. Alternativ im Item Studio über den geführten Weg (Modus B) oder CLI (`items build <quelle> --item <id> --set Stats.DmgPB=35 --set Weapon.Rarity=Legendary --out <workspace>` bzw. `asset set <datei> <exportIndex> <pfad> <wert> --out <kopie.uasset>`).
+- **Aktion in OFMT:** DataTable-Asset in der Workbench öffnen, `DataTableExport` wählen, Zeile im Baum aufklappen und Zahlenfeld bearbeiten; `+ ROW` legt eine Zeile an (mit oder ohne Kopie der Felder der ausgewählten Zeile), `DUPLICATE` kopiert eine Zeile, `DELETE` entfernt sie. Alternativ im Item Studio über den geführten Weg (Modus B) oder CLI (`items build <quelle> --item <id> --set Stats.DmgPB=35 --set Weapon.Rarity=Legendary --out <workspace>` bzw. `asset set <datei> <exportIndex> <pfad> <wert> --out <kopie.uasset>`).
 - **Ergebnis:** Waffen-/Itemwerte sind geändert und als Diff nachvollziehbar.
-- **Onyx Studio:** **kann das schon** – DataTable-Zeilen lesen, Zahlen/Enum/Strings ändern, Zeilen hinzufügen/kopieren/duplizieren/löschen, Filter, Diff im Item Studio, JSON-Weg.
+- **OFMT:** **kann das schon** – DataTable-Zeilen lesen, Zahlen/Enum/Strings ändern, Zeilen hinzufügen/kopieren/duplizieren/löschen, Filter, Diff im Item Studio, JSON-Weg.
 
 ### Schritt 8 – Als neue Datei speichern (Save As)
-- **Werkzeug:** UAssetGUI (`File → Save As`) bzw. Onyx Studio Workbench.
+- **Werkzeug:** UAssetGUI (`File → Save As`) bzw. OFMT Workbench.
 - **Datei:** neue `.uasset` (+ `.uexp`, falls Split) in einem eigenen Ausgabeordner, nie die Originaldatei überschreiben.
 - **Aktion in UAssetGUI:** `File → Save As`, Zielordner wählen, speichern. Bei Split-Assets wird die `.uexp` mitgeschrieben.
-- **Aktion in Onyx Studio:** `SAVE COPY AS .UASSET`; Checkbox `Split output (.uasset + .uexp)` steuert Single- oder Split-Ausgabe. Onyx schreibt immer eine verifizierte Kopie (Read-back-Prüfung) und verweigert das Überschreiben der geladenen Quelle bzw. ihrer Companion-Dateien (`.uexp`, `.ubulb`, `.uptnl`, `.json`). Für die Ausgabe unter einem neuen Item-Namen im Paket dient der Build-Schritt von Item Studio. In der CLI gibt es keinen reinen Save-Befehl: jeder mutierende `asset`-Befehl (`set`, alle `add-*`, `duplicate`, `delete`) sowie `asset import-json` schreibt mit Pflicht-`--out` eine verifizierte Kopie (`--single`/`--split`, Überschreiben nur mit `--overwrite`).
+- **Aktion in OFMT:** `SAVE COPY AS .UASSET`; Checkbox `Split output (.uasset + .uexp)` steuert Single- oder Split-Ausgabe. OFMT schreibt immer eine verifizierte Kopie (Read-back-Prüfung) und verweigert das Überschreiben der geladenen Quelle bzw. ihrer Companion-Dateien (`.uexp`, `.ubulb`, `.uptnl`, `.json`). Für die Ausgabe unter einem neuen Item-Namen im Paket dient der Build-Schritt von Item Studio. In der CLI gibt es keinen reinen Save-Befehl: jeder mutierende `asset`-Befehl (`set`, alle `add-*`, `duplicate`, `delete`) sowie `asset import-json` schreibt mit Pflicht-`--out` eine verifizierte Kopie (`--single`/`--split`, Überschreiben nur mit `--overwrite`).
 - **Ergebnis:** Bearbeitete `.uasset`/`.uexp` liegt in einem Ausgabeordner.
-- **Onyx Studio:** **kann das schon** – verifiziertes Speichern als Kopie, Single/Split; **bewusst anders:** kein „Save“ zurück in die Originaldatei (Quellschutz).
+- **OFMT:** **kann das schon** – verifiziertes Speichern als Kopie, Single/Split; **bewusst anders:** kein „Save“ zurück in die Originaldatei (Quellschutz).
 
 ### Schritt 9 – JSON-Weg (optional)
-- **Werkzeug:** UAssetGUI (`Utils`/CLI `UAssetGUI tojson <source> <dest> <engine> [mappings]` und `fromjson <json> <dest> [mappings]`) bzw. Onyx Studio Workbench / CLI.
+- **Werkzeug:** UAssetGUI (`Utils`/CLI `UAssetGUI tojson <source> <dest> <engine> [mappings]` und `fromjson <json> <dest> [mappings]`) bzw. OFMT Workbench / CLI.
 - **Datei:** `.uasset` → `.json` → `.uasset`.
-- **Aktion in Onyx Studio:** `EXPORT JSON` schreibt die UAssetAPI-JSON-Datei; `IMPORT JSON` liest eine JSON-Datei und schreibt daraus eine verifizierte `.uasset` (+ `.uexp` bei Split); `COPY JSON` legt das JSON in die Zwischenablage; CLI `asset export-json` / `asset import-json`.
+- **Aktion in OFMT:** `EXPORT JSON` schreibt die UAssetAPI-JSON-Datei; `IMPORT JSON` liest eine JSON-Datei und schreibt daraus eine verifizierte `.uasset` (+ `.uexp` bei Split); `COPY JSON` legt das JSON in die Zwischenablage; CLI `asset export-json` / `asset import-json`.
 - **Ergebnis:** Austauschformat für Fälle, die der direkte Baum nicht abdeckt (z. B. RawStruct, Spezialtypen) und für Skripte.
-- **Onyx Studio:** **kann das schon** für Export/Import in der App und CLI; **bewusst nicht übernommen:** UAssetGUI-CLI als Kommandozeilen-Ersatz für fremde Skripte (Onyx hat eigene CLI-Befehle) und das Ausführen von C#-Skripten innerhalb der App (kein Roslyn-Scripting, Sicherheit).
+- **OFMT:** **kann das schon** für Export/Import in der App und CLI; **bewusst nicht übernommen:** UAssetGUI-CLI als Kommandozeilen-Ersatz für fremde Skripte (OFMT hat eigene CLI-Befehle) und das Ausführen von C#-Skripten innerhalb der App (kein Roslyn-Scripting, Sicherheit).
 
 ### Schritt 10 – Paket bauen und in den Spielordner deployen
-- **Werkzeug:** Pak-Werkzeug (z. B. `repak`/`retoc`) oder Onyx Studio Build-Pipeline.
+- **Werkzeug:** Pak-Werkzeug (z. B. `repak`/`retoc`) oder OFMT Build-Pipeline.
 - **Datei:** bearbeitete `.uasset/.uexp` sowie die richtige Ordnerstruktur (`FortniteGame/Content/...`), Ausgabe `.pak`/`.utoc/.ucas` und Ziel-Paks-Ordner.
-- **Aktion in Onyx Studio:** im Item Studio Änderungen stagen → `BUILD PACKAGE` / `BUILD & DEPLOY` (klassisches `.pak` oder IoStore mit retoc), optional `DEPLOY NEW FILES` in den Paks-Ordner; Verifikation im `LAST BUILD`-Bereich. CLI: `items build ... --paks <ordner>`.
+- **Aktion in OFMT:** im Item Studio Änderungen stagen → `BUILD PACKAGE` / `BUILD & DEPLOY` (klassisches `.pak` oder IoStore mit retoc), optional `DEPLOY NEW FILES` in den Paks-Ordner; Verifikation im `LAST BUILD`-Bereich. CLI: `items build ... --paks <ordner>`.
 - **Ergebnis:** Mod-Pak bzw. IoStore-Dateien im Spiel-Paks-Ordner.
-- **Onyx Studio:** **kann das schon** – Classic- und IoStore-Build, Verifikation, Deployment; UAssetGUI selbst paket nicht, dafür braucht es immer ein externes Pak-Werkzeug.
+- **OFMT:** **kann das schon** – Classic- und IoStore-Build, Verifikation, Deployment; UAssetGUI selbst paket nicht, dafür braucht es immer ein externes Pak-Werkzeug.
 
 ### Schritt 11 – Im Spiel testen
 - **Werkzeug:** Fortnite (OG-Build) auf dem Nutzer-PC.
 - **Datei:** deploytes Pak im Paks-Ordner.
 - **Aktion:** Spiel starten, Item/Waffe im Spiel bzw. in der Lobby prüfen, Werte und Darstellung kontrollieren; bei Fehlern zurück zu Schritt 6/7.
 - **Ergebnis:** Bestätigung, dass die Änderung im Spiel sichtbar ist.
-- **Onyx Studio:** **kann das noch nicht** – Onyx startet kein Spiel und führt keinen In-Game-Test durch. Das bleibt ein manueller Schritt auf dem Nutzer-PC.
+- **OFMT:** **kann das noch nicht** – OFMT startet kein Spiel und führt keinen In-Game-Test durch. Das bleibt ein manueller Schritt auf dem Nutzer-PC.
 
 ### 1.1 Ablauf als Kurzkette
 
 ```text
-[1] Build holen (ByZNexus/Fortnite-Versions)            -> Onyx: noch nicht (extern)
-[2] AES-Keys eintragen (dippyshere/fortnite-aes-archive) -> Onyx: noch nicht (extern)
-[3] FModel: Assets exportieren (.uasset + .uexp)         -> Onyx: FModel extern, Scan/Reader schon
-[4] UAssetGUI / Onyx Workbench: Asset öffnen               -> Onyx: schon
-[5] Header/Exports/Properties prüfen                     -> Onyx: schon
-[6] WID-Eigenschaften ändern                             -> Onyx: schon (Spezialtypen größtenteils editierbar, Rest read-only/JSON)
-[7] DataTable-Zeile ändern / Zeile anlegen               -> Onyx: schon
-[8] Save As (Kopie, nie Quelle überschreiben)            -> Onyx: schon (Quellschutz)
-[9] JSON exportieren/importieren (optional)              -> Onyx: schon (App + CLI)
-[10] Pak bauen und deployen (repak/retoc)                -> Onyx: schon (eigene Pipeline)
-[11] Im Spiel testen                                     -> Onyx: noch nicht (manuell)
+[1] Build holen (ByZNexus/Fortnite-Versions)            -> OFMT: noch nicht (extern)
+[2] AES-Keys eintragen (dippyshere/fortnite-aes-archive) -> OFMT: noch nicht (extern)
+[3] FModel: Assets exportieren (.uasset + .uexp)         -> OFMT: FModel extern, Scan/Reader schon
+[4] UAssetGUI / OFMT Workbench: Asset öffnen               -> OFMT: schon
+[5] Header/Exports/Properties prüfen                     -> OFMT: schon
+[6] WID-Eigenschaften ändern                             -> OFMT: schon (Spezialtypen größtenteils editierbar, Rest read-only/JSON)
+[7] DataTable-Zeile ändern / Zeile anlegen               -> OFMT: schon
+[8] Save As (Kopie, nie Quelle überschreiben)            -> OFMT: schon (Quellschutz)
+[9] JSON exportieren/importieren (optional)              -> OFMT: schon (App + CLI)
+[10] Pak bauen und deployen (repak/retoc)                -> OFMT: schon (eigene Pipeline)
+[11] Im Spiel testen                                     -> OFMT: noch nicht (manuell)
 ```
 
 ---
 
-## 2. UAssetGUI-Funktionen und ihr Stand in Onyx Studio
+## 2. UAssetGUI-Funktionen und ihr Stand in OFMT
 
 Grundlage: Menüs von UAssetGUI (MIT, `https://github.com/atenfyr/uassetgui`) im Quellcode geprüft (`File`, `Edit`, `View`, `Utils`, `Help`), Bibliothek UAssetAPI (MIT, `https://github.com/atenfyr/UAssetAPI`, im Repo eingebunden).
 
-### 2.1 Übernommen (in Onyx Studio eingebaut)
+### 2.1 Übernommen (in OFMT eingebaut)
 
-| UAssetGUI-Funktion | Onyx Studio-Umsetzung | Status |
+| UAssetGUI-Funktion | OFMT-Umsetzung | Status |
 |---|---|---|
 | `File → Open` (.uasset/.uexp, Single + Split) | UAsset Workbench `OPEN ASSET`, `asset header/tree <datei> [--engine …] [--mappings <datei.usmap>]`, Auto-Erkennung, `.uexp`-Auflösung, Engine-Version, `.usmap` | übernommen (nur `.uasset`/`.uexp`, siehe `.umap` in 2.2) |
 | Header/NameMap/Imports/Exports anzeigen | Tabs `HEADER`, `NAMES`, `IMPORTS`, `EXPORTS`, `asset header` | übernommen |
@@ -175,20 +175,20 @@ Grundlage: Menüs von UAssetGUI (MIT, `https://github.com/atenfyr/uassetgui`) im
 
 ### 2.2 Bewusst nicht übernommen (bleibt UAssetGUI oder extern)
 
-| UAssetGUI-Funktion | Warum nicht / was Onyx stattdessen macht |
+| UAssetGUI-Funktion | Warum nicht / was OFMT stattdessen macht |
 |---|---|
-| `Utils → Execute script...` / `Edit script...` (C#-Skripte, `.csx`) | Bewusst nicht nachgebaut: kein Ausführen von beliebigem C#-Code in der App (Sicherheit, keine Roslyn-Abhängigkeit). Für Massenänderungen: JSON-Export → extern bearbeiten → JSON-Import oder Onyx-CLI. |
-| `Help → Open config directory...` (UAssetGUI-Konfigordner) | Onyx hat ein eigenes Settings-Modell (`AppSettings` unter `%LOCALAPPDATA%\OnyxStudio\settings.json`). |
+| `Utils → Execute script...` / `Edit script...` (C#-Skripte, `.csx`) | Bewusst nicht nachgebaut: kein Ausführen von beliebigem C#-Code in der App (Sicherheit, keine Roslyn-Abhängigkeit). Für Massenänderungen: JSON-Export → extern bearbeiten → JSON-Import oder OFMT-CLI. |
+| `Help → Open config directory...` (UAssetGUI-Konfigordner) | OFMT hat ein eigenes Settings-Modell (`AppSettings` unter `%LOCALAPPDATA%\OFMT\settings.json`). |
 | `File → Open containers...` (Pak-/Retoc-Container-Ansicht) | Der `CONTAINER`-Tab der Workbench zeigt nur die UAsset-Paketstruktur; für `.pak`/`.utoc`/.ucas gibt es die separate Pak-/IoStore-Pipeline (`items build/deploy`, `PakToolService`, repak/retoc). |
 | `View → Recalculate Nodes` | Baum wird nach jeder Änderung automatisch neu aufgebaut (`RefreshView` → `UAssetRefreshCoordinator.ForViewRefresh()` → gemeinsamer `RefreshFromPlan`-Pfad). |
-| Separierte DataGridView-Sondereditoren (Text-/Struct-/Array-Dialoge wie in UAssetGUI) | Onyx nutzt einen einheitlichen Baum + `SELECTED ROW`-Editor + Add-Dialoge; Spezialtypen siehe 2.3. |
+| Separierte DataGridView-Sondereditoren (Text-/Struct-/Array-Dialoge wie in UAssetGUI) | OFMT nutzt einen einheitlichen Baum + `SELECTED ROW`-Editor + Add-Dialoge; Spezialtypen siehe 2.3. |
 | `.umap`-Packages öffnen/bearbeiten | Die UAsset Workbench akzeptiert nur `.uasset`/`.uexp` und lehnt `.umap` mit einer klaren Meldung ab; Map-Assets bleiben in UAssetGUI. |
 
 ### 2.3 Direkt editierbar und read-only (Stand Runde 8)
 
 **Direkt editierbar** sind jetzt zusätzlich: `SoftObjectPath` (inkl. Altformat), `FieldPath`, `Delegate`, `MulticastDelegate`, `RawStruct` (Hex), `AssetObject` (Pfadtext) und `StringTableEntry`-Text (`TableId::Key`) sowie SoftObject (inkl. `SoftObjectPathList`-Aktualisierung in place). Insgesamt 27 hinzufügbare Property-Typen (`ADD FIELD` / `+ PROPERTY` / `asset types`).
 
-**Nur lesbar** bleiben im Baum (grau): Format-/Transform-Text-Historien (`FormatText` usw.), unbekannte/rohe Property-Typen und Raw-Exports (Exporte ohne Property-Baum). Für Änderungen: JSON exportieren, ändern, JSON importieren (Onyx prüft durch erneutes Öffnen und Lesen) oder in UAssetGUI öffnen. `HIDE READ-ONLY` blendet diese Zeilen im Baum aus; sie bleiben in den Daten und in JSON erhalten. **RawStruct-Hinweis:** Bei bekanntem Struct-Typ mit falscher Byte-Länge (z. B. `Guid` mit 4 Bytes) kann UAssetAPI beim erneuten Lesen Folge-Properties verlieren – nur die erwartete Länge oder unbekannte Struct-Typen verwenden. **SoftObjectPathList:** Wird nur in UE5-Paketen gespeichert; in UE4-Assets nur in-memory gültig. Details: `docs/UASSET_WORKBENCH_FEATURES.md`.
+**Nur lesbar** bleiben im Baum (grau): Format-/Transform-Text-Historien (`FormatText` usw.), unbekannte/rohe Property-Typen und Raw-Exports (Exporte ohne Property-Baum). Für Änderungen: JSON exportieren, ändern, JSON importieren (OFMT prüft durch erneutes Öffnen und Lesen) oder in UAssetGUI öffnen. `HIDE READ-ONLY` blendet diese Zeilen im Baum aus; sie bleiben in den Daten und in JSON erhalten. **RawStruct-Hinweis:** Bei bekanntem Struct-Typ mit falscher Byte-Länge (z. B. `Guid` mit 4 Bytes) kann UAssetAPI beim erneuten Lesen Folge-Properties verlieren – nur die erwartete Länge oder unbekannte Struct-Typen verwenden. **SoftObjectPathList:** Wird nur in UE5-Paketen gespeichert; in UE4-Assets nur in-memory gültig. Details: `docs/UASSET_WORKBENCH_FEATURES.md`.
 
 ### 2.4 DataTables anlegen und verknüpfen (16.12.2026)
 
@@ -226,7 +226,7 @@ Fehlende Tabellen oder Einträge müssen nicht mehr extern gebaut werden:
 | Referenzen im ganzen Ordner ersetzen | **BATCH REPLACE REFERENCES IN FOLDER…** mit Quell-/Zielordner, rekursiv, überschreiben | `asset replace-references-folder <ordner> <alt> <neu> --out <ziel> [--recursive|--no-recursive] [--overwrite] [--json]` | `UAssetDiffService.ReplaceReferencesInFolder`; getrennter Zielordner, Read-back pro Datei, Fehler pro Datei |
 | `.usmap` vergleichen und prüfen | **COMPARE .USMAP…**, **CHECK .USMAP AGAINST ASSET** | `asset usmap-compare <links> <rechts> [--json]`, `asset usmap-check <mappings> <asset> [--engine 4.26] [--json]` | `UsmapTools.Compare/CheckAsset`; `UsmapToolsTests` mit synthetischen Namen/Enums/Schemas |
 | Härtung gegen kaputte/extreme Assets | Fehlermeldung im Status/Log; Öffnen wird sauber abgelehnt | gleiche Backend-Prüfungen | `UAssetOpenGuard`: Signatur/Größe, Header-Zähler/Offsets, NameMap-Längen/UTF-8, Tiefe ≤ 128, `EnsureChildUnderRoot`; `HardeningTests` inkl. 150er-Fuzz |
-| UI-Logik testbar | ViewModel nutzt `OnyxStudio.AppLogic` | – | `UAssetExpansionMemory`, `UAssetUndoHistory<T>`, `UAssetSelectionLogic`, `UAssetTreeFilter`, `UAssetRefreshCoordinator`; ein Refresh-Pfad im ViewModel; `UiLogicTests` |
+| UI-Logik testbar | ViewModel nutzt `Ofmt.AppLogic` | – | `UAssetExpansionMemory`, `UAssetUndoHistory<T>`, `UAssetSelectionLogic`, `UAssetTreeFilter`, `UAssetRefreshCoordinator`; ein Refresh-Pfad im ViewModel; `UiLogicTests` |
 | Performance | Delta-Undo für Wertänderungen; Baum/Filter unverändert schnell | – | `PerformanceTests`: 1.000/5.000 Zeilen × 13 Spalten; `UndoDeltaTests` |
 | Realistische Fixtures | – | – | `RealisticFixtureTests`: Map mit Struct-Key/Value, SoftObjectPath, FieldPath, Delegate/MulticastDelegate, RawStruct, StringTableEntry, AssetObject; Round-trip + Map-Override |
 

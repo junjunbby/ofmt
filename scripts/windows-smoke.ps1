@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-    Onyx Studio Windows smoke test.
+    OFMT Windows smoke test.
 
 .DESCRIPTION
     Builds the solution, runs the engine-independent CLI self-test, checks the most
@@ -104,7 +104,7 @@ New-Item -ItemType Directory -Force -Path $ReportDirectory | Out-Null
 $ReportDirectory = (Resolve-Path -LiteralPath $ReportDirectory).Path
 
 Write-Host "============================================================"
-Write-Host " Onyx Studio - Windows smoke test"
+Write-Host " OFMT - Windows smoke test"
 Write-Host " Repository : $repoRoot"
 Write-Host " Report dir : $ReportDirectory"
 Write-Host " Config     : $Configuration"
@@ -113,9 +113,9 @@ Write-Host "============================================================"
 # ---------------------------------------------------------------------------
 # 1. Required files and dotnet
 # ---------------------------------------------------------------------------
-$solutionPath = Join-Path $repoRoot "OnyxStudio.slnx"
-$appProject = Join-Path $repoRoot "src\OnyxStudio.App\OnyxStudio.App.csproj"
-$cliProject = Join-Path $repoRoot "src\OnyxStudio.Cli\OnyxStudio.Cli.csproj"
+$solutionPath = Join-Path $repoRoot "OFMT.slnx"
+$appProject = Join-Path $repoRoot "src\Ofmt.App\Ofmt.App.csproj"
+$cliProject = Join-Path $repoRoot "src\Ofmt.Cli\Ofmt.Cli.csproj"
 $missingFiles = @()
 foreach ($required in @($solutionPath, $appProject, $cliProject)) {
     if (-not (Test-Path -LiteralPath $required)) { $missingFiles += $required }
@@ -123,7 +123,7 @@ foreach ($required in @($solutionPath, $appProject, $cliProject)) {
 if ($missingFiles.Count -gt 0) {
     Add-Check "required files" "FAIL" ("Missing: " + ($missingFiles -join ", "))
 } else {
-    Add-Check "required files" "PASS" "OnyxStudio.slnx, OnyxStudio.App.csproj and OnyxStudio.Cli.csproj found"
+    Add-Check "required files" "PASS" "OFMT.slnx, Ofmt.App.csproj and Ofmt.Cli.csproj found"
 }
 
 $dotnetCommand = Get-Command dotnet -ErrorAction SilentlyContinue
@@ -144,7 +144,7 @@ if ($null -eq $dotnetCommand) {
     if ($dotnetVersionCode -eq 0 -and $dotnetVersion -match "^10\.") {
         Add-Check "dotnet SDK" "PASS" ("dotnet " + $dotnetVersion + " (" + $dotnetPath + ")")
     } elseif ($dotnetVersionCode -eq 0) {
-        Add-Check "dotnet SDK" "WARN" ("dotnet " + $dotnetVersion + " found; Onyx Studio targets .NET 10.")
+        Add-Check "dotnet SDK" "WARN" ("dotnet " + $dotnetVersion + " found; OFMT targets .NET 10.")
     } else {
         Add-Check "dotnet SDK" "FAIL" "dotnet --version failed. Reinstall the .NET 10 SDK."
     }
@@ -159,8 +159,8 @@ Add-Check "host" "PASS" ($platformNote + ", PowerShell " + $PSVersionTable.PSVer
 # ---------------------------------------------------------------------------
 # 2. Build the solution
 # ---------------------------------------------------------------------------
-$cliDll = Join-Path $repoRoot ("src\OnyxStudio.Cli\bin\" + $Configuration + "\net10.0-windows\OnyxStudio.Cli.dll")
-$appExe = Join-Path $repoRoot ("src\OnyxStudio.App\bin\" + $Configuration + "\net10.0-windows10.0.19041.0\win-x64\OnyxStudio.App.exe")
+$cliDll = Join-Path $repoRoot ("src\Ofmt.Cli\bin\" + $Configuration + "\net10.0-windows\ofmt.dll")
+$appExe = Join-Path $repoRoot ("src\Ofmt.App\bin\" + $Configuration + "\net10.0-windows10.0.19041.0\win-x64\ofmt.exe")
 $buildLog = Join-Path $ReportDirectory "build.log"
 $buildOk = $false
 
@@ -179,7 +179,7 @@ if ($SkipBuild) {
     $buildCode = Invoke-Tool -FilePath $dotnetPath -Arguments $buildArgs -LogPath $buildLog
     if ($buildCode -eq 0) {
         $buildOk = $true
-        Add-Check "build" "PASS" ("dotnet build OnyxStudio.slnx -c " + $Configuration + " succeeded (log: " + $buildLog + ")")
+        Add-Check "build" "PASS" ("dotnet build OFMT.slnx -c " + $Configuration + " succeeded (log: " + $buildLog + ")")
     } else {
         Add-Check "build" "FAIL" ("dotnet build failed with exit code " + $buildCode + ". Read " + $buildLog + " and docs\TROUBLESHOOTING.md.")
     }
@@ -189,26 +189,26 @@ if ($SkipBuild) {
 # 3. Build output and important paths
 # ---------------------------------------------------------------------------
 if (-not (Test-Path -LiteralPath $cliDll)) {
-    $foundCli = Find-FirstFile -Root (Join-Path $repoRoot "src\OnyxStudio.Cli\bin") -Pattern "OnyxStudio.Cli.dll"
+    $foundCli = Find-FirstFile -Root (Join-Path $repoRoot "src\Ofmt.Cli\bin") -Pattern "ofmt.dll"
     if ($null -ne $foundCli) { $cliDll = $foundCli }
 }
 if (Test-Path -LiteralPath $cliDll) {
     Add-Check "CLI output" "PASS" $cliDll
 } else {
-    Add-Check "CLI output" "FAIL" ("OnyxStudio.Cli.dll not found under src\OnyxStudio.Cli\bin. Build the CLI project first.")
+    Add-Check "CLI output" "FAIL" ("ofmt.dll not found under src\Ofmt.Cli\bin. Build the CLI project first.")
 }
 
 if (-not (Test-Path -LiteralPath $appExe)) {
-    $foundApp = Find-FirstFile -Root (Join-Path $repoRoot "src\OnyxStudio.App\bin") -Pattern "OnyxStudio.App.exe"
+    $foundApp = Find-FirstFile -Root (Join-Path $repoRoot "src\Ofmt.App\bin") -Pattern "ofmt.exe"
     if ($null -ne $foundApp) { $appExe = $foundApp }
 }
 if (Test-Path -LiteralPath $appExe) {
     Add-Check "App output" "PASS" $appExe
 } else {
-    Add-Check "App output" "WARN" ("OnyxStudio.App.exe was not found under src\OnyxStudio.App\bin. Check the build log, then start the app with: dotnet run --project src\OnyxStudio.App\OnyxStudio.App.csproj -c " + $Configuration)
+    Add-Check "App output" "WARN" ("ofmt.exe was not found under src\Ofmt.App\bin. Check the build log, then start the app with: dotnet run --project src\Ofmt.App\Ofmt.App.csproj -c " + $Configuration)
 }
 
-$settingsPath = Join-Path $env:LOCALAPPDATA "OnyxStudio\settings.json"
+$settingsPath = Join-Path $env:LOCALAPPDATA "OFMT\settings.json"
 if (Test-Path -LiteralPath $settingsPath) {
     try {
         $settings = Get-Content -LiteralPath $settingsPath -Raw -Encoding UTF8 | ConvertFrom-Json
@@ -269,7 +269,7 @@ if ($null -eq $dotnetPath) {
 
     $helpCode = Invoke-Tool -FilePath $dotnetPath -Arguments @($cliDll, "--help") -LogPath (Join-Path $ReportDirectory "cli-help.log")
     if ($helpCode -eq 0) {
-        Add-Check "CLI start" "PASS" "OnyxStudio.Cli.dll --help exited with 0"
+        Add-Check "CLI start" "PASS" "ofmt.dll --help exited with 0"
     } else {
         Add-Check "CLI start" "FAIL" ("--help failed with exit code " + $helpCode + ". Rebuild the CLI and check that the .NET 10 desktop runtime is installed.")
     }
@@ -322,7 +322,7 @@ $textReportPath = Join-Path $ReportDirectory "report.txt"
 $reportObject | ConvertTo-Json -Depth 6 | Set-Content -Path $jsonReportPath -Encoding UTF8
 
 $textLines = @()
-$textLines += "Onyx Studio - Windows smoke report"
+$textLines += "OFMT - Windows smoke report"
 $textLines += "Generated (UTC): $generated"
 $textLines += "Repository: $repoRoot"
 $textLines += "Configuration: $Configuration"
@@ -338,7 +338,7 @@ $textLines += "Selftest log  : $selftestLog"
 $textLines += "Build log     : $buildLog"
 $textLines += ""
 $textLines += "Next steps in the app (details: docs\WINDOWS_SMOKE_TEST.md):"
-$textLines += "  1. Start Onyx Studio (src\OnyxStudio.App\bin\$Configuration\...\OnyxStudio.App.exe)."
+$textLines += "  1. Start OFMT (src\Ofmt.App\bin\$Configuration\...\ofmt.exe)."
 $textLines += "  2. SETTINGS > PATHS & TOOLS: check your paths, press SAVE SETTINGS."
 $textLines += "  3. SETTINGS > UASSET WORKBENCH: choose expand mode, remember expand/collapse, hide read-only rows."
 $textLines += "  4. UASSET WORKBENCH: OPEN an asset, change a value, UNDO, REDO, SAVE COPY AS."

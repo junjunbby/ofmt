@@ -1,0 +1,16 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <ProjectReference Include="..\Ofmt.Core\Ofmt.Core.csproj" />
+    <ProjectReference Include="..\Ofmt.Mesh\Ofmt.Mesh.csproj" />
+    <ProjectReference Include="..\Ofmt.Textures\Ofmt.Textures.csproj" />
+    <ProjectReference Include="..\Ofmt.Infrastructure\Ofmt.Infrastructure.csproj" />
+  </ItemGroup>
+
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+
+</Project>
