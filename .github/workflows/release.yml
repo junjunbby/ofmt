@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: 'Release tag, for example v0.2.0'
+        description: 'Release tag, for example v0.3.0'
         required: true
         type: string
 
@@ -91,13 +91,16 @@ jobs:
             '',
             'This release contains one file: `ofmt.exe`, a self-contained Windows x64 single-file build of the OFMT desktop app. Run it directly; no installer and no separate DLLs are needed. On first start, the app extracts its runtime to a temporary folder, and the bundled tools (`repak`, `retoc`) are extracted on first use.',
             '',
-            'Highlights:',
-            '- Item modding: scan items and weapons, edit properties, compare changes, build and deploy mod packages.',
-            '- Real Fortnite 14.60 Zen support: weapons, ammo, Material/MaterialInstance and DataTables (`AthenaRangedWeapons`, `LootLevelData`) with typed rows, verified edits and byte-identical unchanged round-trips.',
-            '- Raw asset cooking: edit textures, sounds and meshes, then run the Unreal import, cook and package workflow.',
-            '- Property and stat editor, plus the UAsset Workbench with tree, JSON, header, imports/exports, DataTables, diff and `.usmap` tools.',
-            '- Custom items: CID/EID/HID/HS/CP, montages, sound cues and `AssetRegistry.bin`.',
+            'What is new in v0.3.0:',
+            '- Core item workflow fixes: modern Havoc WID `.uasset` exports fall back to the sibling FModel JSON when the `.usmap` does not match the asset build.',
+            '- 3D preview: mesh references from the item (`WeaponMeshOverride`, `PickupSkeletalMesh`, `SkeletalMeshOverride`, and others) resolve matching exported `.glb`/`.fbx`/`.obj` files; missing meshes show the expected mesh name.',
+            '- Item Studio tabs: after `.uasset` import, choose `STATS WORKFLOW` - `MANUAL` or `JSON`.',
+            '- FModel JSON stat import: reads `DataList`, `WeaponStatHandle`, and `Properties`, loads the linked local DataTable row, and makes the stat values editable (`items fmodel-import` in the CLI).',
+            '- `IMPORT RAW` next to each mesh, texture/material, and sound reference: copies the selected file into the Raw Assets folder, writes its `.ofmtraw.json` sidecar with the target content path, and reloads it in the Raw Assets tab (persists across restarts; `raw import` in the CLI).',
+            '- Havoc to Pump fix: replacement builds rename the Zen export correctly; replacing the Havoc WID with the standard Pump WID now stages, verifies, and builds a pak.',
             '- Bundled tools: `repak` and `retoc` are embedded in the exe and extracted automatically on first use.',
+            '',
+            'Verification note: The WinUI UI, viewport rendering, file pickers, and Raw Assets tab interactions were not visually tested in the Linux build environment. The Unreal cook/raw import and in-game test still need to be checked on Windows with Unreal Engine 4.26. The Windows CI build and automated tests cover the services, CLI, and release packaging.',
             '',
             'Requirements: Windows 10/11 x64 and the Microsoft Edge WebView2 Runtime. Some workflows also need external tools such as Unreal Engine 4.26 or Blender.'
           ) -join "`n"
