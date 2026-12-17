@@ -4,7 +4,7 @@
 
 OFMT is a local Windows modding workbench for **Fortnite 14.60** assets and Unreal Engine 4.26 cooking. It combines a WinUI 3 desktop app (`ofmt.exe`) with a command-line tool (`ofmt.exe` / `ofmt.dll`) for inspecting, editing, cooking, packaging and testing local asset copies.
 
-> **Preview:** [`docs/screenshots/00-asset-library.png`](docs/screenshots/00-asset-library.png) is a rendered preview of the OFMT UI (not a real app screenshot). All preview PNGs carry OFMT branding and the label „GERENDERTE VORSCHAU · NICHT DIE ECHTE APP“; the static renderer lives in [`tools/screenshot-renderer/`](tools/screenshot-renderer/README.md). See [`docs/screenshots/README.md`](docs/screenshots/README.md) for all views and how they were generated.
+> **Preview:** [`docs/screenshots/00-asset-library.png`](docs/screenshots/00-asset-library.png) is a rendered preview of the OFMT UI (not a real app screenshot). All preview PNGs carry OFMT branding and the label `RENDERED PREVIEW · NOT THE REAL APP`; the static renderer lives in [`tools/screenshot-renderer/`](tools/screenshot-renderer/README.md). See [`docs/screenshots/README.md`](docs/screenshots/README.md) for all views and how they were generated.
 
 OFMT works only on local files that you provide. Original files are never overwritten in place. The repository contains **no Fortnite or Epic assets, no AES keys and no game files**.
 
@@ -82,8 +82,8 @@ Existing raw-asset sidecars named `<file>.onyxraw.json` are still read and are r
 
 ## Documentation
 
-- **[Complete guide from zero (German, Fortnite 14.60)](docs/COMPLETE_GUIDE.md)** – installation, paths, 14.60 build, export, cooking, Item Studio, UAsset Workbench, DataTables, build/deploy and troubleshooting.
-- **[Windows test checklist](docs/WINDOWS_TEST_CHECKLIST.md)** – automated script and manual checklist for the PC-only checks (Punkte 1, 3, 4, 5).
+- **[Complete guide from zero (Fortnite 14.60)](docs/COMPLETE_GUIDE.md)** – installation, paths, 14.60 build, export, cooking, Item Studio, UAsset Workbench, DataTables, build/deploy and troubleshooting.
+- **[Windows test checklist](docs/WINDOWS_TEST_CHECKLIST.md)** – automated script and manual checklist for the PC-only checks (points 1, 3, 4, 5).
 - **[Legacy compatibility](docs/LEGACY_COMPATIBILITY.md)** – which old Onyx/S9 paths stay on purpose, why, and when they can be removed.
 - **[14.60 technical assessment and research](docs/PHASE1_TECHNICAL_ASSESSMENT.md)**
 - [Raw Assets / Cooking and retoc](docs/RAW_ASSETS_AND_RETOC.md)

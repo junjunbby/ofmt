@@ -13,13 +13,13 @@ const outDir = path.join(root, 'docs', 'screenshots');
 
 const jobs = [
   { view: '00-asset-library', file: '00-asset-library.png', width: 1520, height: 980, scale: 2 },
-  { view: '01-inventar', file: '01-inventar.png', width: 1520, height: 980, scale: 2 },
-  { view: '02-viewport-item-karte', file: '02-viewport-item-karte.png', width: 654, height: 398, scale: 2 },
-  { view: '03-eigenschaften', file: '03-eigenschaften.png', width: 1520, height: 980, scale: 2 },
-  { view: '03b-eigenschaften-detail', file: '03b-eigenschaften-detail.png', width: 654, height: 455, scale: 2 },
+  { view: '01-inventory', file: '01-inventory.png', width: 1520, height: 980, scale: 2 },
+  { view: '02-viewport-item-card', file: '02-viewport-item-card.png', width: 654, height: 398, scale: 2 },
+  { view: '03-properties', file: '03-properties.png', width: 1520, height: 980, scale: 2 },
+  { view: '03b-properties-detail', file: '03b-properties-detail.png', width: 654, height: 455, scale: 2 },
   { view: '04-build-deploy', file: '04-build-deploy.png', width: 1520, height: 980, scale: 2 },
   { view: '04b-build-deploy-detail', file: '04b-build-deploy-detail.png', width: 452, height: 2664, scale: 2 },
-  { view: '05-ersetzen', file: '05-ersetzen.png', width: 1520, height: 980, scale: 2 },
+  { view: '05-replace', file: '05-replace.png', width: 1520, height: 980, scale: 2 },
   { view: '06-uasset-workbench', file: '06-uasset-workbench.png', width: 1520, height: 980, scale: 2 },
   { view: '06b-uasset-workbench-json', file: '06b-uasset-workbench-json.png', width: 1520, height: 980, scale: 2 },
   { view: '06c-uasset-workbench-container', file: '06c-uasset-workbench-container.png', width: 1520, height: 980, scale: 2 },

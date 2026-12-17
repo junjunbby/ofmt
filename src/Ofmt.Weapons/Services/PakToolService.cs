@@ -8,8 +8,8 @@ public sealed record PakInfo(string Path, string MountPoint, PakVersion Version,
 public sealed record PakVerificationResult(string Path, int FileCount, string MountPoint, PakVersion Version, IReadOnlyList<string> Checks);
 
 /// <summary>
-/// Paket-Werkzeuge: lesen, entpacken, packen und prüfen. repak wird genutzt wenn vorhanden;
-/// sonst arbeiten der eingebaute PakReader/PakBuilder von UAssetAPI (keine Platzhalter).
+/// Package tools: read, unpack, pack and verify. repak is used when available;
+/// otherwise the built-in PakReader/PakBuilder from UAssetAPI is used (no placeholders).
 /// </summary>
 public sealed class PakToolService
 {

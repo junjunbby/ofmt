@@ -1,18 +1,18 @@
-# UE 4.23 – Importnachweis und Blocker
+# UE 4.23 – Import Evidence and Blockers
 
-> **Hinweis (Repo-Hygiene):** `artifacts/` ist ein lokaler Arbeits- und Nachweisordner und wird nicht im Git-Repository geführt (siehe `.gitignore`). Die genannten Dateien entstehen bei den beschriebenen Läufen lokal neu; die zwei für Tests benötigten FBX-Fixtures liegen unter `assets/test/fbx/`.
+> **Note (repository hygiene):** `artifacts/` is a local working and evidence folder and is not tracked in the Git repository (see `.gitignore`). The files mentioned here are recreated locally by the described runs; the two FBX fixtures needed for tests are under `assets/test/fbx/`.
 
-**Stand:** 12.12.2026, erneut geprüft in Phase 2.1  
-**Status:** blockiert; kein Engine-Import ausgeführt.  
-**Gültig für:** OFMT Phase 2/2.1, Testprojekt `OfmtUE423Test`.
+**Last updated:** 2026-12-12, rechecked in Phase 2.1  
+**Status:** blocked; no engine import performed.  
+**Valid for:** OFMT Phase 2/2.1, test project `OfmtUE423Test`.
 
 ---
 
-## 1. Ergebnis
+## 1. Result
 
-Auf dem aktuellen Rechner ist **keine UE-4.23-Installation** vorhanden. Der Prototyp hat den Engine-Import deshalb nicht ausgeführt und nicht simuliert.
+There is **no UE 4.23 installation** on the current machine. The prototype therefore did not perform or simulate the engine import.
 
-Der Pipeline-Status bleibt:
+The pipeline status remains:
 
 ```text
 CompletedWithWarnings
@@ -20,13 +20,13 @@ ue423.blocked: UE 4.23 is not installed in the checked locations.
 The FBX was not imported into an engine.
 ```
 
-Das ist ausdrücklich **kein** Nachweis, dass der FBX-Import in UE 4.23 funktioniert.
+This is explicitly **not** evidence that FBX import works in UE 4.23.
 
 ---
 
-## 2. Nachweis des Hindernisses
+## 2. Evidence of the blocker
 
-Geprüft wurden:
+The following locations were checked:
 
 - `C:\Program Files\Epic Games\UE_4.23`
 - `C:\Program Files (x86)\Epic Games\UE_4.23`
@@ -34,144 +34,144 @@ Geprüft wurden:
 - `C:\Program Files\Epic Games\UE_4.23.1`
 - `D:\Epic Games\UE_4.23`
 - `D:\Program Files\Epic Games\UE_4.23`
-- die Umgebungsvariable `OFMT_UE423`
-- die Epic-Registry `HKLM\Software\EpicGames\Unreal Engine\4.23` und `HKCU\Software\Epic Games\Unreal Engine\Builds`
+- the `OFMT_UE423` environment variable
+- the Epic registry keys `HKLM\Software\EpicGames\Unreal Engine\4.23` and `HKCU\Software\Epic Games\Unreal Engine\Builds`
 
-Ergebnis: keine dieser Quellen liefert einen UE-4.23-Editor (`Engine\Binaries\Win64\UE4Editor.exe`, `UnrealEditor.exe` oder `UE4Editor-Cmd.exe`).
+Result: none of these sources provides a UE 4.23 editor (`Engine\Binaries\Win64\UE4Editor.exe`, `UnrealEditor.exe` or `UE4Editor-Cmd.exe`).
 
-Vorhanden sind auf dem Rechner andere Epic-Produkte, unter anderem Fortnite und Rocket League. Diese sind **kein Ersatz**:
+Other Epic products are installed on the machine, including Fortnite and Rocket League. These are **not a substitute**:
 
-- Fortnite ist ein geschützter Client und für dieses Projekt ausgeschlossen.
-- Ein modifiziertes `FnGameProj` ist nicht dasselbe wie eine Standard-UE-4.23-Installation.
-- Der Auftrag verlangt einen Import in ein eigenes, normales UE-4.23-Testprojekt.
-- Der Fortnite-Client wurde nicht geöffnet, verändert oder analysiert.
+- Fortnite is a protected client and is excluded for this project.
+- A modified `FnGameProj` is not the same as a standard UE 4.23 installation.
+- The task requires an import into a separate, normal UE 4.23 test project.
+- The Fortnite client was not opened, modified or analysed.
 
-Der frische Probe-Lauf liegt in `artifacts/phase2/probe.json`; der erneute Phase-2.1-Befund ist in `artifacts/phase21/ue423_probe.txt` festgehalten. In der Registry ist nur der Fortnite-Build eingetragen; unter `C:\Program Files\Epic Games` liegen nur `Fortnite` und `rocketleague`. Beides wird nicht als UE-4.23-Testumgebung verwendet.
-
----
-
-## 3. Voraussetzungen für den echten Test
-
-1. Eine lizenzierte **Unreal Engine 4.23**-Installation (Epic-Konto und passende Lizenz vorausgesetzt).
-2. Ein leeres C++- oder Blueprint-Projekt, zum Beispiel `OfmtUE423Test`.
-3. Die vier FBX-Dateien aus `artifacts/phase2/runs/*/mesh/`.
-4. Die zugehörigen PNGs aus `artifacts/phase2/runs/*/textures/`.
-5. Ein Screenshot oder Log des Importergebnisses.
-6. Keine Verwendung von Fortnite-Inhalten oder `FnGameProj`.
-
-Empfohlene Engine-Version: eine konkrete 4.23-Patchversion festlegen und im Bericht nennen. Die Versionsnummer darf nicht nur „4.23“ heißen, weil Patchstände abweichen können.
+The fresh probe run is in `artifacts/phase2/probe.json`; the repeated Phase 2.1 finding is recorded in `artifacts/phase21/ue423_probe.txt`. The registry contains only the Fortnite build; under `C:\Program Files\Epic Games` there are only `Fortnite` and `rocketleague`. Neither is used as a UE 4.23 test environment.
 
 ---
 
-## 4. Importverfahren
+## 3. Prerequisites for the real test
 
-### 4.1 Projekt anlegen
+1. A licensed **Unreal Engine 4.23** installation (Epic account and suitable licence required).
+2. An empty C++ or Blueprint project, for example `OfmtUE423Test`.
+3. The four FBX files from `artifacts/phase2/runs/*/mesh/`.
+4. The matching PNGs from `artifacts/phase2/runs/*/textures/`.
+5. A screenshot or log of the import result.
+6. No use of Fortnite content or `FnGameProj`.
 
-1. UE 4.23 starten.
-2. Neues Projekt `OfmtUE423Test` anlegen.
-3. Kein Fortnite-Template und kein `FnGameProj` verwenden.
-4. Projekt einmal öffnen und speichern.
+Recommended engine version: choose a concrete 4.23 patch version and state it in the report. The version number must not be just "4.23" because patch levels can differ.
 
-### 4.2 FBX importieren
+---
 
-Für jedes Modell:
+## 4. Import procedure
 
-1. Im Content Browser einen Ordner `OfmtTest/<Modell>` anlegen.
-2. `Import` wählen und die FBX-Datei importieren.
-3. Im FBX-Importdialog prüfen:
+### 4.1 Create the project
+
+1. Start UE 4.23.
+2. Create a new project `OfmtUE423Test`.
+3. Do not use a Fortnite template or `FnGameProj`.
+4. Open and save the project once.
+
+### 4.2 Import the FBX
+
+For each model:
+
+1. Create a folder `OfmtTest/<Model>` in the Content Browser.
+2. Choose `Import` and import the FBX file.
+3. In the FBX import dialog check:
    - `Import Mesh`
    - `Import Materials`
-   - `Combine Meshes` zunächst **aus**, damit Material-Slots getrennt bleiben.
-   - `Generate Lightmap UVs` zunächst **aus**, um keine zusätzlichen UV-Kanäle zu erzeugen.
-   - `Transform Vertex to Absolute` und Achsen nach Sicht prüfen.
-4. Import bestätigen.
-5. Ergebnis doppelklicken und Static Mesh öffnen.
+   - Leave `Combine Meshes` **off** at first so material slots stay separate.
+   - Leave `Generate Lightmap UVs` **off** at first to avoid creating extra UV channels.
+   - Check `Transform Vertex to Absolute` and the axes visually.
+4. Confirm the import.
+5. Double-click the result and open the Static Mesh.
 
-### 4.3 Erwartete Werte
+### 4.3 Expected values
 
-| Modell | Dreiecke | Materialien | Erwartete Bounds |
+| Model | Triangles | Materials | Expected bounds |
 |---|---:|---:|---|
 | `cube_textured` | 12 | 1 | 2 × 2 × 2 m → in UE 200 × 200 × 200 UU |
-| `multi_material` | 24 | 2 | 3,5 × 1 × 1 m → 350 × 100 × 100 UU |
+| `multi_material` | 24 | 2 | 3.5 × 1 × 1 m → 350 × 100 × 100 UU |
 | `alpha_panel` | 2 | 1 | 2 × 2 × 0 m → 200 × 200 × 0 UU |
-| `complex_sphere` | 2.944 | 3 | 3 × 3 × 3 m → 300 × 300 × 300 UU |
+| `complex_sphere` | 2,944 | 3 | 3 × 3 × 3 m → 300 × 300 × 300 UU |
 
-Die UE-Einheit ist Zentimeter. Ob der Blender-FBX-Export diese Erwartung tatsächlich erfüllt, ist **ungeprüft**. Phase 2.1 liest den FBX-`UnitScaleFactor` und normalisiert die OFMT-Bounds auf Meter; der Blender-Re-Import des aus dem Test-FBX erzeugten FBX bestätigt 2 m. Der UE-Import bleibt trotzdem eine separate, offene Prüfung.
+The UE unit is centimetres. Whether the Blender FBX export actually meets this expectation is **unverified**. Phase 2.1 reads the FBX `UnitScaleFactor` and normalises the OFMT bounds to metres; Blender re-import of the FBX generated from the test FBX confirms 2 m. The UE import nevertheless remains a separate, open check.
 
-### 4.4 Texturen
+### 4.4 Textures
 
-Die PNGs liegen separat vor. Der aktuelle Blender-Exporter bettet sie nicht in das FBX ein.
+The PNGs are available separately. The current Blender exporter does not embed them in the FBX.
 
-1. PNGs in denselben UE-Ordner importieren.
-2. Im importierten Material prüfen, ob Diffuse/Normal/Opacity automatisch zugeordnet wurden.
-3. Falls nicht: Texturen manuell zuweisen und den Zustand dokumentieren.
-4. Besonders prüfen:
-   - `T_Alpha_D.png`: Transparenz und Alpha-Maske.
-   - `T_Cube_N.png`: Normalmap-Farbraum (Non-Color).
+1. Import the PNGs into the same UE folder.
+2. In the imported material, check whether diffuse/normal/opacity were assigned automatically.
+3. If not: assign the textures manually and document the state.
+4. Check in particular:
+   - `T_Alpha_D.png`: transparency and alpha mask.
+   - `T_Cube_N.png`: normal map colour space (Non-Color).
    - `T_Cube_D.png`: sRGB.
 
-### 4.5 Ergebnis prüfen
+### 4.5 Check the result
 
-Für jedes Modell dokumentieren:
+Document the following for each model:
 
-- Import erfolgreich: ja/nein.
-- Static-Mesh-Dreiecke.
-- Materialanzahl.
-- Texturzuordnung.
-- Bounding Box / Maßstab.
-- Auffälligkeiten (verschobene Achsen, falsche Skalierung, fehlende Materialien).
-- Screenshot des Static Mesh und des Material-Editors.
+- Import successful: yes/no.
+- Static mesh triangles.
+- Material count.
+- Texture assignment.
+- Bounding box / scale.
+- Issues (shifted axes, wrong scaling, missing materials).
+- Screenshot of the Static Mesh and the Material Editor.
 
-### 4.6 Bericht aktualisieren
+### 4.6 Update the report
 
-Erst wenn alle vier Modelle geprüft sind:
+Only after all four models have been checked:
 
-1. Ergebnis in `docs/PHASE2_VERTICAL_PROTOTYPE.md` unter „UE-4.23-Kompatibilität“ ergänzen.
-2. Den Pipeline-Status nicht künstlich auf `Success` setzen; die Engine-Prüfung bleibt ein separater Nachweis.
-3. Fehlgeschlagene Modelle klar benennen.
-4. Keine Screenshots oder Logs erfinden.
+1. Add the result to `docs/PHASE2_VERTICAL_PROTOTYPE.md` under "UE 4.23 Compatibility".
+2. Do not artificially set the pipeline status to `Success`; the engine check remains separate evidence.
+3. Name failed models clearly.
+4. Do not invent screenshots or logs.
 
 ---
 
-## 5. Bekannte Risiken
+## 5. Known risks
 
-| Risiko | Auswirkung | Prüfung |
+| Risk | Impact | Check |
 |---|---|---|
-| FBX-Einheiten | UE importiert 100× zu groß/klein | Bounds im Static Mesh messen |
-| Y-up/Z-up | Modell liegt auf der falschen Achse | Ansicht und Bounds prüfen |
-| Materialnamen | UE legt andere Material-Slots an | Materialanzahl und Namen vergleichen |
-| Texturpfade | Texturen fehlen im Material | PNGs separat importieren und zuweisen |
-| FBX-Version | UE 4.23 akzeptiert den Blender-FBX-Standard nicht | Importdialog und Log prüfen |
-| Re-Import | Blender und UE zählen Vertices unterschiedlich | nur Dreiecke und Bounds als harte Kriterien verwenden |
+| FBX units | UE imports 100× too large/small | Measure bounds in the Static Mesh |
+| Y-up/Z-up | Model lies on the wrong axis | Check view and bounds |
+| Material names | UE creates different material slots | Compare material count and names |
+| Texture paths | Textures missing in the material | Import PNGs separately and assign them |
+| FBX version | UE 4.23 does not accept the Blender FBX standard | Check import dialog and log |
+| Re-import | Blender and UE count vertices differently | Use only triangles and bounds as hard criteria |
 
 ---
 
-## 6. Was der Prototyp bereits leistet
+## 6. What the prototype already does
 
-- Er erkennt das Fehlen von UE 4.23 und schreibt eine Warnung.
-- Er setzt den Status nicht auf „erfolgreich“.
-- Er prüft ausschließlich UE-4.23-Pfade und schließt Fortnite-Pfade aus.
-- Er erzeugt die FBX-Dateien und die zugehörigen Berichte.
-- Er verifiziert die FBX-Dateien unabhängig mit Blender.
+- It detects the absence of UE 4.23 and writes a warning.
+- It does not set the status to "successful".
+- It checks only UE 4.23 paths and excludes Fortnite paths.
+- It creates the FBX files and the associated reports.
+- It verifies the FBX files independently with Blender.
 
-## 7. Was der Prototyp nicht leistet
+## 7. What the prototype does not do
 
-- Kein Start von UE 4.23.
-- Kein automatisierter Editor-Import.
-- Keine UAsset-Prüfung.
-- Keine Aussage über UE-Materialien oder Texturzuordnung.
-- Keine Aussage über FnGameProj-Kompatibilität.
+- No start of UE 4.23.
+- No automated editor import.
+- No UAsset check.
+- No statement about UE materials or texture assignment.
+- No statement about FnGameProj compatibility.
 
 ---
 
-## 8. Freigabekriterium
+## 8. Acceptance criterion
 
-Der UE-4.23-Test gilt erst als bestanden, wenn:
+The UE 4.23 test counts as passed only when:
 
-- eine echte UE-4.23-Installation verwendet wurde,
-- alle vier FBX importiert wurden,
-- Dreiecke und Materialien den Erwartungen entsprechen oder Abweichungen erklärt sind,
-- der Maßstab dokumentiert ist,
-- und ein nachvollziehbarer Screenshot/Log vorliegt.
+- a real UE 4.23 installation was used,
+- all four FBX files were imported,
+- triangles and materials match expectations or deviations are explained,
+- the scale is documented,
+- and a traceable screenshot/log exists.
 
-Bis dahin bleibt der Status **blockiert**.
+Until then the status remains **blocked**.

@@ -1,127 +1,127 @@
-# Fehlerbehebung – OFMT
+# Troubleshooting – OFMT
 
-**Stand:** 16.12.2026  
-Jede Meldung in OFMT soll **was passiert ist** und **was du tun kannst** nennen. Diese Seite ordnet die häufigsten Fälle ein.
+**Last updated:** 2026-12-16  
+Every message in OFMT should state **what happened** and **what you can do**. This page explains the most common cases.
 
 ---
 
-## 1. Build, Start und Windows-Schnelltest
+## 1. Build, startup and Windows smoke test
 
-| Meldung / Problem | Was passiert ist | Was tun |
+| Message / problem | What happened | What to do |
 |---|---|---|
-| `dotnet was not found on PATH` | Das Skript findet das .NET SDK nicht. | .NET 10 SDK von https://dotnet.microsoft.com/download installieren, ein neues Terminal öffnen und `dotnet --version` prüfen (muss `10.x` zeigen). |
-| `dotnet build failed with exit code …` | Die Lösung ließ sich nicht bauen. | `artifacts\windows-smoke\build.log` öffnen; die erste Zeile mit `error` suchen. Häufig fehlt das Windows-SDK/WindowsAppSDK oder NuGet-Pakete konnten nicht geladen werden (Internet/Proxy prüfen). |
-| `ofmt.dll not found` | Der Build hat kein CLI-Ausgabeverzeichnis erzeugt. | Ohne `-SkipBuild` laufen lassen oder `dotnet build src\Ofmt.Cli\Ofmt.Cli.csproj -c Release` ausführen. |
-| `ofmt.exe was not found` | Die App-Ausgabe fehlt oder liegt in einem anderen Unterordner. | Build-Log prüfen; die App mit `dotnet run --project src\Ofmt.App\Ofmt.App.csproj -c Release` starten. |
-| `No settings file yet` | Erster Start oder Datei gelöscht. | App starten, **SETTINGS → PATHS & TOOLS** ausfüllen, **SAVE SETTINGS** drücken. Die Datei liegt unter `%LOCALAPPDATA%\OFMT\settings.json`. |
-| `found … but it could not be parsed` | `settings.json` ist beschädigt. | In der App **SETTINGS** öffnen und **SAVE SETTINGS** drücken (schreibt die Datei neu) oder die Datei nach Sicherung löschen. |
-| App startet nicht / Fenster leer | Meist fehlt WebView2 oder die Windows-App-Runtime. | Microsoft Edge WebView2 Evergreen Runtime installieren; Windows-Update prüfen; Build-Log lesen. |
-| `items cook --dry-run` gibt Fehler | Unreal-Pfad oder `.uproject` fehlt. | In **SETTINGS → PATHS & TOOLS** UNREAL EDITOR (Datei oder Engine-Ordner) und UNREAL PROJECT setzen und speichern. Das ist vor der Einrichtung normal und im Schnelltest nur eine Warnung. |
+| `dotnet was not found on PATH` | The script cannot find the .NET SDK. | Install the .NET 10 SDK from https://dotnet.microsoft.com/download, open a new terminal and check `dotnet --version` (must show `10.x`). |
+| `dotnet build failed with exit code …` | The solution could not be built. | Open `artifacts\windows-smoke\build.log`; look for the first line with `error`. Often the Windows SDK/WindowsAppSDK is missing or NuGet packages could not be loaded (check internet/proxy). |
+| `ofmt.dll not found` | The build did not produce a CLI output directory. | Run without `-SkipBuild` or run `dotnet build src\Ofmt.Cli\Ofmt.Cli.csproj -c Release`. |
+| `ofmt.exe was not found` | The app output is missing or is in another subfolder. | Check the build log; start the app with `dotnet run --project src\Ofmt.App\Ofmt.App.csproj -c Release`. |
+| `No settings file yet` | First start or the file was deleted. | Start the app, fill in **SETTINGS → PATHS & TOOLS**, press **SAVE SETTINGS**. The file is at `%LOCALAPPDATA%\OFMT\settings.json`. |
+| `found … but it could not be parsed` | `settings.json` is corrupted. | Open **SETTINGS** in the app and press **SAVE SETTINGS** (rewrites the file), or back up and delete the file. |
+| App does not start / window is empty | Usually WebView2 or the Windows App Runtime is missing. | Install the Microsoft Edge WebView2 Evergreen Runtime; check Windows Update; read the build log. |
+| `items cook --dry-run` returns an error | The Unreal path or `.uproject` is missing. | Set and save UNREAL EDITOR (file or engine folder) and UNREAL PROJECT in **SETTINGS → PATHS & TOOLS**. This is normal before setup and only a warning in the smoke test. |
 
 ---
 
-## 2. UAsset Workbench – Öffnen und Speichern
+## 2. UAsset Workbench – opening and saving
 
-| Meldung / Problem | Was passiert ist | Was tun |
+| Message / problem | What happened | What to do |
 |---|---|---|
-| `empty` / `0 bytes` | Die Datei ist leer. | Datei erneut aus FModel exportieren oder eine andere Datei wählen; leere Dateien werden nicht als Asset behandelt. |
-| `Could not read … very small` / `Raw data` | Die Datei ist zu klein oder kein gültiges UAsset (falsche Engine-Version, abgeschnitten, umbenannt). | Engine-Version prüfen (14.60 → `UE 4.26`), Datei erneut exportieren, Endung/Quelle prüfen. |
-| `unrealistic name count` / `unrealistic import count` / `unrealistic export count` | Der Paket-Header nennt eine unplausible Zahl für eine so kleine Datei (beschädigt oder abgeschnitten). | Datei erneut aus FModel exportieren oder Original kopieren; nicht mit Gewalt öffnen. Die Prüfung läuft vor UAssetAPI, damit kein Speicher überläuft. |
-| `name map entry … unrealistic length` / `extends past the end` / `invalid UTF-8 or UTF-16 text` | Die NameMap ist beschädigt (falsche Länge, abgeschnittener Eintrag oder kaputte Zeichen). | Datei erneut exportieren; prüfen, ob `.uasset` und `.uexp` zusammenpassen. |
-| `nested deeper than 128 levels` | Der Property-Baum ist pathologisch tief verschachtelt. | Asset in UAssetGUI/JSON prüfen; wahrscheinlich beschädigt oder extrem ungewöhnlich. |
-| `table offset … lies outside` / `negative … count` | Header-Offset zeigt aus der Datei heraus bzw. Zähler ist negativ. | Datei ist abgeschnitten/korrupt: neu exportieren. |
-| `escapes the target folder` / `absolute or contains a drive/stream prefix` | Ein relativer Batch-/Importpfad würde den Zielordner verlassen (`..`, Laufwerk, absoluter Pfad). | Einfachen relativen Dateinamen verwenden; Batch-Zielordner getrennt vom Quellordner wählen. Nichts wurde außerhalb des Zielordners geschrieben. |
-| `.umap` wird abgelehnt | Die Workbench parst und schreibt keine Levels. | `.umap` bleibt in UAssetGUI/Unreal. Nur `.uasset`/`.uexp` öffnen; eine `.umap` nicht einfach in `.uasset` umbenennen. |
-| `.uexp` ohne `.uasset` | Zu einem Split-Export fehlt die Kopfdatei. | Immer das `.uasset` aus demselben Ordner öffnen; die passende `.uexp` wird automatisch geladen. |
-| `only .uasset or .uexp files are supported` | Andere Dateiendung gewählt. | Passende `.uasset`/`.uexp` wählen. |
-| Namen über 1024 Zeichen | NameMap-/FName-Grenze von UAssetAPI. | Kürzeren Namen verwenden. |
-| Speichern schlägt fehl / Read-back schlägt fehl | UAssetAPI konnte die geschriebene Kopie nicht identisch einlesen. | Das Ziel ist nicht überschrieben; andere Engine-Version/Mappings prüfen, Problem-Asset mit `asset tree`/JSON vergleichen und ggf. extern in UAssetGUI bearbeiten. |
-| Umlaute/Text kaputt nach Bearbeitung | Text-Property mit spezieller History (FormatText usw.) ist nur lesbar. | Solche Zeilen grau lassen (oder `HIDE READ-ONLY` nutzen); Bearbeitung über JSON-Export/Import oder UAssetGUI. |
+| `empty` / `0 bytes` | The file is empty. | Export the file again from FModel or choose another file; empty files are not treated as assets. |
+| `Could not read … very small` / `Raw data` | The file is too small or not a valid UAsset (wrong engine version, truncated, renamed). | Check the engine version (14.60 → `UE 4.26`), export the file again, check the extension/source. |
+| `unrealistic name count` / `unrealistic import count` / `unrealistic export count` | The package header claims an implausible count for such a small file (corrupt or truncated). | Export the file again from FModel or copy the original; do not force it open. The check runs before UAssetAPI so memory cannot overflow. |
+| `name map entry … unrealistic length` / `extends past the end` / `invalid UTF-8 or UTF-16 text` | The NameMap is corrupt (wrong length, truncated entry or broken characters). | Export the file again; check that `.uasset` and `.uexp` belong together. |
+| `nested deeper than 128 levels` | The property tree is pathologically deeply nested. | Check the asset in UAssetGUI/JSON; it is probably corrupt or extremely unusual. |
+| `table offset … lies outside` / `negative … count` | A header offset points outside the file or a count is negative. | The file is truncated/corrupt: export it again. |
+| `escapes the target folder` / `absolute or contains a drive/stream prefix` | A relative batch/import path would escape the target folder (`..`, drive, absolute path). | Use a simple relative file name; choose a batch target folder separate from the source folder. Nothing was written outside the target folder. |
+| `.umap` is rejected | The workbench does not parse or write levels. | Keep `.umap` in UAssetGUI/Unreal. Open only `.uasset`/`.uexp`; do not simply rename a `.umap` to `.uasset`. |
+| `.uexp` without `.uasset` | The header file of a split export is missing. | Always open the `.uasset` from the same folder; the matching `.uexp` is loaded automatically. |
+| `only .uasset or .uexp files are supported` | Another file extension was chosen. | Choose a matching `.uasset`/`.uexp`. |
+| Names longer than 1024 characters | NameMap/FName limit of UAssetAPI. | Use a shorter name. |
+| Save fails / read-back fails | UAssetAPI could not read the written copy back identically. | The target is not overwritten; check a different engine version/mappings, compare the problem asset with `asset tree`/JSON and edit it externally in UAssetGUI if needed. |
+| Umlauts/text corrupted after editing | A text property with a special history (FormatText etc.) is read-only. | Leave such rows grey (or use `HIDE READ-ONLY`); edit through JSON export/import or UAssetGUI. |
 
-Grundsatz: **SAVE COPY AS .UASSET** schreibt immer eine neue Datei und überschreibt die Quelle nicht. Originale und Split-Partner bleiben unberührt.
+Basic rule: **SAVE COPY AS .UASSET** always writes a new file and never overwrites the source. Originals and split partners remain untouched.
 
 ---
 
-## 3. Typen, Map-Overrides, Replace, Clipboard
+## 3. Types, map overrides, replace, clipboard
 
-| Meldung / Problem | Was passiert ist | Was tun |
+| Message / problem | What happened | What to do |
 |---|---|---|
-| `Map struct type override '…' is not valid` | Ein Override hat kein `=` oder ein Feld ist leer. | Format `MapPropertyName=KeyStruct:ValueStruct` verwenden, z. B. `Tracks=MovieSceneTrackIdentifier:MovieSceneTrackIdentifier`, `Ids=:LinearColor`. Pro Zeile ein Eintrag; `#`/`//` sind Kommentare. |
-| Map wird leer/roh angezeigt | Ohne Schema kennt UAssetAPI die Struct-Typen der Map nicht. | Map-Override für die Property setzen (App: **EDIT MAP TYPE OVERRIDES…**, CLI: `--map-overrides`) und Asset neu öffnen. |
-| `RawStruct`-Bytes führen zu fehlenden Folge-Properties | Bei einem *bekannten* Struct-Typ mit falscher Byte-Länge (z. B. `Guid` mit 4 Bytes) gerät UAssetAPI beim Lesen in den RawExport-Fallback und überspringt/verliert Folge-Properties. | Nur unbekannte Struct-Typen (`SmokeRawStruct`/`RawPayloadStruct` usw.) oder exakt die erwartete Byte-Länge verwenden. Im Zweifel vorher JSON exportieren und die Kopie mit Read-back prüfen. |
-| `SoftObjectPathList`-Änderung nach Speichern weg | UAssetAPI speichert eine gemeinsame SoftObjectPathList nur für UE5-Pakete. In UE4-Assets ist die Listenbearbeitung nur in-memory gültig. | Bei UE4-Assets den SoftObjectPath-Wert direkt in der Property bearbeiten (die App tut das); gemeinsame Listen für UE5-Assets nutzen. |
-| Replace: `old and new name are the same` / leer / zu lang | Ungültige Eingabe. | Unterschiedliche, nicht leere Namen bis 1024 Zeichen eingeben. |
-| Replace ersetzt weniger als erwartet | Es werden nur `FName`-Vorkommen ersetzt, keine `FString`-Texte. | `FString`-Inhalte (z. B. Text-Property) direkt im Wert-Editor ändern bzw. JSON nutzen. |
-| `Clipboard … not valid` / JSON-Fehler | Die Zwischenablage enthält kein gültiges Workbench-Entry-JSON (oder wurde extern verändert). | In der Workbench **COPY ENTRY** erneut ausführen und ohne Änderungen einfügen. |
-| `The root of a DataTable export holds rows (structs)` | Eine normale Property sollte in die Wurzel einer DataTable geklebt werden. | Eine DataTable-Zeile kopieren (für die Wurzel) oder als Ziel eine Zeile/ein Struct/Array/Map auswählen. |
-| `… expects a map entry` / Typkonflikt | Map-Eintrag und normale Property passen nicht zusammen. | Zum Eintrag die passende Map-Property auswählen; zum Feld eine normale Zielstruktur wählen. Nichts wurde verändert. |
-| Undo/Redo nicht verfügbar | Noch keine Änderung bzw. keine Historie (max. 20 Schritte, pro Asset, nach Save/Reopen neu). | Erst eine Änderung machen; Grenze von 20 Schritten beachten. |
-| `The undo delta path … no longer exists` | Ein Delta-Snapshot passt nicht mehr zum Baum (z. B. wenn externe Schritte die Struktur geändert haben). | Nichts wurde halb wiederhergestellt; das Asset als Kopie speichern und neu öffnen. Bei reproduzierbarem Ablauf bitte Schritte notieren. |
-| CSV/JSON-Import: `missing column(s)` / `column(s) that are not in the DataTable` | Die importierte Tabelle ist unvollständig oder enthält neue Spalten ohne Erlaubnis. | Die vollständige exportierte CSV/JSON bearbeiten; neue Spalten mit `--add-columns` bzw. „Add missing columns“ zulassen. Das Asset blieb unverändert. |
-| CSV/JSON-Import: `row(s) that are not in the DataTable` | Neue Zeilen wurden ohne Erlaubnis mitgeliefert. | `--create-rows` bzw. „Create missing rows“ aktivieren oder die Zeilen entfernen. Das Asset blieb unverändert. |
-| `invalid cell(s)` / `duplicate row` / `duplicate column` / `invalid value` | Validierung hat doppelte Zeilen, doppelte/leere Spalten oder falsche Typen gefunden (z. B. Text in Float, falsches Hex, ungültiger Pfad/Delegate). | Meldung mit Zeile/Spalte befolgen; `asset validate-table` bzw. **VALIDATE DATATABLE** zeigt alle Probleme. Erst nach Korrektur importieren. |
-| Diff zeigt keine Änderung, obwohl editiert wurde | Das geöffnete Asset wird mit seinem In-Memory-Stand verglichen; Filter oder **Only changed** kann Einträge ausblenden. | Filter leeren, **Only changed** ausschalten, mit derselben Datei bzw. gespeicherter Kopie vergleichen. |
-| Batch-Replace: Datei `NoMatch` / `Failed` | `NoMatch`: alter Name kam in der Datei nicht vor (übersprungen). `Failed`: Datei nicht lesbar/ kein gültiges Asset oder Zielpfad-Konflikt. | Bei `Failed` Meldung pro Datei lesen (Pfad, Grund); Quellordner prüfen, Zielordner getrennt wählen und ohne `--overwrite` nicht in vorhandene Dateien schreiben. Andere Dateien wurden trotzdem verarbeitet. |
-| `replace-references-folder`: Zielordner gleich Quellordner / Pfad-Ausbruch | Batch schreibt nie zurück in die Quelle und nie außerhalb des Zielordners. | Getrennten, neuen Zielordner (`--out`) wählen. |
+| `Map struct type override '…' is not valid` | An override has no `=` or a field is empty. | Use the format `MapPropertyName=KeyStruct:ValueStruct`, for example `Tracks=MovieSceneTrackIdentifier:MovieSceneTrackIdentifier`, `Ids=:LinearColor`. One entry per line; `#`/`//` are comments. |
+| Map is shown empty/raw | Without a schema UAssetAPI does not know the map's struct types. | Set a map override for the property (app: **EDIT MAP TYPE OVERRIDES…**, CLI: `--map-overrides`) and reopen the asset. |
+| `RawStruct` bytes cause missing following properties | For a *known* struct type with the wrong byte length (for example `Guid` with 4 bytes), UAssetAPI falls back to the raw export while reading and skips/loses following properties. | Use only unknown struct types (`SmokeRawStruct`/`RawPayloadStruct` etc.) or exactly the expected byte length. When in doubt, export JSON first and verify the copy with read-back. |
+| `SoftObjectPathList` change is gone after saving | UAssetAPI saves a shared SoftObjectPathList only for UE5 packages. In UE4 assets, list editing is valid in memory only. | In UE4 assets, edit the SoftObjectPath value directly in the property (the app does this); use shared lists for UE5 assets. |
+| Replace: `old and new name are the same` / empty / too long | Invalid input. | Enter different, non-empty names up to 1024 characters. |
+| Replace replaces less than expected | Only `FName` occurrences are replaced, not `FString` texts. | Edit `FString` contents (for example a text property) directly in the value editor or use JSON. |
+| `Clipboard … not valid` / JSON error | The clipboard contains no valid workbench entry JSON (or it was modified externally). | Run **COPY ENTRY** in the workbench again and paste without changes. |
+| `The root of a DataTable export holds rows (structs)` | A normal property was supposed to be pasted into the root of a DataTable. | Copy a DataTable row (for the root) or select a row/struct/array/map as the target. |
+| `… expects a map entry` / type conflict | Map entry and normal property do not match. | Select the matching map property for the entry; select a normal target structure for the field. Nothing was changed. |
+| Undo/redo not available | No change yet or no history (max. 20 steps, per asset, reset after save/reopen). | Make a change first; keep the 20-step limit in mind. |
+| `The undo delta path … no longer exists` | A delta snapshot no longer matches the tree (for example when external steps changed the structure). | Nothing was left half-restored; save the asset as a copy and reopen it. If the sequence is reproducible, note the steps. |
+| CSV/JSON import: `missing column(s)` / `column(s) that are not in the DataTable` | The imported table is incomplete or contains new columns without permission. | Edit the complete exported CSV/JSON; allow new columns with `--add-columns` or "Add missing columns". The asset remained unchanged. |
+| CSV/JSON import: `row(s) that are not in the DataTable` | New rows were supplied without permission. | Enable `--create-rows` or "Create missing rows", or remove the rows. The asset remained unchanged. |
+| `invalid cell(s)` / `duplicate row` / `duplicate column` / `invalid value` | Validation found duplicate rows, duplicate/empty columns or wrong types (for example text in a float, wrong hex, invalid path/delegate). | Follow the message with row/column; `asset validate-table` or **VALIDATE DATATABLE** shows all problems. Import only after fixing them. |
+| Diff shows no change although something was edited | The open asset is compared with its in-memory state; filters or **Only changed** can hide entries. | Clear the filter, turn off **Only changed**, compare with the same file or a saved copy. |
+| Batch replace: file `NoMatch` / `Failed` | `NoMatch`: the old name did not occur in the file (skipped). `Failed`: the file is unreadable/not a valid asset or the target path conflicts. | For `Failed`, read the per-file message (path, reason); check the source folder, choose a separate target folder and do not write into existing files without `--overwrite`. Other files were still processed. |
+| `replace-references-folder`: target folder equals source folder / path escape | The batch never writes back into the source and never outside the target folder. | Choose a separate, new target folder (`--out`). |
 
 ---
 
-## 4. `.usmap` patchen
+## 4. Patching `.usmap`
 
-| Meldung / Problem | Was passiert ist | Was tun |
+| Message / problem | What happened | What to do |
 |---|---|---|
-| `concrete engine version` | Engine-Version fehlt/`UNKNOWN`. | Konkrete Version angeben, z. B. `--engine 4.26` oder `4.27`. |
-| `already exists` / `--overwrite` fehlt | Zieldatei ist vorhanden und darf nicht überschrieben werden. | Anderen `--out`-Pfad wählen oder `--overwrite` setzen (bei In-place zusätzlich `--in-place`). |
-| `--out` fehlt | In-place-Patch ohne ausdrückliche Erlaubnis. | `--out <kopie.usmap>` angeben oder bewusst `--in-place` (mit `--overwrite`) verwenden; dabei entsteht `<datei>.bak` (bei weiteren Läufen `.bak.1`, `.bak.2`, …; vorhandene Sicherungen werden nicht überschrieben). |
-| `could not be read` / zu kurz | Die Datei ist keine gültige `.usmap` oder beschädigt. | Original prüfen; Ausgabekopie verwenden; `.bak` bzw. `.bak.N` bei In-place liegt daneben. |
-| `.usmap`-Endung erwartet | Andere Datei gewählt. | Passende `.usmap` wählen. |
-| Gepatchte Mappings werden im Client nicht akzeptiert | Version/Format passt nicht zum Asset oder die Mapping-Datei ist unvollständig. | Read-back mit `asset usmap-info` prüfen; nur Kopien patchen; Original-Mappings als Backup behalten. Echte 14.60-Mappings sind hier ungetestet. |
-| `usmap-check`: nicht kompatibel / `Compatible false` | Die Versionen der `.usmap` passen nicht zum Paket-Header des Assets (oder unversioniertes Asset ohne konkrete UE4-Version in den Mappings). | Passende Mappings verwenden oder unversionierte Mappings zuerst mit `asset patch-usmap --engine 4.26` patchen; Meldung nennt Mapping- und Asset-Version. Exit-Code `2`. |
-| `usmap-compare`: Unterschiede bei Namen/Enums/Schemas | Die beiden Mappings stammen aus verschiedenen Engine-Versionen oder Builds. | Versionen (`--json`) prüfen; die Ausgabe listet `+`/`-`/`~` je Eintrag und getrennte Versionsunterschiede. |
+| `concrete engine version` | The engine version is missing/`UNKNOWN`. | Specify a concrete version, for example `--engine 4.26` or `4.27`. |
+| `already exists` / `--overwrite` missing | The target file exists and must not be overwritten. | Choose another `--out` path or set `--overwrite` (for in-place also add `--in-place`). |
+| `--out` missing | In-place patch without explicit permission. | Specify `--out <copy.usmap>` or deliberately use `--in-place` (with `--overwrite`); this creates `<file>.bak` (on further runs `.bak.1`, `.bak.2`, …; existing backups are not overwritten). |
+| `could not be read` / too short | The file is not a valid `.usmap` or is corrupt. | Check the original; use an output copy; the `.bak` or `.bak.N` for in-place sits next to it. |
+| `.usmap` extension expected | Another file was chosen. | Choose a matching `.usmap`. |
+| Patched mappings are not accepted in the client | Version/format does not match the asset or the mapping file is incomplete. | Check read-back with `asset usmap-info`; patch only copies; keep original mappings as a backup. Real 14.60 mappings are untested here. |
+| `usmap-check`: not compatible / `Compatible false` | The `.usmap` versions do not match the asset's package header (or an unversioned asset without a concrete UE4 version in the mappings). | Use matching mappings or first patch unversioned mappings with `asset patch-usmap --engine 4.26`; the message names the mapping and asset versions. Exit code `2`. |
+| `usmap-compare`: differences in names/enums/schemas | The two mappings come from different engine versions or builds. | Check versions (`--json`); the output lists `+`/`-`/`~` per entry and separate version differences. |
 
 ---
 
-## 5. DataTables, Item Studio, Cooking und Deployment
+## 5. DataTables, Item Studio, cooking and deployment
 
-| Meldung / Problem | Was passiert ist | Was tun |
+| Message / problem | What happened | What to do |
 |---|---|---|
-| Große Tabelle wirkt langsam | Viele Zeilen/Spalten im Baum. | `EXPAND TREE WHEN AN ASSET OPENS` auf `Default` lassen, Filter nutzen, `HIDE READ-ONLY` aktivieren. Gemessen bis 5.000 Zeilen × 13 Spalten; Wertänderungen nutzen Delta-Undo-Snapshots, strukturelle Änderungen vollständige Snapshots. |
-| DataTable-Link schlägt fehl | Tabelle/Zeile/Handle fehlt oder das Original wurde als Ziel gewählt. | Tabelle und Zeile prüfen; neues Ausgabeziel für die verknüpfte Kopie wählen. |
-| `Unreal Editor executable … was not found` | Kein Editor eingetragen oder Pfad falsch. | **SETTINGS → PATHS & TOOLS → UNREAL EDITOR** auf Datei oder Engine-Ordner setzen. |
-| `No Unreal project (.uproject) is configured` | Projekt fehlt. | **UNREAL PROJECT** setzen. |
-| `The Unreal project has no Content folder` | Projektordner ohne `Content`. | Assets in Unreal importieren oder Projekt prüfen. |
-| `Unreal cook failed with exit code …` / Timeout | Unreal-Cook-Fehler oder Zeitlimit. | `cook.log` öffnen (Pfad steht in der Meldung); Timeout mit `--timeout` erhöhen. |
-| `no cooked Content folder was found` | Cook endete mit 0, aber ohne `Saved/Cooked/.../Content`. | Projektname/Plattform prüfen, Log öffnen. |
-| `retoc was not found` | IoStore gewählt, aber `retoc.exe` fehlt. | **RETOC.EXE** setzen oder Classic-Container wählen. |
-| Item im Testbuild nicht sichtbar | Paket nicht im Paks-Ordner, falscher Name/Container oder Konflikt. | `*_P.pak` direkt im `Paks`-Ordner? Name endet auf `_P`? Ältere Datei gleichen Namens vorhanden (wird nicht überschrieben)? Container passend? Log/Manifest prüfen. Neue Datei entfernen, um den Testbuild zurückzusetzen. |
-| Deploy verweigert | Zieldatei existiert bereits. | Nichts wird überschrieben; vorhandene Datei sichern/umbenennen oder anderen Mod-Namen verwenden. |
+| Large table feels slow | Many rows/columns in the tree. | Leave `EXPAND TREE WHEN AN ASSET OPENS` on `Default`, use filters, enable `HIDE READ-ONLY`. Measured up to 5,000 rows × 13 columns; value changes use delta undo snapshots, structural changes use full snapshots. |
+| DataTable link fails | Table/row/handle is missing or the original was chosen as the target. | Check the table and row; choose a new output target for the linked copy. |
+| `Unreal Editor executable … was not found` | No editor configured or the path is wrong. | Set **SETTINGS → PATHS & TOOLS → UNREAL EDITOR** to the file or engine folder. |
+| `No Unreal project (.uproject) is configured` | Project is missing. | Set **UNREAL PROJECT**. |
+| `The Unreal project has no Content folder` | Project folder without `Content`. | Import assets into Unreal or check the project. |
+| `Unreal cook failed with exit code …` / timeout | Unreal cook error or time limit. | Open `cook.log` (path is in the message); increase the timeout with `--timeout`. |
+| `no cooked Content folder was found` | Cook ended with 0 but without `Saved/Cooked/.../Content`. | Check the project name/platform, open the log. |
+| `retoc was not found` | IoStore chosen, but `retoc.exe` is missing. | Set **RETOC.EXE** or choose a classic container. |
+| Item not visible in the test build | Package not in the Paks folder, wrong name/container or conflict. | Is `*_P.pak` directly in the `Paks` folder? Does the name end in `_P`? Is an older file with the same name present (it is not overwritten)? Does the container match? Check log/manifest. Remove the new file to reset the test build. |
+| Deploy refuses | The target file already exists. | Nothing is overwritten; back up/rename the existing file or use another mod name. |
 
 ---
 
-## 6. Wo stehen Logs und Berichte?
+## 6. Where are logs and reports?
 
-- Windows-Schnelltest: `artifacts\windows-smoke\` (`report.txt`, `smoke-report.json`, `build.log`, `selftest.log`, `selftest.json`, `tools.log`, `cook-dry-run.log`).
-- Einstellungen: `%LOCALAPPDATA%\OFMT\settings.json`.
-- Cook/Staging: `<CookStagingRoot>\<name>_<Zeitstempel>\Logs\cook.log` und `manifest.json` (Standard `CookStagingRoot`: `%LOCALAPPDATA%\OFMT\cook`).
-- Mod-Builds/Backups: `<WorkspaceRoot>` (Standard `%LOCALAPPDATA%\OFMT\weapon_mods`).
+- Windows smoke test: `artifacts\windows-smoke\` (`report.txt`, `smoke-report.json`, `build.log`, `selftest.log`, `selftest.json`, `tools.log`, `cook-dry-run.log`).
+- Settings: `%LOCALAPPDATA%\OFMT\settings.json`.
+- Cook/staging: `<CookStagingRoot>\<name>_<timestamp>\Logs\cook.log` and `manifest.json` (default `CookStagingRoot`: `%LOCALAPPDATA%\OFMT\cook`).
+- Mod builds/backups: `<WorkspaceRoot>` (default `%LOCALAPPDATA%\OFMT\weapon_mods`).
 
 
 ---
 
-## Raw Assets / Cooking und retoc
+## Raw Assets / Cooking and retoc
 
-| Meldung / Problem | Was passiert ist | Was tun |
+| Message / problem | What happened | What to do |
 |---|---|---|
-| `Unreal Editor executable … was not found` im Raw-Tab | Editor-Pfad fehlt oder falsch (Raw-Tab nutzt bewusst keine automatische Fremderkennung) | Links unter „Engine, Blender & path settings“ **UNREAL EDITOR** setzen und **SAVE PATHS** drücken. |
-| `The Unreal project has no Content folder` | `.uproject`-Ordner enthält kein `Content` | Projekt einmal in Unreal öffnen oder Ordner anlegen. |
-| `Blender PSK conversion failed` | Kein Blender-Pfad oder PSK-Add-on fehlt | **BLENDER.EXE** setzen; PSK-Add-on in Blender installieren oder Mesh vorher als FBX exportieren. |
-| Import-Schritt schlägt fehl (`Unreal Python import failed`) | Python-Plugin nicht aktiv, Enum-Wert unbekannt, Property-Readback weicht ab oder Datei nicht importierbar | Im `.uproject` **Python Editor Script Plugin** und **Editor Scripting Utilities** aktivieren; `Prepared/../Logs/import.log` lesen; die Meldung nennt die nicht angewendete Property (z. B. `compression_settings`, `lod_group`, `loading_behavior`). |
-| `PSA animation files are not supported` | `.psa`-Datei im Raw-Ordner | `.psa` entfernen; OFMT erzeugt noch keine AnimSequence/AnimMontage-Assets. Animationen ggf. mit UFMT konvertieren oder als FBX importieren. |
-| `Two raw files map to the same Unreal package` | Zwei Rohdateien mit gleichem Namen in verschiedenen Unterordnern | Eine Datei umbenennen (z. B. `T_Rock_A.png` / `T_Rock_B.png`) und neu kochen. |
-| `Editor properties were not applied` / `Mesh import options failed` | UE-Version unterstützt eine gewählte Property oder einen Enum-Wert nicht | Meldung im Import-Log prüfen, Property auf Standard setzen (z. B. Ladeverhalten `INHERITED`, Kollision `Default`) oder UE-Version prüfen. |
-| `Cooking finished, but no cooked .uasset was found for …` | Import landete nicht unter `/Game/OFMTCooked/...` oder Cook hat das Asset nicht erfasst | Import-Skript und Cook-Log prüfen; Pfad im generierten Skript und Projekt-Content kontrollieren. |
-| `Raw asset … has no cooked files … Re-cook it` | Gekochtes Asset wurde aus `<Staging>/RawAssetLibrary` gelöscht | In **Raw Assets / Cooking** neu kochen, dann in Item Studio **REFRESH RAW LIBRARY**. |
-| `Saving resizes/rewrites` schlägt fehl (`Width must be a whole number`) | Ungültige Zahl im Editorfeld | Ganzzahl bzw. Dezimalzahl mit Punkt eingeben (z. B. `1.5`). |
-| Wellenform fehlt bei Sound | Nur PCM-WAV wird analysiert | WAV verwenden; andere Formate (OGG/MP3/FLAC) lassen sich trotzdem abspielen/ersetzen, zeigen aber keine Wellenform/Dauer. |
-| Vorschau/Abspielen zeigt nichts | Datei wurde verschoben oder Format wird vom Windows-Media-Stack nicht unterstützt | Datei erneut laden; Format prüfen (WAV/MP3/OGG). |
-| IoStore oder `to-zen`/`to-legacy` meldet `retoc was not found` | `retoc.exe` nicht gefunden; Classic-`.pak` ist nativ | **RETOC.EXE** setzen oder installieren (`https://github.com/trumank/retoc/releases`); für Classic-`.pak` **PACK/UNPACK** ohne retoc nutzen. |
+| `Unreal Editor executable … was not found` in the Raw tab | Editor path is missing or wrong (the Raw tab deliberately does not auto-detect external tools) | Set **UNREAL EDITOR** on the left under "Engine, Blender & path settings" and press **SAVE PATHS**. |
+| `The Unreal project has no Content folder` | The `.uproject` folder contains no `Content` | Open the project once in Unreal or create the folder. |
+| `Blender PSK conversion failed` | No Blender path or the PSK add-on is missing | Set **BLENDER.EXE**; install the PSK add-on in Blender or export the mesh as FBX first. |
+| Import step fails (`Unreal Python import failed`) | Python plugin not enabled, unknown enum value, property read-back differs or the file cannot be imported | Enable **Python Editor Script Plugin** and **Editor Scripting Utilities** in `.uproject`; read `Prepared/../Logs/import.log`; the message names the property that was not applied (for example `compression_settings`, `lod_group`, `loading_behavior`). |
+| `PSA animation files are not supported` | `.psa` file in the raw folder | Remove `.psa`; OFMT does not yet create AnimSequence/AnimMontage assets. Convert animations with UFMT or import them as FBX if needed. |
+| `Two raw files map to the same Unreal package` | Two raw files with the same name in different subfolders | Rename one file (for example `T_Rock_A.png` / `T_Rock_B.png`) and cook again. |
+| `Editor properties were not applied` / `Mesh import options failed` | The UE version does not support a chosen property or enum value | Check the message in the import log, reset the property to the default (for example loading behaviour `INHERITED`, collision `Default`) or check the UE version. |
+| `Cooking finished, but no cooked .uasset was found for …` | Import did not land under `/Game/OFMTCooked/...` or the cook did not pick up the asset | Check the import script and cook log; verify the path in the generated script and the project content. |
+| `Raw asset … has no cooked files … Re-cook it` | Cooked asset was deleted from `<Staging>/RawAssetLibrary` | Cook again in **Raw Assets / Cooking**, then **REFRESH RAW LIBRARY** in Item Studio. |
+| `Saving resizes/rewrites` fails (`Width must be a whole number`) | Invalid number in the editor field | Enter an integer or a decimal number with a dot (for example `1.5`). |
+| Waveform missing for sound | Only PCM WAV is analysed | Use WAV; other formats (OGG/MP3/FLAC) can still be played/replaced, but show no waveform/duration. |
+| Preview/playback shows nothing | The file was moved or the format is not supported by the Windows media stack | Reload the file; check the format (WAV/MP3/OGG). |
+| IoStore or `to-zen`/`to-legacy` reports `retoc was not found` | `retoc.exe` not found; classic `.pak` is native | Set **RETOC.EXE** or install it (`https://github.com/trumank/retoc/releases`); for classic `.pak`, use **PACK/UNPACK** without retoc. |

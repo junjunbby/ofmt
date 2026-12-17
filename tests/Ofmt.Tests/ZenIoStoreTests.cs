@@ -652,7 +652,7 @@ public sealed class ZenIoStoreTests
 
         Assert.False(ZenPackage.HasLegacySignature(File.ReadAllBytes(fixture.AssetPath)));
         Assert.Equal(layout, fixture.Package.Layout);
-        Assert.Contains("Zen-IoStore-Asset erkannt", fixture.Package.DetectionMessage);
+        Assert.Contains("Zen-IoStore asset detected", fixture.Package.DetectionMessage);
         Assert.Equal((ulong)fixture.ExportBlob.Length, fixture.Package.ExportMap[0].CookedSerialSize);
         Assert.Equal(fixture.ExportBlob, fixture.Package.ExportBlobs[0]);
 
@@ -662,13 +662,13 @@ public sealed class ZenIoStoreTests
         var open = UAssetWorkbench.Open(fixture.AssetPath, EngineVersion.UNKNOWN, fixture.MappingsPath);
         Assert.True(open.IsZenIoStore);
         Assert.False(open.IsZenRawMode);
-        Assert.Contains("Zen-IoStore-Asset erkannt", open.ContainerFormat);
+        Assert.Contains("Zen-IoStore asset detected", open.ContainerFormat);
         Assert.Equal(1, open.ExportCount);
         Assert.Equal(1, open.ImportCount);
         Assert.Equal(layout == ZenLayoutKind.Ue5Modern ? EngineVersion.VER_UE5_8 : EngineVersion.VER_UE4_26, open.DetectedEngineVersion);
 
         var header = open.ReadHeaderFields();
-        Assert.Contains(header, field => field.Label == "Container format" && field.Value.Contains("Zen-IoStore-Asset erkannt"));
+        Assert.Contains(header, field => field.Label == "Container format" && field.Value.Contains("Zen-IoStore asset detected"));
         Assert.Contains(header, field => field.Group == "Zen" && field.Label == "Layout");
         var imports = open.ReadImports();
         Assert.Single(imports);
@@ -737,8 +737,8 @@ public sealed class ZenIoStoreTests
         var workbench = UAssetWorkbench.Open(fixture.AssetPath);
         Assert.True(workbench.IsZenIoStore);
         Assert.True(workbench.IsZenRawMode);
-        Assert.Contains("Zen-IoStore-Asset erkannt", workbench.ContainerFormat);
-        Assert.Contains("Keine Mappings geladen", workbench.ZenRawModeReason);
+        Assert.Contains("Zen-IoStore asset detected", workbench.ContainerFormat);
+        Assert.Contains("No mappings loaded", workbench.ZenRawModeReason);
         var header = workbench.ReadHeaderFields();
         Assert.Contains(header, field => field.Label == "Write support" && field.Value.Contains("raw mode"));
         Assert.Contains(header, field => field.Label == "Raw mode note" && field.Value.Contains(".usmap"));
@@ -794,9 +794,9 @@ public sealed class ZenIoStoreTests
         WriteUsmap(unrelatedPath, [unrelated], TestEnums());
 
         var error = Assert.Throws<InvalidDataException>(() => UAssetWorkbench.Open(fixture.AssetPath, EngineVersion.UNKNOWN, unrelatedPath));
-        Assert.Contains("Zen-IoStore-Asset erkannt", error.Message);
+        Assert.Contains("Zen-IoStore asset detected", error.Message);
         Assert.Contains($"0x{unknownHash:x16}", error.Message);
-        Assert.Contains("nicht in den geladenen Mappings", error.Message);
+        Assert.Contains("does not appear in the loaded mappings", error.Message);
         Assert.Contains(".usmap", error.Message);
     }
 
@@ -827,7 +827,7 @@ public sealed class ZenIoStoreTests
 
         var rawWorkbench = UAssetWorkbench.Open(fixture.AssetPath);
         Assert.True(rawWorkbench.IsZenRawMode);
-        Assert.Contains("Zen-IoStore-Asset erkannt", rawWorkbench.ContainerFormat);
+        Assert.Contains("Zen-IoStore asset detected", rawWorkbench.ContainerFormat);
         Assert.False(string.IsNullOrWhiteSpace(rawWorkbench.RawModeReason));
         var rawTree = ItemJsonService.ReadPropertyTree(fixture.AssetPath);
         Assert.Contains(rawTree, node => node.Type == "RawExport" && !node.Editable);

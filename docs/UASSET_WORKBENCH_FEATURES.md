@@ -1,235 +1,235 @@
-# UAsset Workbench – Funktionen, Typen und Grenzen
+# UAsset Workbench – Features, Types and Limits
 
-**Stand:** 16.12.2026  
-**Gilt für:** OFMT App (Tab **UASSET**), CLI (`asset …`) und den engine-unabhängigen Selbsttest (`selftest`).
+**Last updated:** 2026-12-16  
+**Applies to:** OFMT app (tab **UASSET**), CLI (`asset …`) and the engine-independent self-test (`selftest`).
 
-Dieses Dokument beschreibt, was die UAsset Workbench kann, welche UAssetGUI-Funktionen nachgezogen wurden und wo bewusst Grenzen bleiben. Alles Genannte ist ohne Windows-Build, echte Engine und echte Fortnite-Assets getestet (Linux: Unit-/Integrationstests, CLI-Selbsttest, App-Stub-Kompilierung, Quell-Asserts). Was nur auf Windows/Unreal/14.60 endgültig geprüft werden kann, steht am Ende.
+This document describes what the UAsset Workbench can do, which UAssetGUI features were added and where limits remain by design. Everything listed was tested without a Windows build, real engine or real Fortnite assets (Linux: unit/integration tests, CLI self-test, app stub compilation, source asserts). What can only be verified finally on Windows/Unreal/14.60 is listed at the end.
 
 ---
 
-## 1. Überblick
+## 1. Overview
 
-Die Workbench liest und schreibt `.uasset`/`.uexp`-Dateien über UAssetAPI. Sie arbeitet immer auf Kopien: **SAVE COPY AS .UASSET** überschreibt die Quelle nie. Unterstützt werden:
+The workbench reads and writes `.uasset`/`.uexp` files through UAssetAPI. It always works on copies: **SAVE COPY AS .UASSET** never overwrites the source. Supported:
 
-- Single- und Split-Assets (`.uasset` + `.uexp`), optional mit `.usmap`-Mappings und Engine-Version (Auto oder explizit, z. B. UE 4.26).
-- Property-Baum mit Filter, **EXPAND ALL / COLLAPSE ALL**, **UNDO / REDO**, **COPY ENTRY / PASTE ENTRY**, **HIDE READ-ONLY**.
+- Single and split assets (`.uasset` + `.uexp`), optionally with `.usmap` mappings and engine version (auto or explicit, for example UE 4.26).
+- Property tree with filter, **EXPAND ALL / COLLAPSE ALL**, **UNDO / REDO**, **COPY ENTRY / PASTE ENTRY**, **HIDE READ-ONLY**.
 - Tabs: **PROPERTIES**, **JSON**, **DIFF**, **HEADER**, **NAMES**, **IMPORTS**, **EXPORTS**, **CONTAINER**.
-- DataTables: Zeilen und Spalten lesen, Werte ändern, **+ ROW**, **+ COLUMN**, **ADD FIELD**, **DUPLICATE**, **DELETE**, **LINK DATATABLE ROW**, **NEW DATATABLE (.UASSET)**; zusätzlich **CSV/JSON-Export und -Import**, **VALIDATE DATATABLE**, **RENAME COLUMN**, **DELETE COLUMN**, **RENAME ROW**, **DUPLICATE ROW**.
-- Asset-Vergleich (**DIFF**-Tab, optional nur geänderte Werte + Textfilter) und **Batch-Replace** über einen ganzen Ordner.
-- `.usmap`-Werkzeuge: patchen, zwei Mappings vergleichen, Mappings gegen ein Asset prüfen.
-- JSON-Export/Import, Header-Felder, NameMap, Imports, Exports.
-- Die UAssetGUI-nahen Funktionen aus Abschnitt 2 und 3.
+- DataTables: read rows and columns, edit values, **+ ROW**, **+ COLUMN**, **ADD FIELD**, **DUPLICATE**, **DELETE**, **LINK DATATABLE ROW**, **NEW DATATABLE (.UASSET)**; additionally **CSV/JSON export and import**, **VALIDATE DATATABLE**, **RENAME COLUMN**, **DELETE COLUMN**, **RENAME ROW**, **DUPLICATE ROW**.
+- Asset comparison (**DIFF** tab, optionally only changed values plus text filter) and **batch replace** across a whole folder.
+- `.usmap` tools: patch, compare two mappings, check mappings against an asset.
+- JSON export/import, header fields, NameMap, imports, exports.
+- The UAssetGUI-related features in sections 2 and 3.
 
-`.umap`-Dateien werden **weiterhin abgelehnt**: Die Workbench parst und schreibt keine Levels. Die Meldung nennt den Grund und den nächsten Schritt (Asset als `.uasset` exportieren bzw. Level extern in UAssetGUI/Unreal bearbeiten). `.umap` wird nicht als `.uasset` umbenannt oder „durchgereicht“.
+`.umap` files **remain rejected**: the workbench does not parse or write levels. The message states the reason and the next step (export the asset as `.uasset` or edit the level externally in UAssetGUI/Unreal). `.umap` is not renamed to `.uasset` or "passed through".
 
 ---
 
-## 2. UAssetGUI-Funktionen in OFMT
+## 2. UAssetGUI features in OFMT
 
 ### 2.1 Replace all references
 
-**App:** Schaltfläche **REPLACE REFERENCES…** im Bereich Dateiaktionen (links).  
+**App:** Button **REPLACE REFERENCES…** in the file actions area (left).  
 **CLI:** `asset replace-references <file> <oldName> <newName> --out <copy.uasset> [...]`
 
-Ersetzt **alle `FName`-Einträge** im geladenen Asset, nicht nur die sichtbaren Property-Werte: Namen in Row-Namen, Feldnamen, Enum-/Struct-Werten, Referenzen, NameMap usw. Die Suche ist exakt (Groß-/Kleinschreibung zählt) und arbeitet über eine eigene Reflexion (`CollectFNames`), weil `UAPUtils.FindAllInstances` in UAssetAPI für solche Typen `NotSupportedException` wirft. Getter-Fehler und Zyklen werden abgefangen.
+Replaces **all `FName` entries** in the loaded asset, not just visible property values: names in row names, field names, enum/struct values, references, NameMap and so on. The search is exact (case-sensitive) and uses its own reflection (`CollectFNames`) because `UAPUtils.FindAllInstances` in UAssetAPI throws `NotSupportedException` for such types. Getter errors and cycles are caught.
 
-- Vor dem Lauf zeigt die App eine Zusammenfassung; danach nennt die Meldung die Zahl der ersetzten Stellen.
-- Leere Namen, gleicher alter/neuer Name und Namen über 1024 Zeichen werden mit klarer Meldung abgelehnt.
-- Der Vorgang ist ein Undo-Schritt; ein Save schreibt wie immer eine geprüfte Kopie.
-- Grenze: Ersetzt werden `FName`-Vorkommen im Asset. Reine `FString`-Texte (z. B. Text-Property-Inhalte) werden nicht umgeschrieben; dafür gibt es den normalen Wert-Editor bzw. JSON.
+- Before the run the app shows a summary; afterwards the message states how many occurrences were replaced.
+- Empty names, the same old/new name and names longer than 1024 characters are rejected with a clear message.
+- The operation is one undo step; saving always writes a verified copy.
+- Limit: `FName` occurrences in the asset are replaced. Pure `FString` texts (for example text property contents) are not rewritten; use the normal value editor or JSON for those.
 
-### 2.2 Map-Struct-Type-Overrides
+### 2.2 Map struct type overrides
 
-**App:** **EDIT MAP TYPE OVERRIDES…** links unter `.USMAP MAPPINGS`, zusätzlich in **SETTINGS** als globale Einträge (`MapStructTypeOverrides`).  
-**CLI:** `--map-overrides "MapProp=KeyStruct:ValueStruct;Other=:ValueStruct"` oder `--map-overrides @datei.txt` (eine Zeile `MapProp=KeyStruct:ValueStruct`, `#`/`//`-Kommentare erlaubt). CLI-Optionen haben Vorrang vor den Settings.
+**App:** **EDIT MAP TYPE OVERRIDES…** on the left under `.USMAP MAPPINGS`, additionally in **SETTINGS** as global entries (`MapStructTypeOverrides`).  
+**CLI:** `--map-overrides "MapProp=KeyStruct:ValueStruct;Other=:ValueStruct"` or `--map-overrides @file.txt` (one line `MapProp=KeyStruct:ValueStruct`, `#`/`//` comments allowed). CLI options take precedence over Settings.
 
-Map-Properties mit Structs brauchen bei Assets ohne Schema manchmal einen Hinweis, welcher Struct-Typ in Key und Value steckt. Das Format ist `MapPropertyName=KeyStruct:ValueStruct`; ein leerer Teil bedeutet „Standard/kein Override“ (z. B. `Ids=:LinearColor` oder `Flags=Guid:`). Die Overrides werden vor `UAsset.Read` gesetzt, damit UAssetAPI die Map von Anfang an richtig liest. Formatfehler nennen das erwartete Muster und das betroffene Feld.
+Map properties with structs sometimes need a hint about which struct type is in the key and value when the asset has no schema. The format is `MapPropertyName=KeyStruct:ValueStruct`; an empty part means "default/no override" (for example `Ids=:LinearColor` or `Flags=Guid:`). The overrides are set before `UAsset.Read` so UAssetAPI reads the map correctly from the start. Format errors name the expected pattern and the affected field.
 
-Die Einträge werden in `%LOCALAPPDATA%\OFMT\settings.json` gespeichert (Schlüssel normalisiert, z. B. `Ids = " : LinearColor "` → `:LinearColor`).
+The entries are saved in `%LOCALAPPDATA%\OFMT\settings.json` (keys normalised, for example `Ids = " : LinearColor "` → `:LinearColor`).
 
-### 2.3 Zwischenablage zwischen Assets
+### 2.3 Clipboard between assets
 
-**App:** **COPY ENTRY** und **PASTE ENTRY** in der Toolbar über dem Baum; das Format ist JSON und liegt in der Windows-Zwischenablage (Text).  
-**CLI:** `asset copy-node <file> <exportIndex> <path> --clipboard-out <entry.json>` und `asset paste-node <file> <exportIndex> [targetPath] --clipboard <entry.json> --out <copy.uasset>`.
+**App:** **COPY ENTRY** and **PASTE ENTRY** in the toolbar above the tree; the format is JSON in the Windows clipboard (text).  
+**CLI:** `asset copy-node <file> <exportIndex> <path> --clipboard-out <entry.json>` and `asset paste-node <file> <exportIndex> [targetPath] --clipboard <entry.json> --out <copy.uasset>`.
 
-Kopierbar sind normale Properties (inkl. Structs/Arrays/Maps), Map-Einträge und DataTable-Zeilen. Eingefügt wird in eine passende Zielstruktur: ein Struct/Row/Container oder in das Export-Root. Beim Einfügen werden Namen aus dem Quell-Asset in die NameMap des Ziels übernommen (`AdoptImportedNames`), doppelte Namen werden eindeutig gemacht. Ein DataTable-Root nimmt nur Zeilen (Structs) an; eine normale Property dorthin zu kleben ergibt eine klare Meldung. Unbekanntes/kaputtes JSON, ein fehlendes Ziel oder ein Typkonflikt (z. B. Map-Eintrag in ein normales Feld) werden abgefangen, ohne das Ziel zu verändern.
+Copyable items are normal properties (including structs/arrays/maps), map entries and DataTable rows. They are pasted into a matching target structure: a struct/row/container or the export root. On paste, names from the source asset are adopted into the target's NameMap (`AdoptImportedNames`), and duplicate names are made unique. A DataTable root accepts only rows (structs); pasting a normal property there produces a clear message. Unknown/corrupt JSON, a missing target or a type conflict (for example a map entry into a normal field) are caught without changing the target.
 
-Grenze: Es werden keine Exports als Ganzes kopiert, nur Einträge/Properties/Zeilen innerhalb der Workbench-Datenmodelle. Ein Cross-Asset-Paste ist getestet (DataTable-Felder, Map-Einträge, Zeilen) und schreibt verifizierte Kopien.
+Limit: Exports are not copied as a whole, only entries/properties/rows within the workbench data models. Cross-asset paste is tested (DataTable fields, map entries, rows) and writes verified copies.
 
-### 2.4 `.usmap` patchen
+### 2.4 Patching `.usmap`
 
-**App:** **PATCH .USMAP…** im Bereich Dateiaktionen.  
-**CLI:** `asset patch-usmap <source.usmap> --engine 4.26 [--out <copy.usmap>] [--in-place] [--overwrite]` und `asset usmap-info <file.usmap>`.
+**App:** **PATCH .USMAP…** in the file actions area.  
+**CLI:** `asset patch-usmap <source.usmap> --engine 4.26 [--out <copy.usmap>] [--in-place] [--overwrite]` and `asset usmap-info <file.usmap>`.
 
-Der Patcher ändert die UE4-Objektversion in einer `.usmap` (z. B. auf 4.26) und prüft das Ergebnis durch erneutes Einlesen (`Usmap.FileVersionUE4` muss der erwarteten Version entsprechen). Ablauf:
+The patcher changes the UE4 object version in a `.usmap` (for example to 4.26) and verifies the result by reading it again (`Usmap.FileVersionUE4` must match the expected version). Flow:
 
-1. Quell-`.usmap` wird gelesen (`usmap-info` zeigt Format, Version, Namen/Enums/Schemas).
-2. Ohne `--out` ist ein **In-place**-Patch nur mit `--in-place` erlaubt; ohne `--overwrite` wird eine vorhandene Zieldatei nicht überschrieben. Bei In-place wird vorher eine Sicherung `<datei>.bak` angelegt; existiert die schon, heißt sie `<datei>.bak.1`, `.bak.2` usw. Vorhandene Sicherungen werden nie überschrieben.
-3. Geschrieben wird zuerst in eine Staging-Datei, dann eingelesen und geprüft; erst danach wird die Zieldatei ersetzt.
-4. Unbekannte Engine-Version (`UNKNOWN`), fehlende Datei, falsche Endung, zu kurze/kaputte Dateien und nicht lesbare Mappings ergeben klare Fehlermeldungen. Die Zuordnung Engine-Version → UE4-Objektversion kommt aus `UE4VersionToObjectVersion` (4.26 → 519, 4.27 → 522).
+1. The source `.usmap` is read (`usmap-info` shows format, version, names/enums/schemas).
+2. Without `--out`, an **in-place** patch is allowed only with `--in-place`; without `--overwrite` an existing target file is not overwritten. For in-place, a backup `<file>.bak` is created first; if it already exists, it is named `<file>.bak.1`, `.bak.2` and so on. Existing backups are never overwritten.
+3. Data is first written to a staging file, then read back and checked; only then is the target file replaced.
+4. Unknown engine version (`UNKNOWN`), missing file, wrong extension, too short/corrupt files and unreadable mappings produce clear error messages. The engine version → UE4 object version mapping comes from `UE4VersionToObjectVersion` (4.26 → 519, 4.27 → 522).
 
-Getestet mit einer minimalen gültigen `.usmap` (v0, keine Einträge): Kopie, In-place mit `.bak` und zweitem In-place-Lauf (`.bak.1`, `.bak` bleibt das Original), Overwrite-Guard, Read-back und Fehlerfälle. **Nicht geprüft:** Patchen einer echten großen Fortnite-`.usmap` und deren Verwendung mit unversionierten 14.60-Assets.
+Tested with a minimal valid `.usmap` (v0, no entries): copy, in-place with `.bak` and a second in-place run (`.bak.1`, `.bak` keeps the original), overwrite guard, read-back and error cases. **Not tested:** patching a real large Fortnite `.usmap` and using it with unversioned 14.60 assets.
 
-### 2.5 Anzeige-Optionen, Expand/Collapse merken, Container-Baum
+### 2.5 Display options, remember expand/collapse, container tree
 
-**Settings → UASSET WORKBENCH** (gespeichert in `settings.json`):
+**Settings → UASSET WORKBENCH** (saved in `settings.json`):
 
-| Option | Werte | Wirkung |
+| Option | Values | Effect |
 |---|---|---|
-| `UAssetExpandOnOpen` | `Default` (Standard), `All`, `Collapsed` | Wie der Baum beim Öffnen aufgeklappt wird. `Default` zeigt die obersten Zeilen (empfohlen bei großen Tabellen); `All` klappt alles auf; `Collapsed` zeigt nur Wurzeln. Während eines Filters werden Trefferzweige immer aufgeklappt. |
-| `UAssetRememberExpansion` | `true`/`false` (Standard `true`) | Merkt sich manuelles Auf-/Zuklappen pro Asset für die laufende Sitzung (EXPAND ALL/COLLAPSE ALL und Zeilen-Toggles). |
-| `UAssetHideReadOnly` | `true`/`false` (Standard `false`) | Blendet nur-lesbare Zeilen im Property-Baum aus. Die Daten bleiben im Asset, in JSON und im CONTAINER-Tab sichtbar. Auch als CheckBox **HIDE READ-ONLY** in der Workbench-Toolbar. |
+| `UAssetExpandOnOpen` | `Default` (default), `All`, `Collapsed` | How the tree is expanded on open. `Default` shows the top rows (recommended for large tables); `All` expands everything; `Collapsed` shows only roots. While a filter is active, matching branches are always expanded. |
+| `UAssetRememberExpansion` | `true`/`false` (default `true`) | Remembers manual expand/collapse per asset for the current session (EXPAND ALL/COLLAPSE ALL and row toggles). |
+| `UAssetHideReadOnly` | `true`/`false` (default `false`) | Hides read-only rows in the property tree. The data stays visible in the asset, in JSON and in the CONTAINER tab. Also available as the **HIDE READ-ONLY** checkbox in the workbench toolbar. |
 
-**CONTAINER-Tab:** zeigt die Paketstruktur als Baum/Liste: Package-Kopf, NameMap (`#0 …`), Imports (`-#1 …`), Exports (`+0 …`) und – falls vorhanden – die SoftObjectPathList. Die Liste ist auch per CLI sichtbar (`asset header`/`asset tree` bzw. CONTAINER in der App). Sie ist eine lesende Übersicht; bearbeitet wird in PROPERTIES/NAMES/IMPORTS/EXPORTS.
+**CONTAINER tab:** shows the package structure as a tree/list: package header, NameMap (`#0 …`), imports (`-#1 …`), exports (`+0 …`) and — if present — the SoftObjectPathList. The list is also visible via CLI (`asset header`/`asset tree` or CONTAINER in the app). It is a read-only overview; editing happens in PROPERTIES/NAMES/IMPORTS/EXPORTS.
 
-### 2.6 C#-Skripte
+### 2.6 C# scripts
 
-UAssetGUI kann C#-Skripte über Roslyn ausführen. OFMT hat das **nicht** nachgebaut: Eine Roslyn-Abhängigkeit und das Ausführen beliebigen fremden Codes im App-Prozess wären ein Sicherheits- und Wartungsrisiko und passen nicht zum lokalen, eng geführten Workbench-Modell. Für Automatisierung gibt es die eigene CLI (`asset …`) und JSON-Export/Import. Das ist eine bewusste Entscheidung, kein fehlender Platzhalter.
+UAssetGUI can run C# scripts through Roslyn. OFMT has **not** replicated this: a Roslyn dependency and executing arbitrary foreign code inside the app process would be a security and maintenance risk and does not fit the local, tightly scoped workbench model. For automation there is the dedicated CLI (`asset …`) and JSON export/import. This is a deliberate decision, not a missing placeholder.
 
 ### 2.7 `.umap`
 
-Bleibt abgelehnt (siehe Abschnitt 1). Es gibt keinen stillen Fallback und keine Umbenennungs-Automatik.
+Remains rejected (see section 1). There is no silent fallback and no rename automation.
 
-### 2.8 DataTables im großen Stil: CSV/JSON, Validierung, Spalten und Zeilen
+### 2.8 DataTables at scale: CSV/JSON, validation, columns and rows
 
-**App:** Karte **DATA TABLE TOOLS** in der Workbench (sichtbar, wenn ein `DataTableExport` gewählt ist): **EXPORT CSV**, **IMPORT CSV**, **EXPORT TABLE JSON**, **IMPORT TABLE JSON**, **VALIDATE DATATABLE**, **RENAME COLUMN**, **DELETE COLUMN**, **RENAME ROW**, **DUPLICATE ROW**.  
-**CLI:** `asset export-csv`, `asset import-csv`, `asset export-table-json`, `asset import-table-json`, `asset validate-table`, `asset rename-column`, `asset delete-column`, `asset rename-row`, `asset duplicate-row` (jeweils mit `--out <kopie.uasset>` und den üblichen Engine-/Mappings-Optionen; Details: `asset help`).
+**App:** **DATA TABLE TOOLS** card in the workbench (visible when a `DataTableExport` is selected): **EXPORT CSV**, **IMPORT CSV**, **EXPORT TABLE JSON**, **IMPORT TABLE JSON**, **VALIDATE DATATABLE**, **RENAME COLUMN**, **DELETE COLUMN**, **RENAME ROW**, **DUPLICATE ROW**.  
+**CLI:** `asset export-csv`, `asset import-csv`, `asset export-table-json`, `asset import-table-json`, `asset validate-table`, `asset rename-column`, `asset delete-column`, `asset rename-row`, `asset duplicate-row` (each with `--out <copy.uasset>` and the usual engine/mappings options; details: `asset help`).
 
-- **CSV:** erste Spalte `RowName`, danach alle Spalten der Tabelle. Werte werden als Text exportiert/importiert (Strings mit Anführungszeichen, Kommas, Zeilenumbrüche korrekt escaped).  
-- **JSON:** `{ rowStruct, columns: [{ name, kind, type, structType }], rows: [{ name, values: { spalte: text } }] }`.  
-- **Import:** wird zuerst vollständig validiert; bei Fehlern bleibt die Tabelle unverändert. Bestehende Spalten müssen vollständig vorhanden sein; neue Spalten nur mit `--add-columns` (App: „Add missing columns“), neue Zeilen nur mit `--create-rows` (App: „Create missing rows“). Ein Import ist ein Undo-Schritt und schreibt wie immer nur eine neue Kopie.
-- **Validierung:** prüft doppelte Zeilennamen, doppelte/leere Spaltennamen, fehlende Spalten in Zeilen, Typfehler (z. B. `abc` in einer Float-Spalte, ungültige Hex-/Pfad-/Delegate-Werte) und meldet jedes Problem mit Zeile/Spalte und nächstem Schritt. `asset validate-table` liefert Exit-Code `2`, wenn Fehler gefunden wurden.
-- **Spalten/Zeilen:** `RENAME COLUMN` benennt eine Spalte in allen Zeilen um, `DELETE COLUMN` entfernt sie aus allen Zeilen (mindestens eine Spalte bleibt erhalten), `RENAME ROW` prüft auf doppelte Namen, `DUPLICATE ROW` erzeugt eine tiefe Kopie mit eindeutigem Namen (oder `--new-name`). Alle vier Aktionen sind Undo-Schritte.
+- **CSV:** first column `RowName`, then all table columns. Values are exported/imported as text (strings with quotes, commas and line breaks correctly escaped).  
+- **JSON:** `{ rowStruct, columns: [{ name, kind, type, structType }], rows: [{ name, values: { column: text } }] }`.  
+- **Import:** validated completely first; on errors the table remains unchanged. All existing columns must be present; new columns only with `--add-columns` (app: "Add missing columns"), new rows only with `--create-rows` (app: "Create missing rows"). An import is one undo step and, as always, writes only a new copy.
+- **Validation:** checks duplicate row names, duplicate/empty column names, missing columns in rows, type errors (for example `abc` in a float column, invalid hex/path/delegate values) and reports every problem with row/column and next step. `asset validate-table` returns exit code `2` when errors are found.
+- **Columns/rows:** `RENAME COLUMN` renames a column in all rows, `DELETE COLUMN` removes it from all rows (at least one column remains), `RENAME ROW` checks for duplicate names, `DUPLICATE ROW` creates a deep copy with a unique name (or `--new-name`). All four actions are undo steps.
 
-### 2.9 Asset-Vergleich und Batch-Replace über einen Ordner
+### 2.9 Asset comparison and batch replace across a folder
 
-**App:** **COMPARE WITH…** öffnet den **DIFF**-Tab (Filterfeld, CheckBox **Only changed**, Liste mit `ADDED`/`REMOVED`/`CHANGED`/`UNCHANGED`, Pfad, linkem und rechtem Wert). **CLEAR** leert den Vergleich. **BATCH REPLACE REFERENCES IN FOLDER…** öffnet einen Dialog für Quell-/Zielordner, alten/neuen Namen sowie rekursiv/überschreiben.  
-**CLI:** `asset diff <links> <rechts> [--changed-only] [--filter <text>] [--json]` und `asset replace-references-folder <ordner> <alt> <neu> --out <ordner> [--recursive|--no-recursive] [--overwrite] [--single|--split] [--json]`.
+**App:** **COMPARE WITH…** opens the **DIFF** tab (filter field, **Only changed** checkbox, list with `ADDED`/`REMOVED`/`CHANGED`/`UNCHANGED`, path, left and right value). **CLEAR** empties the comparison. **BATCH REPLACE REFERENCES IN FOLDER…** opens a dialog for source/target folder, old/new name and recursive/overwrite options.  
+**CLI:** `asset diff <left> <right> [--changed-only] [--filter <text>] [--json]` and `asset replace-references-folder <folder> <old> <new> --out <folder> [--recursive|--no-recursive] [--overwrite] [--single|--split] [--json]`.
 
-- **Diff:** vergleicht Header-Versionen, Imports, Exports und den vollständigen Property-Baum beider Assets (inkl. Struct-Feldern, Array-/Set-Elementen, Map-Einträgen und DataTable-Zeilen). Gleiche Werte erscheinen als `UNCHANGED` und lassen sich mit **Only changed** ausblenden; der Textfilter durchsucht Pfad, Typ, Werte und Zusammenfassung. Der aktuelle In-Memory-Stand des geöffneten Assets wird verglichen (ungespeicherte Änderungen zählen mit).
-- **Batch-Replace:** öffnet jedes `.uasset`/`.uexp`-Paar im Quellordner (rekursiv oder nur direkt), ersetzt alle `FName`-Vorkommen wie bei *Replace all references* und schreibt nur Dateien mit Treffern in den **getrennten** Zielordner (gleiche relative Struktur). Ohne Treffer wird die Datei übersprungen (`NoMatch`). Jede Zieldatei wird per Read-back verifiziert; Fehler werden pro Datei gesammelt (`Failed`), andere Dateien laufen weiter. Quellordner und Zielordner dürfen nicht identisch sein; Pfad-Ausbrüche (`..`, absolute Pfade) werden abgelehnt. Exit-Code der CLI ist `2`, wenn mindestens eine Datei fehlschlug.
+- **Diff:** compares header versions, imports, exports and the full property tree of both assets (including struct fields, array/set elements, map entries and DataTable rows). Equal values appear as `UNCHANGED` and can be hidden with **Only changed**; the text filter searches path, type, values and summary. The current in-memory state of the open asset is compared (unsaved changes count).
+- **Batch replace:** opens each `.uasset`/`.uexp` pair in the source folder (recursively or only directly), replaces all `FName` occurrences as in *Replace all references* and writes only files with matches to the **separate** target folder (same relative structure). Files without matches are skipped (`NoMatch`). Every target file is verified by read-back; errors are collected per file (`Failed`), and other files continue. Source and target folders must not be identical; path escapes (`..`, absolute paths) are rejected. The CLI exit code is `2` if at least one file failed.
 
-### 2.10 `.usmap`-Werkzeuge
+### 2.10 `.usmap` tools
 
-**App:** **COMPARE .USMAP…** und **CHECK .USMAP AGAINST ASSET** im Bereich `.USMAP MAPPINGS`.  
-**CLI:** `asset usmap-compare <links.usmap> <rechts.usmap> [--json]` und `asset usmap-check <mappings.usmap> <asset.uasset|.uexp> [--engine 4.26] [--json]`.
+**App:** **COMPARE .USMAP…** and **CHECK .USMAP AGAINST ASSET** in the `.USMAP MAPPINGS` area.  
+**CLI:** `asset usmap-compare <left.usmap> <right.usmap> [--json]` and `asset usmap-check <mappings.usmap> <asset.uasset|.uexp> [--engine 4.26] [--json]`.
 
-- **Vergleich:** liest beide Mappings über UAssetAPI und vergleicht Versionen (Format, UE4-/UE5-Objektversion) sowie Namen, Enums und Schemas. Ausgabe nennt `+` hinzugefügt, `-` entfernt, `~` geändert; Unterschiede in Versionen werden separat gelistet.
-- **Prüfung Mappings ↔ Asset:** vergleicht die Versionen der `.usmap` mit dem Paket-Header des Assets. Versionierte Assets werden direkt gegen die Header-Versionen geprüft; unversionierte Assets brauchen konkrete Versionen in den Mappings (z. B. mit `patch-usmap` gesetzt). Mit `--engine 4.26` wird zusätzlich die erwartete Zielversion geprüft. Ergebnis: `Compatible` ja/nein plus konkrete Hinweise; die CLI endet bei Unverträglichkeit mit Exit-Code `2`.
-- **Tests:** synthetische `.usmap`-Dateien mit Namen, Enums und Schemas (v0 und gepatcht) prüfen Vergleich, Versionen und Assets mit versioniertem/unversioniertem Header.
+- **Compare:** reads both mappings through UAssetAPI and compares versions (format, UE4/UE5 object version) as well as names, enums and schemas. Output uses `+` added, `-` removed, `~` changed; version differences are listed separately.
+- **Check mappings ↔ asset:** compares the `.usmap` versions with the asset's package header. Versioned assets are checked directly against the header versions; unversioned assets need concrete versions in the mappings (for example set with `patch-usmap`). With `--engine 4.26` the expected target version is also checked. Result: `Compatible` yes/no plus concrete hints; the CLI exits with code `2` if incompatible.
+- **Tests:** synthetic `.usmap` files with names, enums and schemas (v0 and patched) check comparison, versions and assets with versioned/unversioned headers.
 
-### 2.11 Architektur: kleinere Dienste und testbare UI-Logik
+### 2.11 Architecture: smaller services and testable UI logic
 
-Der Workbench-Kern (`UAssetWorkbench`) delegiert reine Aufgaben an eigene Dienste:
+The workbench core (`UAssetWorkbench`) delegates pure tasks to dedicated services:
 
-- `UAssetPropertyTypeCatalog`: zentrale Typ-Tabelle (27 Kinds, Aliase, PropertyType-Namen, numerisch ja/nein, Struct-Pflicht, Schema-Unterstützung, Standardwerte, Beschreibungen). Workbench, CLI und UI lesen aus dieser Tabelle statt aus Kopien.
-- `UAssetClipboardCodec`: Clipboard-JSON und Map-Override-Parsing/-Formatierung/-Anwendung.
-- `UAssetDataTableTools`, `UAssetDiffService`, `UsmapTools`, `UAssetOpenGuard`: DataTable-Massenbearbeitung, Diff/Batch, `.usmap`-Analyse und Sicherheitsprüfungen.
-- `Ofmt.AppLogic`: plattformunabhängige, testbare UI-Logik (`UAssetExpansionMemory`, `UAssetUndoHistory<T>`, `UAssetSelectionLogic`, `UAssetTreeFilter`, `UAssetRefreshCoordinator`). Das ViewModel enthält nur noch WinUI-Bindings und ruft diese Klassen auf; alle Aktualisierungen laufen über einen gemeinsamen Refresh-Pfad (`RefreshFromPlan` mit den Plänen aus `UAssetRefreshCoordinator`).
+- `UAssetPropertyTypeCatalog`: central type table (27 kinds, aliases, property type names, numeric yes/no, struct requirement, schema support, default values, descriptions). Workbench, CLI and UI read from this table instead of copies.
+- `UAssetClipboardCodec`: clipboard JSON and map override parsing/formatting/application.
+- `UAssetDataTableTools`, `UAssetDiffService`, `UsmapTools`, `UAssetOpenGuard`: DataTable bulk editing, diff/batch, `.usmap` analysis and safety checks.
+- `Ofmt.AppLogic`: platform-independent, testable UI logic (`UAssetExpansionMemory`, `UAssetUndoHistory<T>`, `UAssetSelectionLogic`, `UAssetTreeFilter`, `UAssetRefreshCoordinator`). The view model now contains only WinUI bindings and calls these classes; all updates go through one shared refresh path (`RefreshFromPlan` with the plans from `UAssetRefreshCoordinator`).
 
 ---
 
-## 3. Bearbeitbare Typen
+## 3. Editable types
 
-Alle bisherigen Kerntypen (Bool, Byte, Int8/16/32/64, UInt16/32/64, Float, Double, Enum, Name, String, Text, Object, Struct, Array, Set, Map, GameplayTagContainer) sind bearbeitbar. In Runde 7 kamen fünf Typen hinzu; **27 Typen** stehen jetzt in **ADD FIELD / + PROPERTY** zur Auswahl:
+All previous core types (Bool, Byte, Int8/16/32/64, UInt16/32/64, Float, Double, Enum, Name, String, Text, Object, Struct, Array, Set, Map, GameplayTagContainer) are editable. Round 7 added five types; **27 types** are now available in **ADD FIELD / + PROPERTY**:
 
-| Typ | Bearbeitung | Hinweis |
+| Type | Editing | Note |
 |---|---|---|
-| **SoftObjectPath** | Textfeld: Pfad `/Game/…/Asset.Asset` (optional `:SubPfad`); Altformat (vor UE 4.15) wird unterstützt. | Bei gesetzter `SoftObjectPathList` wird der gemeinsame Listeneintrag in place aktualisiert. **Einschränkung UAssetAPI:** Eine gefüllte `SoftObjectPathList` wird nur in UE5-Paketen (Header ab `ADD_SOFTOBJECTPATH_LIST`) gespeichert; in UE4-Paketen ist das Bearbeiten der gemeinsamen Liste daher nur in-memory gültig, und ein Save mit gefüllter Liste würde Indizes schreiben, die UE4 nicht wieder als Liste liest. Die App setzt die Liste nicht künstlich; für UE4-Assets wird der Wert direkt in der Property gespeichert. |
-| **FieldPath** | Text (Pfadangabe) | Wird über UAssetAPI `FieldPathPropertyData` geschrieben und per Read-back geprüft. |
-| **Delegate** | Text (Objektpfad/Name) | `DelegatePropertyData`; einfacher Delegate. |
-| **MulticastDelegate** | Text (Objektpfad/Name) | `MulticastDelegatePropertyData`; Änderungen an der Liste erfolgen über UAssetAPI. |
-| **RawStruct** | Hex-Textfeld (Bytes) | `RawStruct` steht für Structs ohne bekannten Schematyp; die Bytes werden als Hex gelesen/geschrieben. **Wichtig:** Bei einem *bekannten* Struct-Typ (z. B. `Guid`), aber falscher Byte-Länge, kann UAssetAPI beim erneuten Lesen die Folge-Properties verlieren (RawExport-Fallback). Deshalb: nur die von UAssetAPI erwartete Byte-Länge verwenden; unbekannte Struct-Typen funktionieren. Die App zeigt einen Hinweis im Baum; Tests nutzen einen unbekannten Struct-Typ (`SmokeRawStruct`/`RawPayloadStruct`). |
-| **AssetObject** | Textfeld (Pfad) | Legacy-`AssetObjectProperty`: Asset-Pfadtext bearbeiten. |
+| **SoftObjectPath** | Text field: path `/Game/…/Asset.Asset` (optional `:SubPath`); old format (before UE 4.15) is supported. | If a `SoftObjectPathList` is set, the shared list entry is updated in place. **UAssetAPI limitation:** a populated `SoftObjectPathList` is saved only in UE5 packages (header from `ADD_SOFTOBJECTPATH_LIST`); in UE4 packages, editing the shared list is therefore valid in memory only, and saving with a populated list would write indices that UE4 does not read back as a list. The app does not fabricate the list; for UE4 assets the value is stored directly in the property. |
+| **FieldPath** | Text (path specification) | Written through UAssetAPI `FieldPathPropertyData` and checked by read-back. |
+| **Delegate** | Text (object path/name) | `DelegatePropertyData`; simple delegate. |
+| **MulticastDelegate** | Text (object path/name) | `MulticastDelegatePropertyData`; list changes go through UAssetAPI. |
+| **RawStruct** | Hex text field (bytes) | `RawStruct` stands for structs without a known schema type; bytes are read/written as hex. **Important:** for a *known* struct type (for example `Guid`) with the wrong byte length, UAssetAPI can lose following properties on re-read (RawExport fallback). Therefore use only the byte length expected by UAssetAPI; unknown struct types work. The app shows a hint in the tree; tests use an unknown struct type (`SmokeRawStruct`/`RawPayloadStruct`). |
+| **AssetObject** | Text field (path) | Legacy `AssetObjectProperty`: edit the asset path text. |
 
-Zusätzlich bearbeitbar: **StringTableEntry-Text** (`TableId::Key`), **SoftObject** (inkl. Aktualisierung der `SoftObjectPathList` in place), Text-Properties mit normaler History.
+Also editable: **StringTableEntry text** (`TableId::Key`), **SoftObject** (including updating `SoftObjectPathList` in place), text properties with normal history.
 
-**Weiter nur lesbar** (bewusst, weil UAssetAPI dort kein sicheres Schreiben anbietet oder das Format zu speziell ist):
+**Still read-only** (deliberately, because UAssetAPI offers no safe writing there or the format is too special):
 
-- **Format-/Transform-Text-Historien** (`FormatText`, `StringTable`, `Transform` usw.): UAssetAPI schreibt sie nicht zuverlässig zurück; sie bleiben im Baum sichtbar (grau), werden beim Speichern unverändert erhalten und können über JSON bearbeitet werden.
-- **Unbekannte/rohe Property-Typen** und **Raw-Exports** (Exporte, die UAssetAPI nicht als Property-Baum darstellen kann): lesbar, per JSON oder externem Werkzeug bearbeitbar.
-- **Nicht unterstützte Structs**: bleiben als RawStruct lesbar; siehe Längenhinweis oben.
+- **Format/transform text histories** (`FormatText`, `StringTable`, `Transform` etc.): UAssetAPI does not write them back reliably; they remain visible in the tree (grey), are preserved unchanged on save and can be edited through JSON.
+- **Unknown/raw property types** and **raw exports** (exports UAssetAPI cannot represent as a property tree): readable, editable through JSON or an external tool.
+- **Unsupported structs:** remain readable as RawStruct; see the length note above.
 
-`HIDE READ-ONLY` blendet diese Zeilen auf Wunsch aus. `ReadOnlyKindsLine` in der App fasst zusammen, was gerade nur lesbar ist.
-
----
-
-## 4. Robustheit, Bedienung, Performance
-
-- **Härtung beim Öffnen (`UAssetOpenGuard`):** Vor `UAssetAPI.Read` werden Dateigröße/Signatur, Header-Zähler (Name-/Import-/Export-Tabellen, negative oder unplausible Werte, Offsets außerhalb der Datei) und die NameMap-Einträge (Länge, UTF-8/UTF-16-Gültigkeit, Hash-Bereich) geprüft. Abgeschnittene Dateien, defekte NameMaps, unrealistische Zähler, Namen über 1024 Zeichen, ungültiges UTF-8, zu tiefe Bäume (>128 Ebenen) und Pfad-Ausbrüche (`EnsureChildUnderRoot`) werden mit klarer Meldung abgelehnt, bevor UAssetAPI abstürzen oder Speicher anfordern kann. Deterministische Fuzz-/Property-Tests (`HardeningTests`) mutieren gültige Assets 150-fach und prüfen, dass Öffnen entweder klappt oder sauber mit `InvalidDataException`/`InvalidOperationException` endet.
-- **Fehlermeldungen** nennen immer Ursache und nächsten Schritt: leere Datei (0 Bytes), zu kleine/kaputte Datei, fehlender Pfad, falsche Endung, `.uexp` ohne passende `.uasset`, `.umap`, ungültige Namen (leer, >1024 Zeichen), kaputtes Clipboard-JSON, ungültige Map-Overrides, Usmap-Fehler, Überschreibschutz, CSV-/JSON-Importfehler, Pfad-Ausbruch bei Batch-Import/-Export.
-- **Undo/Redo:** bis zu **20 Schritte** pro geöffnetem Asset. Einfache Wertänderungen an Feldern, Array-Elementen und Top-Level-Properties speichern als **Delta-Snapshot** nur die eine Property (schnell und klein bei großen Tabellen); alle anderen Mutationen (Zeile/Spalte hinzufügen, löschen, duplizieren, Replace, Paste, Import) nutzen den vollständigen JSON-Snapshot. Toolbar **UNDO (Ctrl+Z)** / **REDO (Ctrl+Y)**; Öffnen oder Reopen beginnt eine neue Historie; Speichern behält die Historie.
-- **Suche/Filter:** Filter über Namen, Typen, Werte und Pfade; Trefferzweige werden automatisch aufgeklappt. Der Filter ist auch in der CLI (`asset tree … --filter`) und im Selbsttest verfügbar.
-- **Tastenkürzel:** Ctrl+Z / Ctrl+Y für Undo/Redo in der Workbench.
-- **Performance (gemessen auf der Linux-VM, Release, `PerformanceTests`):** synthetische DataTable mit **1.000 und 5.000 Zeilen × 13 Spalten**: Shape 0/20 ms, Baum 11/144 ms, Baum mit Filter 16/251 ms, CSV-Export/-Parse/-Validierung 20/1/5 ms bzw. 128/20/64 ms, JSON-Export/-Parse 10/5 ms bzw. 83/62 ms, Save/Reopen 61/23 ms bzw. 419/139 ms. Der frühere Engpass waren vollständige Undo-Snapshots (33 ms/3,77 Mio. Zeichen bei 1.000 Zeilen; 1.295 ms/18,82 Mio. Zeichen bei 5.000 Zeilen; Restore 446/2.265 ms). Für Zellwert-Änderungen ersetzt der Delta-Snapshot den Großteil davon durch wenige hundert Zeichen; vollständige Snapshots bleiben für strukturelle Änderungen. Zusätzlich existiert der Runde-7-Regressionstest mit 120 Zeilen × 3 Spalten.
-- **Weitere Randfälle:** Umgang mit Namen über 1024 Zeichen, doppelte/zuviele Einträge, Zyklen in der Reflexion, Getter-Fehler, ungültige Overrides/Clipboard-Daten, fehlende Verzeichnisse, FName-Basen mit `_Nummer`-Suffix (`Row_1000` → Basisname + Nummer) beim JSON-/Undo-Round-trip.
-- **Settings-Validierung:** Unbekannte `UAssetExpandOnOpen`-Werte fallen auf `Default` zurück; Overrides werden getrimmt/normalisiert.
-- **Realistische Fixtures:** `RealisticFixtureFactory`/`RealisticFixtureTests` bauen eine UE-4.26-DataTable mit Map-Property (Struct-Key + Struct-Value über Map-Override), SoftObjectPath, FieldPath, Delegate, MulticastDelegate, RawStruct, StringTableEntry-Text und AssetObject; geprüft werden Baum, Bearbeiten, Save/Reopen und JSON-Round-trip.
+`HIDE READ-ONLY` hides these rows on request. `ReadOnlyKindsLine` in the app summarises what is currently read-only.
 
 ---
 
-## 5. CLI-Kurzreferenz (Auszug)
+## 4. Robustness, usability, performance
+
+- **Hardening on open (`UAssetOpenGuard`):** Before `UAssetAPI.Read`, file size/signature, header counters (name/import/export tables, negative or implausible values, offsets outside the file) and NameMap entries (length, UTF-8/UTF-16 validity, hash range) are checked. Truncated files, broken NameMaps, unrealistic counters, names over 1024 characters, invalid UTF-8, trees that are too deep (>128 levels) and path escapes (`EnsureChildUnderRoot`) are rejected with a clear message before UAssetAPI can crash or request memory. Deterministic fuzz/property tests (`HardeningTests`) mutate valid assets 150 times and check that opening either succeeds or ends cleanly with `InvalidDataException`/`InvalidOperationException`.
+- **Error messages** always state the cause and next step: empty file (0 bytes), too small/corrupt file, missing path, wrong extension, `.uexp` without matching `.uasset`, `.umap`, invalid names (empty, >1024 characters), corrupt clipboard JSON, invalid map overrides, usmap errors, overwrite protection, CSV/JSON import errors, path escape during batch import/export.
+- **Undo/redo:** up to **20 steps** per open asset. Simple value changes to fields, array elements and top-level properties store only that one property as a **delta snapshot** (fast and small for large tables); all other mutations (add/delete/duplicate row or column, replace, paste, import) use the full JSON snapshot. Toolbar **UNDO (Ctrl+Z)** / **REDO (Ctrl+Y)**; opening or reopening starts a new history; saving keeps the history.
+- **Search/filter:** filters across names, types, values and paths; matching branches expand automatically. The filter is also available in the CLI (`asset tree … --filter`) and in the self-test.
+- **Shortcuts:** Ctrl+Z / Ctrl+Y for undo/redo in the workbench.
+- **Performance (measured on the Linux VM, Release, `PerformanceTests`):** synthetic DataTable with **1,000 and 5,000 rows × 13 columns**: shape 0/20 ms, tree 11/144 ms, filtered tree 16/251 ms, CSV export/parse/validation 20/1/5 ms and 128/20/64 ms, JSON export/parse 10/5 ms and 83/62 ms, save/reopen 61/23 ms and 419/139 ms. The former bottleneck was full undo snapshots (33 ms/3.77 million characters at 1,000 rows; 1,295 ms/18.82 million characters at 5,000 rows; restore 446/2,265 ms). For cell value changes, the delta snapshot replaces most of that with a few hundred characters; full snapshots remain for structural changes. There is also a Round 7 regression test with 120 rows × 3 columns.
+- **Further edge cases:** handling names over 1024 characters, duplicate/too many entries, cycles in reflection, getter errors, invalid overrides/clipboard data, missing directories, FName bases with `_Number` suffix (`Row_1000` → base name + number) during JSON/undo round-trip.
+- **Settings validation:** Unknown `UAssetExpandOnOpen` values fall back to `Default`; overrides are trimmed/normalised.
+- **Realistic fixtures:** `RealisticFixtureFactory`/`RealisticFixtureTests` build a UE 4.26 DataTable with a map property (struct key + struct value via map override), SoftObjectPath, FieldPath, Delegate, MulticastDelegate, RawStruct, StringTableEntry text and AssetObject; tested are tree, editing, save/reopen and JSON round-trip.
+
+---
+
+## 5. CLI quick reference (excerpt)
 
 ```powershell
-# Baum mit Filter, ohne read-only Zeilen:
-dotnet src/Ofmt.Cli/bin/Release/net10.0-windows/ofmt.dll asset tree <datei.uasset> --export 0 --filter Dmg --hide-readonly
+# Tree with filter, without read-only rows:
+dotnet src/Ofmt.Cli/bin/Release/net10.0-windows/ofmt.dll asset tree <file.uasset> --export 0 --filter Dmg --hide-readonly
 
-# Alle Referenzen ersetzen:
-... asset replace-references <quelle.uasset> OldName NewName --out <kopie.uasset>
+# Replace all references:
+... asset replace-references <source.uasset> OldName NewName --out <copy.uasset>
 
-# Zwischenablage:
-... asset copy-node <quelle.uasset> 0 "Rows[0]/Fields[0]" --clipboard-out entry.json
-... asset paste-node <ziel.uasset> 0 "Rows[0]" --clipboard entry.json --out <kopie.uasset>
+# Clipboard:
+... asset copy-node <source.uasset> 0 "Rows[0]/Fields[0]" --clipboard-out entry.json
+... asset paste-node <target.uasset> 0 "Rows[0]" --clipboard entry.json --out <copy.uasset>
 
-# Map-Overrides (global in Settings oder pro Aufruf):
-... asset tree <datei.uasset> --map-overrides "Tracks=MovieSceneTrackIdentifier:MovieSceneTrackIdentifier"
+# Map overrides (global in Settings or per invocation):
+... asset tree <file.uasset> --map-overrides "Tracks=MovieSceneTrackIdentifier:MovieSceneTrackIdentifier"
 
-# DataTable CSV/JSON und Massenbearbeitung:
-... asset export-csv <tabelle.uasset> 0 --out table.csv
-... asset import-csv <tabelle.uasset> 0 table.csv --out <kopie.uasset> --add-columns --create-rows
-... asset export-table-json <tabelle.uasset> 0 --out table.json
-... asset import-table-json <tabelle.uasset> 0 table.json --out <kopie.uasset>
-... asset validate-table <tabelle.uasset> 0 [--json]
-... asset rename-column <tabelle.uasset> 0 DmgPB DamageBase --out <kopie.uasset>
-... asset delete-column <tabelle.uasset> 0 Notes --out <kopie.uasset>
-... asset rename-row <tabelle.uasset> 0 Row_01 Row_Main --out <kopie.uasset>
-... asset duplicate-row <tabelle.uasset> 0 Row_01 --new-name Row_Copy --out <kopie.uasset>
+# DataTable CSV/JSON and bulk editing:
+... asset export-csv <table.uasset> 0 --out table.csv
+... asset import-csv <table.uasset> 0 table.csv --out <copy.uasset> --add-columns --create-rows
+... asset export-table-json <table.uasset> 0 --out table.json
+... asset import-table-json <table.uasset> 0 table.json --out <copy.uasset>
+... asset validate-table <table.uasset> 0 [--json]
+... asset rename-column <table.uasset> 0 DmgPB DamageBase --out <copy.uasset>
+... asset delete-column <table.uasset> 0 Notes --out <copy.uasset>
+... asset rename-row <table.uasset> 0 Row_01 Row_Main --out <copy.uasset>
+... asset duplicate-row <table.uasset> 0 Row_01 --new-name Row_Copy --out <copy.uasset>
 
-# Asset-Vergleich und Batch-Replace über einen Ordner:
-... asset diff <links.uasset> <rechts.uasset> [--changed-only] [--filter Dmg] [--json]
-... asset replace-references-folder <quellordner> OldName NewName --out <zielordner> [--no-recursive] [--overwrite]
+# Asset comparison and batch replace across a folder:
+... asset diff <left.uasset> <right.uasset> [--changed-only] [--filter Dmg] [--json]
+... asset replace-references-folder <sourceFolder> OldName NewName --out <targetFolder> [--no-recursive] [--overwrite]
 
 # .usmap:
-... asset usmap-info <datei.usmap>
-... asset usmap-compare <links.usmap> <rechts.usmap> [--json]
+... asset usmap-info <file.usmap>
+... asset usmap-compare <left.usmap> <right.usmap> [--json]
 ... asset usmap-check <mappings.usmap> <asset.uasset> [--engine 4.26] [--json]
-... asset patch-usmap <quelle.usmap> --engine 4.26 --out <kopie.usmap>
-... asset patch-usmap <quelle.usmap> --engine 4.27 --in-place --overwrite
+... asset patch-usmap <source.usmap> --engine 4.26 --out <copy.usmap>
+... asset patch-usmap <source.usmap> --engine 4.27 --in-place --overwrite
 
-# Engine-unabhängiger Selbsttest:
+# Engine-independent self-test:
 ... selftest [--json <report.json>] [--keep]
 ```
 
-`asset types` listet alle 27 hinzufügbaren Typen; `asset engines` die Engine-Versionen. `--map-overrides` gilt für alle lesenden/schreibenden `asset`-Befehle und hat Vorrang vor den Settings.
+`asset types` lists all 27 types that can be added; `asset engines` lists the engine versions. `--map-overrides` applies to all reading/writing `asset` commands and takes precedence over Settings.
 
 ---
 
-## 6. Was getestet ist und was nicht
+## 6. What is tested and what is not
 
-**Getestet (Linux):**
+**Tested (Linux):**
 
-- `Ofmt.Tests` (aktueller Stand 17.12.2026): **349 bestanden, 0 Fehler, 5 übersprungen (354 gesamt)**. Die 5 übersprungenen Tests sind `[AssimpFact]`-Tests (`AssimpFbxImportTests` 2, `AssetImportTests` 2, `PipelineAnalysisTests` 1), weil der native Assimp-Loader unter Linux nicht ladbar ist (glibc 2.43 fehlt); unter Windows laufen sie mit. Die früheren `ProcessRunnerTests`-Fehler sind plattformunabhängig gefixt. Alle Workbench-, Runde-7-, Runde-8- sowie die neuen Property-, Custom-Item- und DataTable-Tests bestehen.
-- Neue Runde-8-Testklassen: `DataTableToolsTests` (7), `DiffBatchTests` (4), `UiLogicTests` (34), `HardeningTests` (11 inkl. deterministischem 150er-Fuzz), `PerformanceTests` (2: 1.000/5.000 Zeilen × 13 Spalten), `RealisticFixtureTests` (4), `PropertyTypeCatalogTests` (6), `UsmapToolsTests` (7), `UndoDeltaTests` (2), `Round8Tests` (Quell-/Doku-/Preview-Verdrahtung); bestehende `Round7Tests` (12) unverändert grün.
-- CLI-Selbsttest `selftest`: **16/16** Checks (Engine-Versionen, Settings/Overrides, DataTable-Anlage, Undo/Redo, Replace, Clipboard-Copy, neue Typen, Save/Read-back, Cross-Asset-Paste, CSV/JSON-Export+Validierung, DataTable-Massenänderungen/Import, Diff+Batch-Replace, `.usmap`-Vergleich/-Prüfung, Usmap-Patch, In-place-Backup, Fehlermeldungen inkl. Guard-Ablehnung abgeschnittener Dateien).
-- CLI-Release-Build und App-Stub-Kompilierung (WinUI-Referenzen, XAML-Namen, Code-Behind, AppLogic-Referenz) ohne Fehler; XAML-XML-Wohlgeformtheit geprüft.
-- Vorschauen in `docs/screenshots/` (**16 PNGs**, gerenderte Mockups, keine echten App-Screenshots), am 17.12.2026 mit OFMT-Branding neu gerendert inkl. `06d-uasset-workbench-diff.png` sowie aktualisiertem DataTable-Tools-Bereich, DIFF-Tab und `.usmap`-/Batch-Schaltflächen.
+- `Ofmt.Tests` (current state 2026-12-17): **349 passed, 0 failed, 5 skipped (354 total)**. The 5 skipped tests are `[AssimpFact]` tests (`AssimpFbxImportTests` 2, `AssetImportTests` 2, `PipelineAnalysisTests` 1) because the native Assimp loader cannot be loaded under Linux (glibc 2.43 missing); they run on Windows. The earlier `ProcessRunnerTests` failures are fixed platform-independently. All workbench, Round 7, Round 8 and the new property, custom item and DataTable tests pass.
+- New Round 8 test classes: `DataTableToolsTests` (7), `DiffBatchTests` (4), `UiLogicTests` (34), `HardeningTests` (11 including deterministic 150x fuzz), `PerformanceTests` (2: 1,000/5,000 rows × 13 columns), `RealisticFixtureTests` (4), `PropertyTypeCatalogTests` (6), `UsmapToolsTests` (7), `UndoDeltaTests` (2), `Round8Tests` (source/docs/preview wiring); existing `Round7Tests` (12) remain green.
+- CLI self-test `selftest`: **16/16** checks (engine versions, settings/overrides, DataTable creation, undo/redo, replace, clipboard copy, new types, save/read-back, cross-asset paste, CSV/JSON export+validation, DataTable bulk changes/import, diff+batch replace, `.usmap` compare/check, usmap patch, in-place backup, error messages including guard rejection of truncated files).
+- CLI release build and app stub compilation (WinUI references, XAML names, code-behind, AppLogic reference) without errors; XAML XML well-formedness checked.
+- Previews in `docs/screenshots/` (**16 PNGs**, rendered mockups, not real app screenshots), re-rendered on 2026-12-17 with OFMT branding including `06d-uasset-workbench-diff.png` and the updated DataTable tools area, DIFF tab and `.usmap`/batch buttons.
 
-**Nicht geprüft (braucht Windows/echte Engine/echte Assets):**
+**Not tested (needs Windows/real engine/real assets):**
 
-- Echte WinUI-App, echte Dateidialoge, echtes Windows-Clipboard, Tastaturereignisse und Darstellung der neuen Toolbar/Container-Ansicht.
-- Echte Fortnite-14.60-Assets (nur synthetische Fixtures).
-- Echte große `.usmap`-Dateien und unversionierte 14.60-Assets mit Overrides.
-- Verhalten von UAssetAPI bei bekannten Struct-Typen mit falscher RawStruct-Byte-Länge (dokumentierte Einschränkung) und bei UE5-`SoftObjectPathList`.
-- Verhalten der gepatchten/gespeicherten Assets im echten Fortnite-Client (dafür `docs/WINDOWS_SMOKE_TEST.md` und `docs/COMPLETE_GUIDE.md` Abschnitt 12 beachten).
+- Real WinUI app, real file dialogs, real Windows clipboard, keyboard events and rendering of the new toolbar/container view.
+- Real Fortnite 14.60 assets (only synthetic fixtures).
+- Real large `.usmap` files and unversioned 14.60 assets with overrides.
+- Behaviour of UAssetAPI with known struct types and wrong RawStruct byte length (documented limitation) and with UE5 `SoftObjectPathList`.
+- Behaviour of patched/saved assets in the real Fortnite client (see `docs/WINDOWS_SMOKE_TEST.md` and `docs/COMPLETE_GUIDE.md` section 12).
 
-Siehe auch: `docs/TUTORIAL_UASSETGUI_WORKFLOW.md`, `docs/WINDOWS_SMOKE_TEST.md`, `docs/TROUBLESHOOTING.md`.
+See also: `docs/TUTORIAL_UASSETGUI_WORKFLOW.md`, `docs/WINDOWS_SMOKE_TEST.md`, `docs/TROUBLESHOOTING.md`.

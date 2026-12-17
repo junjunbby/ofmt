@@ -1,263 +1,263 @@
-# Tutorial-Analyse und UAssetGUI-Workflow in OFMT
+# Tutorial Analysis and UAssetGUI Workflow in OFMT
 
-**Stand:** 16.12.2026  
-**Video:** „How to Make Custom Weapons for OG Fortnite“ – ByZNexus (ByZNs), 14.12.2025  
-**Quelle:** https://www.youtube.com/watch?v=byJg13-DAbc  
-**Zweck:** Den Ablauf des Tutorials als Schritt-für-Schritt-Doku festhalten, jeden Schritt ehrlich als „OFMT kann das schon“ oder „kann das noch nicht“ markieren und die UAssetGUI-Funktionen in OFMT einordnen.
+**Last updated:** 2026-12-16  
+**Video:** "How to Make Custom Weapons for OG Fortnite" – ByZNexus (ByZNs), 2025-12-14  
+**Source:** https://www.youtube.com/watch?v=byJg13-DAbc  
+**Purpose:** Record the tutorial flow as step-by-step documentation, honestly mark each step as "OFMT can already do this" or "OFMT cannot do this yet", and place the UAssetGUI features within OFMT.
 
 ---
 
-## 0. Quellenlage – was belegt ist und was nicht
+## 0. Sources – what is proven and what is not
 
-### 0.1 Transkript/Untertitel: blockiert
+### 0.1 Transcript/subtitles: blocked
 
-Der Versuch, Untertitel bzw. das Transkript über die Videoseite zu laden, wurde von YouTube blockiert:
+The attempt to load subtitles or the transcript through the video page was blocked by YouTube:
 
-> `LOGIN_REQUIRED` – „Sign in to confirm you’re not a bot“
+> `LOGIN_REQUIRED` – "Sign in to confirm you're not a bot"
 
-Es liegen daher **keine gesprochenen Worte und keine Zeitstempel** aus dem Video vor. Aus dem öffentlichen Seitenquelltext (`ytInitialData`) konnten Titel, Autor, Datum und die Beschreibung ausgelesen werden. Alles, was nicht in der Beschreibung steht, ist unten **als rekonstruierter Standard-Ablauf gekennzeichnet** und nicht als Aussage des Videos ausgegeben.
+There are therefore **no spoken words and no timestamps** from the video. Title, author, date and description could be read from the public page source (`ytInitialData`). Everything not in the description is marked below **as a reconstructed standard flow** and is not presented as a statement from the video.
 
-### 0.2 Belegt aus Titel und Beschreibung
+### 0.2 Proven from title and description
 
-| Angabe | Belegter Inhalt |
+| Item | Proven content |
 |---|---|
-| Titel | How to Make Custom Weapons for OG Fortnite |
-| Autor | ByZNexus (ByZNs) |
-| Datum | 14.12.2025 |
-| Fortnite-Builds | https://github.com/ByZNexus/Fortnite-Versions |
-| AES-Keys | https://github.com/dippyshere/fortnite-aes-archive |
+| Title | How to Make Custom Weapons for OG Fortnite |
+| Author | ByZNexus (ByZNs) |
+| Date | 2025-12-14 |
+| Fortnite builds | https://github.com/ByZNexus/Fortnite-Versions |
+| AES keys | https://github.com/dippyshere/fortnite-aes-archive |
 | FModel | https://github.com/4sval/FModel |
 | Community | Discord: https://discord.gg/merQaGCcy5 |
-| Angekündigte weitere Tutorials | Icon, Modell, Sounds und Skins – **noch nicht verfügbar/nicht Teil dieses Videos**; sie werden hier nicht erfunden oder vorweggenommen. |
+| Announced follow-up tutorials | Icon, model, sounds and skins – **not yet available/not part of this video**; they are not invented or anticipated here. |
 
-**Nicht belegt:** konkrete Menüklicks, Reihenfolge im Video, genaue Beispielwaffen, exakte Property-Namen oder Reihenfolge von FModel-Schritten. Der folgende Ablauf ist deshalb in zwei Teile getrennt: den belegten Beschreibungs-Rahmen und den rekonstruierten Standard-Ablauf für Fortnite-Item-Modding mit FModel, UAssetGUI/UAssetAPI und Pak-Werkzeugen.
+**Not proven:** concrete menu clicks, order in the video, exact example weapons, exact property names or order of FModel steps. The following flow is therefore split into two parts: the proven description framework and the reconstructed standard flow for Fortnite item modding with FModel, UAssetGUI/UAssetAPI and pak tools.
 
 ---
 
-## 1. Rekonstruierter Standard-Ablauf (Schritt für Schritt)
+## 1. Reconstructed standard flow (step by step)
 
-**Kennzeichnung:** Jeder Schritt nennt Werkzeug, Datei, Aktion, Ergebnis und den Stand von OFMT. „OFMT kann das schon“ heißt: in OFMT vorhanden und getestet (soweit die Linux-Umgebung Tests erlaubt). „OFMT kann das noch nicht“ heißt: bleibt externes Werkzeug oder fehlt bewusst.
+**Label:** Each step names the tool, file, action, result and OFMT status. "OFMT can already do this" means: present in OFMT and tested (as far as the Linux environment allows tests). "OFMT cannot do this yet" means: remains an external tool or is deliberately missing.
 
-### Schritt 1 – Passende Fortnite-Version bereitstellen
-- **Werkzeug:** Browser / GitHub.
-- **Quelle:** Fortnite-Builds laut Beschreibung: `https://github.com/ByZNexus/Fortnite-Versions` (der Nutzer muss die Builds selbst herunterladen; OFMT lädt keine Spieldateien).
-- **Datei:** Build-Ordner mit den `.pak`-Dateien (OG-/Chapter-2-Zeitstand passend zum Ziel, in der Regel UE 4.26).
-- **Aktion:** Passende Version wählen und lokal entpacken/ablegen. Keine Epic-Downloads, keine Umgehung von Schutzmaßnahmen; nur rechtmäßig eigene/bereitgestellte Dateien verwenden.
-- **Ergebnis:** Lokaler Build-Ordner als Eingabe für FModel.
-- **OFMT:** **kann das noch nicht** – OFMT lädt keine Builds herunter. OFMT kann einen vorhandenen Build-Ordner bzw. exportierte Dateien lesen, pakken und deployen.
+### Step 1 – Provide a matching Fortnite version
+- **Tool:** browser / GitHub.
+- **Source:** Fortnite builds from the description: `https://github.com/ByZNexus/Fortnite-Versions` (the user must download the builds themselves; OFMT does not download game files).
+- **File:** build folder with the `.pak` files (OG/Chapter 2 state matching the target, usually UE 4.26).
+- **Action:** choose the matching version and unpack/store it locally. No Epic downloads, no circumvention of protection measures; use only files you lawfully own or that are provided.
+- **Result:** local build folder as input for FModel.
+- **OFMT:** **cannot do this yet** – OFMT does not download builds. OFMT can read, package and deploy an existing build folder or exported files.
 
-### Schritt 2 – AES-Keys einrichten
-- **Werkzeug:** Browser / GitHub, FModel-Einstellungen.
-- **Quelle:** AES-Keys laut Beschreibung: `https://github.com/dippyshere/fortnite-aes-archive`.
-- **Datei:** Key-Datei bzw. Key-Eintrag für die gewählte Fortnite-Version.
-- **Aktion:** Key in FModel unter Settings eintragen (bzw. die passende Key-Datei importieren), damit verschlüsselte Assets gelesen werden können.
-- **Ergebnis:** FModel kann die Pak-Inhalte des Builds lesen.
-- **OFMT:** **kann das noch nicht** – keine Key-Verwaltung, keine Entschlüsselung. OFMT arbeitet ausschließlich mit bereits lesbaren exportierten `.uasset/.uexp`-Dateien.
+### Step 2 – Set up AES keys
+- **Tool:** browser / GitHub, FModel settings.
+- **Source:** AES keys from the description: `https://github.com/dippyshere/fortnite-aes-archive`.
+- **File:** key file or key entry for the chosen Fortnite version.
+- **Action:** enter the key in FModel under Settings (or import the matching key file) so encrypted assets can be read.
+- **Result:** FModel can read the pak contents of the build.
+- **OFMT:** **cannot do this yet** – no key management, no decryption. OFMT works exclusively with already readable exported `.uasset/.uexp` files.
 
-### Schritt 3 – Ziel-Assets mit FModel exportieren
-- **Werkzeug:** FModel (`https://github.com/4sval/FModel`).
-- **Datei:** Build-Paks öffnen, Engine-Version passend wählen (OG-Builds üblicherweise UE 4.26 / `GAME_UE4_26`), dann die gewünschten Item-Assets exportieren, zum Beispiel:
-  - Waffen-Asset (WID) wie `WID_Assault_Auto_Athena_R_Ore_T03.uasset`,
-  - verknüpfte DataTable mit den Item-/Waffenwerten, z. B. `AthenaItems.uasset` (Tabellenname kann je nach Version abweichen).
-- **Aktion:** In FModel durch den Pak-Baum zu `FortniteGame/Content/Items/...` navigieren, Asset markieren, Export (Save/Export Raw Data bzw. Asset-Export) in einen lokalen Ordner. Darauf achten, dass `.uasset` und zugehörige `.uexp` gemeinsam exportiert werden (Split-Export).
-- **Ergebnis:** Lokaler Exportordner mit `.uasset` (+ `.uexp`) für WID und DataTable.
-- **OFMT:** **teilweise schon / teilweise noch nicht:**
-  - **kann das schon:** Exportordner scannen, WID und DataTable erkennen, Items lesen und im Item Studio anzeigen (`SCAN FOLDER`, `items scan`).
-  - **kann das noch nicht:** Builds entschlüsseln und Assets aus Pak/IoStore extrahieren – dafür bleibt FModel das externe Werkzeug. OFMT kann vorhandene `.pak`-Dateien lesen/auflisten/entpacken (`PakToolService`/repak) und packen/deployen, ersetzt aber nicht FModels Asset-Export.
+### Step 3 – Export target assets with FModel
+- **Tool:** FModel (`https://github.com/4sval/FModel`).
+- **File:** open build paks, choose the matching engine version (OG builds usually UE 4.26 / `GAME_UE4_26`), then export the desired item assets, for example:
+  - weapon asset (WID) such as `WID_Assault_Auto_Athena_R_Ore_T03.uasset`,
+  - linked DataTable with the item/weapon values, e.g. `AthenaItems.uasset` (table name may differ by version).
+- **Action:** in FModel navigate through the pak tree to `FortniteGame/Content/Items/...`, select the asset, export (Save/Export Raw Data or asset export) to a local folder. Make sure the `.uasset` and matching `.uexp` are exported together (split export).
+- **Result:** local export folder with `.uasset` (+ `.uexp`) for the WID and DataTable.
+- **OFMT:** **partly yes / partly not yet:**
+  - **can already:** scan the export folder, detect WID and DataTable, read items and display them in Item Studio (`SCAN FOLDER`, `items scan`).
+  - **cannot do this yet:** decrypt builds and extract assets from pak/IoStore – FModel remains the external tool for that. OFMT can read/list/unpack existing `.pak` files (`PakToolService`/repak) and pack/deploy, but does not replace FModel's asset export.
 
-### Schritt 4 – Asset in UAssetGUI öffnen
-- **Werkzeug:** UAssetGUI (Open Source, MIT) bzw. OFMT UAsset Workbench.
-- **Datei:** Exportierte `.uasset`, z. B. `WID_Assault_Auto_Athena_R_Ore_T03.uasset` (mit `.uexp` im selben Ordner).
-- **Aktion in UAssetGUI:** `File → Open`, Datei wählen, im Dialog Engine-Version (`4.26`) bestätigen; bei unversionierten Assets ggf. `.usmap`-Mappings laden.
-- **Aktion in OFMT:** Topbar → **UASSET**, `OPEN ASSET`, `.uasset` oder `.uexp` wählen; Engine-Version im Feld `ENGINE VERSION` (Auto oder explizit, z. B. `UE 4.26`); optional `.usmap` unter `.USMAP MAPPINGS`.
-- **Ergebnis:** Asset ist geöffnet, Header/Exports/Properties sind lesbar.
-- **OFMT:** **kann das schon** – Single- und Split-Assets, `.uexp`-Auflösung, Engine-Auto-Erkennung mit Fallback, `.usmap`, Header, NameMap, Imports, Exports.
+### Step 4 – Open the asset in UAssetGUI
+- **Tool:** UAssetGUI (open source, MIT) or OFMT UAsset Workbench.
+- **File:** exported `.uasset`, for example `WID_Assault_Auto_Athena_R_Ore_T03.uasset` (with `.uexp` in the same folder).
+- **Action in UAssetGUI:** `File → Open`, choose the file, confirm the engine version (`4.26`) in the dialog; for unversioned assets optionally load `.usmap` mappings.
+- **Action in OFMT:** top bar → **UASSET**, `OPEN ASSET`, choose `.uasset` or `.uexp`; engine version in the `ENGINE VERSION` field (auto or explicit, for example `UE 4.26`); optionally `.usmap` under `.USMAP MAPPINGS`.
+- **Result:** asset is open, header/exports/properties are readable.
+- **OFMT:** **can already do this** – single and split assets, `.uexp` resolution, engine auto-detection with fallback, `.usmap`, header, NameMap, imports, exports.
 
-### Schritt 5 – Struktur prüfen (Header, Exports, Properties)
-- **Werkzeug:** UAssetGUI (Baumansicht) bzw. OFMT Workbench.
-- **Datei:** geöffnetes Asset.
-- **Aktion in UAssetGUI:** Baum aufklappen (`View → Expand All`), Export auswählen, Properties und Werte im Grid ansehen; ggf. `Edit → Find...`.
-- **Aktion in OFMT:** Export oben im Dropdown wählen; Tabs `PROPERTIES`, `JSON`, `HEADER`, `NAMES`, `IMPORTS`, `EXPORTS`, `CONTAINER`; Filterfeld für Property-Name/Typ/Wert/Pfad; `EXPAND ALL` / `COLLAPSE ALL` / `REFRESH`; Anzeige-Optionen (`Default`/`All`/`Collapsed`, Expand/Collapse merken, `HIDE READ-ONLY`) unter **SETTINGS → UASSET WORKBENCH**.
-- **Ergebnis:** Übersicht über alle Eigenschaften und Rohwerte.
-- **OFMT:** **kann das schon** – rekursiver Property-Baum, Filter, Header-Felder inkl. Custom Versions, NameMap, Imports, Exports, JSON-Ansicht, Container-Baum (Package, NameMap, Imports, Exports, Soft Object Paths).
+### Step 5 – Inspect the structure (header, exports, properties)
+- **Tool:** UAssetGUI (tree view) or OFMT Workbench.
+- **File:** open asset.
+- **Action in UAssetGUI:** expand the tree (`View → Expand All`), select an export, view properties and values in the grid; optionally `Edit → Find...`.
+- **Action in OFMT:** select the export in the dropdown at the top; tabs `PROPERTIES`, `JSON`, `HEADER`, `NAMES`, `IMPORTS`, `EXPORTS`, `CONTAINER`; filter field for property name/type/value/path; `EXPAND ALL` / `COLLAPSE ALL` / `REFRESH`; display options (`Default`/`All`/`Collapsed`, remember expand/collapse, `HIDE READ-ONLY`) under **SETTINGS → UASSET WORKBENCH**.
+- **Result:** overview of all properties and raw values.
+- **OFMT:** **can already do this** – recursive property tree, filter, header fields including custom versions, NameMap, imports, exports, JSON view, container tree (package, NameMap, imports, exports, soft object paths).
 
-### Schritt 6 – Eigenschaften im WID-Asset ändern
-- **Werkzeug:** UAssetGUI (DataGridView) bzw. OFMT Workbench.
-- **Datei:** WID-Asset (z. B. `WID_Assault_Auto_Athena_R_Ore_T03.uasset`).
-- **Aktion in UAssetGUI:** Export markieren, Property-Zeile auswählen, Wert in der Zelle ändern (z. B. Seltenheit/Rarity, Tier, Name, Zahlenwerte), mit Enter bestätigen. Strukturen, Arrays, Maps und Texte werden im Baum aufgeklappt und dort bearbeitet.
-- **Aktion in OFMT:** Property-Zeile im Baum auswählen → rechts erscheint `SELECTED ROW` mit Pfad, Vorschau und Editor; Zahlen erscheinen im hervorgehobenen Zahlenfeld (`NumberFieldStyle`), Text in der normalen Eingabe; `APPLY VALUE`. Container-Zeilen bieten `ADD FIELD` / `ADD ITEM` / `ADD ENTRY`; `DUPLICATE` und `DELETE` legen Einträge an bzw. entfernen sie. `UNDO (Ctrl+Z)` / `REDO (Ctrl+Y)` nehmen bis zu 20 Schritte zurück bzw. stellen sie wieder her; `COPY ENTRY` / `PASTE ENTRY` kopieren Einträge zwischen Assets.
-- **Beispiele für Typen:** Float, Double, Int8/16/32/64, UInt16/32/64, Bool, Byte, Enum, Name, String, Text, Object-/SoftObject-Referenz, Struct, Array, Set, Map, GameplayTagContainer – auch verschachtelt; dazu **SoftObjectPath, FieldPath, Delegate, MulticastDelegate, RawStruct** (27 hinzufügbare Typen).
-- **Ergebnis:** Änderung ist im Speicher aktiv, `DirtyState` zeigt ungespeicherte Änderungen, der Baum wird neu aufgebaut.
-- **OFMT:** **kann das schon** für alle genannten Typen. **Nur lesbar** (grau, über JSON-Import/Export oder extern in UAssetGUI änderbar): Format-/Transform-Text-Historien (`FormatText` usw.), StringTableEntry/Format-Text, unbekannte/rohe Property-Typen und Raw-Exports. **Einschränkung RawStruct:** Bei bekanntem Struct-Typ mit falscher Byte-Länge (z. B. `Guid` mit 4 Bytes) kann UAssetAPI Folge-Properties verlieren; nur die erwartete Länge oder unbekannte Struct-Typen verwenden. Details: `docs/UASSET_WORKBENCH_FEATURES.md`.
+### Step 6 – Change properties in the WID asset
+- **Tool:** UAssetGUI (DataGridView) or OFMT Workbench.
+- **File:** WID asset (for example `WID_Assault_Auto_Athena_R_Ore_T03.uasset`).
+- **Action in UAssetGUI:** select the export, select the property row, change the value in the cell (for example rarity, tier, name, numeric values), confirm with Enter. Structures, arrays, maps and texts are expanded in the tree and edited there.
+- **Action in OFMT:** select the property row in the tree → `SELECTED ROW` appears on the right with path, preview and editor; numbers appear in the highlighted number field (`NumberFieldStyle`), text in the normal input; `APPLY VALUE`. Container rows offer `ADD FIELD` / `ADD ITEM` / `ADD ENTRY`; `DUPLICATE` and `DELETE` create or remove entries. `UNDO (Ctrl+Z)` / `REDO (Ctrl+Y)` undo or restore up to 20 steps; `COPY ENTRY` / `PASTE ENTRY` copy entries between assets.
+- **Example types:** Float, Double, Int8/16/32/64, UInt16/32/64, Bool, Byte, Enum, Name, String, Text, Object/SoftObject reference, Struct, Array, Set, Map, GameplayTagContainer – also nested; plus **SoftObjectPath, FieldPath, Delegate, MulticastDelegate, RawStruct** (27 addable types).
+- **Result:** change is active in memory, `DirtyState` shows unsaved changes, the tree is rebuilt.
+- **OFMT:** **can already do this** for all types listed. **Read-only** (grey, editable through JSON import/export or externally in UAssetGUI): format/transform text histories (`FormatText` etc.), StringTableEntry/format text, unknown/raw property types and raw exports. **RawStruct limitation:** for a known struct type with the wrong byte length (for example `Guid` with 4 bytes), UAssetAPI may lose following properties; use only the expected length or unknown struct types. Details: `docs/UASSET_WORKBENCH_FEATURES.md`.
 
-### Schritt 7 – Verknüpfte DataTable (Item-/Waffenwerte) ändern
-- **Werkzeug:** UAssetGUI bzw. OFMT Workbench / Item Studio.
-- **Datei:** verknüpfte DataTable, z. B. `AthenaItems.uasset` (Split mit `.uexp`).
-- **Aktion in UAssetGUI:** DataTable-Asset öffnen, Export `DataTableExport` aufklappen, die Zeile des Items suchen (z. B. `WID_Assault_Auto_Athena_R_Ore_T03`), Felder wie Schaden (`DmgPB`, `DmgMid`, `DmgFar`), Feuerrate, Magazin, Nachladezeit oder Max-Stack bearbeiten. Neue Zeilen über `Copy`/`Paste`/`Delete` bzw. Einträge im Baum.
-- **Aktion in OFMT:** DataTable-Asset in der Workbench öffnen, `DataTableExport` wählen, Zeile im Baum aufklappen und Zahlenfeld bearbeiten; `+ ROW` legt eine Zeile an (mit oder ohne Kopie der Felder der ausgewählten Zeile), `DUPLICATE` kopiert eine Zeile, `DELETE` entfernt sie. Alternativ im Item Studio über den geführten Weg (Modus B) oder CLI (`items build <quelle> --item <id> --set Stats.DmgPB=35 --set Weapon.Rarity=Legendary --out <workspace>` bzw. `asset set <datei> <exportIndex> <pfad> <wert> --out <kopie.uasset>`).
-- **Ergebnis:** Waffen-/Itemwerte sind geändert und als Diff nachvollziehbar.
-- **OFMT:** **kann das schon** – DataTable-Zeilen lesen, Zahlen/Enum/Strings ändern, Zeilen hinzufügen/kopieren/duplizieren/löschen, Filter, Diff im Item Studio, JSON-Weg.
+### Step 7 – Change the linked DataTable (item/weapon values)
+- **Tool:** UAssetGUI or OFMT Workbench / Item Studio.
+- **File:** linked DataTable, for example `AthenaItems.uasset` (split with `.uexp`).
+- **Action in UAssetGUI:** open the DataTable asset, expand the `DataTableExport`, find the item's row (for example `WID_Assault_Auto_Athena_R_Ore_T03`), edit fields such as damage (`DmgPB`, `DmgMid`, `DmgFar`), fire rate, magazine, reload time or max stack. Add new rows via `Copy`/`Paste`/`Delete` or entries in the tree.
+- **Action in OFMT:** open the DataTable asset in the workbench, choose `DataTableExport`, expand the row in the tree and edit the number field; `+ ROW` creates a row (with or without copying the fields of the selected row), `DUPLICATE` copies a row, `DELETE` removes it. Alternatively in Item Studio through the guided flow (mode B) or CLI (`items build <source> --item <id> --set Stats.DmgPB=35 --set Weapon.Rarity=Legendary --out <workspace>` or `asset set <file> <exportIndex> <path> <value> --out <copy.uasset>`).
+- **Result:** weapon/item values are changed and traceable as a diff.
+- **OFMT:** **can already do this** – read DataTable rows, edit numbers/enums/strings, add/copy/duplicate/delete rows, filter, diff in Item Studio, JSON path.
 
-### Schritt 8 – Als neue Datei speichern (Save As)
-- **Werkzeug:** UAssetGUI (`File → Save As`) bzw. OFMT Workbench.
-- **Datei:** neue `.uasset` (+ `.uexp`, falls Split) in einem eigenen Ausgabeordner, nie die Originaldatei überschreiben.
-- **Aktion in UAssetGUI:** `File → Save As`, Zielordner wählen, speichern. Bei Split-Assets wird die `.uexp` mitgeschrieben.
-- **Aktion in OFMT:** `SAVE COPY AS .UASSET`; Checkbox `Split output (.uasset + .uexp)` steuert Single- oder Split-Ausgabe. OFMT schreibt immer eine verifizierte Kopie (Read-back-Prüfung) und verweigert das Überschreiben der geladenen Quelle bzw. ihrer Companion-Dateien (`.uexp`, `.ubulb`, `.uptnl`, `.json`). Für die Ausgabe unter einem neuen Item-Namen im Paket dient der Build-Schritt von Item Studio. In der CLI gibt es keinen reinen Save-Befehl: jeder mutierende `asset`-Befehl (`set`, alle `add-*`, `duplicate`, `delete`) sowie `asset import-json` schreibt mit Pflicht-`--out` eine verifizierte Kopie (`--single`/`--split`, Überschreiben nur mit `--overwrite`).
-- **Ergebnis:** Bearbeitete `.uasset`/`.uexp` liegt in einem Ausgabeordner.
-- **OFMT:** **kann das schon** – verifiziertes Speichern als Kopie, Single/Split; **bewusst anders:** kein „Save“ zurück in die Originaldatei (Quellschutz).
+### Step 8 – Save as a new file (Save As)
+- **Tool:** UAssetGUI (`File → Save As`) or OFMT Workbench.
+- **File:** new `.uasset` (+ `.uexp` if split) in a separate output folder, never overwrite the original file.
+- **Action in UAssetGUI:** `File → Save As`, choose the target folder, save. For split assets the `.uexp` is written too.
+- **Action in OFMT:** `SAVE COPY AS .UASSET`; checkbox `Split output (.uasset + .uexp)` controls single or split output. OFMT always writes a verified copy (read-back check) and refuses to overwrite the loaded source or its companion files (`.uexp`, `.ubulb`, `.uptnl`, `.json`). For output under a new item name in the package, use the build step in Item Studio. In the CLI there is no pure save command: every mutating `asset` command (`set`, all `add-*`, `duplicate`, `delete`) and `asset import-json` writes a verified copy with a required `--out` (`--single`/`--split`, overwrite only with `--overwrite`).
+- **Result:** edited `.uasset`/`.uexp` is in an output folder.
+- **OFMT:** **can already do this** – verified save as copy, single/split; **deliberately different:** no "Save" back into the original file (source protection).
 
-### Schritt 9 – JSON-Weg (optional)
-- **Werkzeug:** UAssetGUI (`Utils`/CLI `UAssetGUI tojson <source> <dest> <engine> [mappings]` und `fromjson <json> <dest> [mappings]`) bzw. OFMT Workbench / CLI.
-- **Datei:** `.uasset` → `.json` → `.uasset`.
-- **Aktion in OFMT:** `EXPORT JSON` schreibt die UAssetAPI-JSON-Datei; `IMPORT JSON` liest eine JSON-Datei und schreibt daraus eine verifizierte `.uasset` (+ `.uexp` bei Split); `COPY JSON` legt das JSON in die Zwischenablage; CLI `asset export-json` / `asset import-json`.
-- **Ergebnis:** Austauschformat für Fälle, die der direkte Baum nicht abdeckt (z. B. RawStruct, Spezialtypen) und für Skripte.
-- **OFMT:** **kann das schon** für Export/Import in der App und CLI; **bewusst nicht übernommen:** UAssetGUI-CLI als Kommandozeilen-Ersatz für fremde Skripte (OFMT hat eigene CLI-Befehle) und das Ausführen von C#-Skripten innerhalb der App (kein Roslyn-Scripting, Sicherheit).
+### Step 9 – JSON path (optional)
+- **Tool:** UAssetGUI (`Utils`/CLI `UAssetGUI tojson <source> <dest> <engine> [mappings]` and `fromjson <json> <dest> [mappings]`) or OFMT Workbench / CLI.
+- **File:** `.uasset` → `.json` → `.uasset`.
+- **Action in OFMT:** `EXPORT JSON` writes the UAssetAPI JSON file; `IMPORT JSON` reads a JSON file and writes a verified `.uasset` from it (+ `.uexp` for split); `COPY JSON` puts the JSON into the clipboard; CLI `asset export-json` / `asset import-json`.
+- **Result:** exchange format for cases the direct tree does not cover (for example RawStruct, special types) and for scripts.
+- **OFMT:** **can already do this** for export/import in the app and CLI; **deliberately not adopted:** UAssetGUI CLI as a command-line replacement for external scripts (OFMT has its own CLI commands) and executing C# scripts inside the app (no Roslyn scripting, security).
 
-### Schritt 10 – Paket bauen und in den Spielordner deployen
-- **Werkzeug:** Pak-Werkzeug (z. B. `repak`/`retoc`) oder OFMT Build-Pipeline.
-- **Datei:** bearbeitete `.uasset/.uexp` sowie die richtige Ordnerstruktur (`FortniteGame/Content/...`), Ausgabe `.pak`/`.utoc/.ucas` und Ziel-Paks-Ordner.
-- **Aktion in OFMT:** im Item Studio Änderungen stagen → `BUILD PACKAGE` / `BUILD & DEPLOY` (klassisches `.pak` oder IoStore mit retoc), optional `DEPLOY NEW FILES` in den Paks-Ordner; Verifikation im `LAST BUILD`-Bereich. CLI: `items build ... --paks <ordner>`.
-- **Ergebnis:** Mod-Pak bzw. IoStore-Dateien im Spiel-Paks-Ordner.
-- **OFMT:** **kann das schon** – Classic- und IoStore-Build, Verifikation, Deployment; UAssetGUI selbst paket nicht, dafür braucht es immer ein externes Pak-Werkzeug.
+### Step 10 – Build the package and deploy it to the game folder
+- **Tool:** pak tool (for example `repak`/`retoc`) or OFMT build pipeline.
+- **File:** edited `.uasset/.uexp` plus the correct folder structure (`FortniteGame/Content/...`), output `.pak`/`.utoc/.ucas` and target Paks folder.
+- **Action in OFMT:** stage changes in Item Studio → `BUILD PACKAGE` / `BUILD & DEPLOY` (classic `.pak` or IoStore with retoc), optionally `DEPLOY NEW FILES` into the Paks folder; verification in the `LAST BUILD` area. CLI: `items build ... --paks <folder>`.
+- **Result:** mod package or IoStore files in the game Paks folder.
+- **OFMT:** **can already do this** – classic and IoStore build, verification, deployment; UAssetGUI itself does not package, that always needs an external pak tool.
 
-### Schritt 11 – Im Spiel testen
-- **Werkzeug:** Fortnite (OG-Build) auf dem Nutzer-PC.
-- **Datei:** deploytes Pak im Paks-Ordner.
-- **Aktion:** Spiel starten, Item/Waffe im Spiel bzw. in der Lobby prüfen, Werte und Darstellung kontrollieren; bei Fehlern zurück zu Schritt 6/7.
-- **Ergebnis:** Bestätigung, dass die Änderung im Spiel sichtbar ist.
-- **OFMT:** **kann das noch nicht** – OFMT startet kein Spiel und führt keinen In-Game-Test durch. Das bleibt ein manueller Schritt auf dem Nutzer-PC.
+### Step 11 – Test in the game
+- **Tool:** Fortnite (OG build) on the user's PC.
+- **File:** deployed pak in the Paks folder.
+- **Action:** start the game, check the item/weapon in the game or lobby, verify values and appearance; on problems return to step 6/7.
+- **Result:** confirmation that the change is visible in the game.
+- **OFMT:** **cannot do this yet** – OFMT does not start a game or run an in-game test. That remains a manual step on the user's PC.
 
-### 1.1 Ablauf als Kurzkette
+### 1.1 Flow as a short chain
 
 ```text
-[1] Build holen (ByZNexus/Fortnite-Versions)            -> OFMT: noch nicht (extern)
-[2] AES-Keys eintragen (dippyshere/fortnite-aes-archive) -> OFMT: noch nicht (extern)
-[3] FModel: Assets exportieren (.uasset + .uexp)         -> OFMT: FModel extern, Scan/Reader schon
-[4] UAssetGUI / OFMT Workbench: Asset öffnen               -> OFMT: schon
-[5] Header/Exports/Properties prüfen                     -> OFMT: schon
-[6] WID-Eigenschaften ändern                             -> OFMT: schon (Spezialtypen größtenteils editierbar, Rest read-only/JSON)
-[7] DataTable-Zeile ändern / Zeile anlegen               -> OFMT: schon
-[8] Save As (Kopie, nie Quelle überschreiben)            -> OFMT: schon (Quellschutz)
-[9] JSON exportieren/importieren (optional)              -> OFMT: schon (App + CLI)
-[10] Pak bauen und deployen (repak/retoc)                -> OFMT: schon (eigene Pipeline)
-[11] Im Spiel testen                                     -> OFMT: noch nicht (manuell)
+[1] Get build (ByZNexus/Fortnite-Versions)              -> OFMT: not yet (external)
+[2] Enter AES keys (dippyshere/fortnite-aes-archive)     -> OFMT: not yet (external)
+[3] FModel: export assets (.uasset + .uexp)              -> OFMT: FModel external, scan/reader already
+[4] UAssetGUI / OFMT Workbench: open asset               -> OFMT: already
+[5] Check header/exports/properties                       -> OFMT: already
+[6] Edit WID properties                                   -> OFMT: already (special types mostly editable, rest read-only/JSON)
+[7] Edit DataTable row / create row                       -> OFMT: already
+[8] Save As (copy, never overwrite source)                -> OFMT: already (source protection)
+[9] Export/import JSON (optional)                         -> OFMT: already (app + CLI)
+[10] Build and deploy package (repak/retoc)               -> OFMT: already (own pipeline)
+[11] Test in the game                                     -> OFMT: not yet (manual)
 ```
 
 ---
 
-## 2. UAssetGUI-Funktionen und ihr Stand in OFMT
+## 2. UAssetGUI features and their status in OFMT
 
-Grundlage: Menüs von UAssetGUI (MIT, `https://github.com/atenfyr/uassetgui`) im Quellcode geprüft (`File`, `Edit`, `View`, `Utils`, `Help`), Bibliothek UAssetAPI (MIT, `https://github.com/atenfyr/UAssetAPI`, im Repo eingebunden).
+Basis: UAssetGUI menus (MIT, `https://github.com/atenfyr/uassetgui`) checked in the source code (`File`, `Edit`, `View`, `Utils`, `Help`), library UAssetAPI (MIT, `https://github.com/atenfyr/UAssetAPI`, included in the repo).
 
-### 2.1 Übernommen (in OFMT eingebaut)
+### 2.1 Adopted (built into OFMT)
 
-| UAssetGUI-Funktion | OFMT-Umsetzung | Status |
+| UAssetGUI feature | OFMT implementation | Status |
 |---|---|---|
-| `File → Open` (.uasset/.uexp, Single + Split) | UAsset Workbench `OPEN ASSET`, `asset header/tree <datei> [--engine …] [--mappings <datei.usmap>]`, Auto-Erkennung, `.uexp`-Auflösung, Engine-Version, `.usmap` | übernommen (nur `.uasset`/`.uexp`, siehe `.umap` in 2.2) |
-| Header/NameMap/Imports/Exports anzeigen | Tabs `HEADER`, `NAMES`, `IMPORTS`, `EXPORTS`, `asset header` | übernommen |
-| Property-Baum mit allen Typen (verschachtelt) | Rekursiver Baum `PROPERTIES`, Eigenschaften Float/Double/Int*/UInt*/Bool/Byte/Enum/Name/String/Text/Object/SoftObject/Struct/Array/Set/Map/GameplayTagContainer | übernommen |
-| Werte ändern (DataGridView) | `SELECTED ROW`-Editor mit `APPLY VALUE`, Zahlenfeld hervorgehoben; `asset set` | übernommen (alle editierbaren Typen) |
-| `Edit → Copy/Paste/Delete` (Einträge) | `COPY ENTRY`/`PASTE ENTRY` (Zwischenablage zwischen Assets als JSON), `DUPLICATE` (Deep-Clone) und `DELETE`, `ADD FIELD`/`ADD ITEM`/`ADD ENTRY`, DataTable `+ ROW`, `+ COLUMN`, `NEW DATATABLE`, `LINK DATATABLE ROW`; `asset copy-node/paste-node/duplicate/delete/add-property/add-field/add-element/add-map-entry/add-row/add-column/create-table/link-table` | übernommen (inkl. Cross-Asset-Zwischenablage) |
-| `Edit → Find...` | Suchfeld filtert Property-Name, Typ, Wert, Pfad | übernommen |
-| `View → Expand All / Collapse All / Refresh` | `EXPAND ALL`, `COLLAPSE ALL`, `REFRESH`, `HIDE READ-ONLY`, `asset tree --filter --hide-readonly`; Anzeige-Optionen in **SETTINGS → UASSET WORKBENCH** (`Default`/`All`/`Collapsed`, Expand/Collapse pro Asset merken) | übernommen |
-| `Utils → Replace all references...` | **REPLACE REFERENCES…** in der Workbench, `asset replace-references <file> <old> <new> --out <kopie>`; ersetzt alle `FName`-Vorkommen im Asset (nicht `FString`-Texte) | übernommen |
-| `Edit → Edit map struct type overrides...` / `Edit → Settings...` | **EDIT MAP TYPE OVERRIDES…** in der Workbench und global in **SETTINGS → UASSET WORKBENCH** (`MapStructTypeOverrides`), CLI `--map-overrides "Map=KeyStruct:ValueStruct"` oder `@datei`; Format `MapPropertyName=KeyStruct:ValueStruct` | übernommen (eigenes Settings-Modell) |
-| Container-/Strukturübersicht | Tab `CONTAINER`: Package, NameMap, Imports, Exports, SoftObjectPathList | übernommen als UAsset-Container-Baum (nicht für `.pak`/IoStore-Container) |
-| `File → Save As` | `SAVE COPY AS .UASSET` mit Single/Split, Read-back-Verifikation, Quellschutz; CLI: mutierende `asset`-Befehle (`set`, `add-*`, `duplicate`, `delete`, `rename-*`, `import-*`) schreiben mit Pflicht-`--out` eine verifizierte Kopie | übernommen (immer Kopie, nie In-place; kein separater Save-Befehl in der CLI) |
-| DataTable als Tabelle bearbeiten | **DATA TABLE TOOLS**: CSV/JSON-Export/-Import, **VALIDATE DATATABLE**, Spalte umbenennen/löschen, Zeile umbenennen/duplizieren; CLI `asset export-csv/import-csv/export-table-json/import-table-json/validate-table/rename-column/delete-column/rename-row/duplicate-row` | übernommen (Validierung vor Import, Undo-fähig, Quellschutz) |
-| Zwei Assets vergleichen | **DIFF**-Tab mit **COMPARE WITH…**, Filter und **Only changed**; CLI `asset diff ... --changed-only --filter` | übernommen (Header, Imports, Exports, Property-Baum) |
-| Referenzen im Ordner ersetzen | **BATCH REPLACE REFERENCES IN FOLDER…**; CLI `asset replace-references-folder <ordner> <alt> <neu> --out <ziel>` | übernommen (getrennter Zielordner, Read-back pro Datei, Fehler pro Datei) |
-| JSON-Export/-Import (`tojson`/`fromjson`-Prinzip) | `EXPORT JSON`, `IMPORT JSON`, `COPY JSON`, `asset export-json/import-json` inkl. Read-back und Quellschutz | übernommen (eigene CLI) |
-| Engine-Version wählen | `ENGINE VERSION` Auto / UE 4.23–4.27 / UE 5.0–5.7, `asset engines` | übernommen |
-| `.usmap`-Mappings | `MappingsPath` / `.USMAP MAPPINGS`, `--mappings <datei.usmap>` an den `asset`-Befehlen; **PATCH .USMAP…**, **COMPARE .USMAP…**, **CHECK .USMAP AGAINST ASSET** bzw. `asset patch-usmap`, `asset usmap-compare`, `asset usmap-check`, `asset usmap-info` | übernommen (Lesen, Version patchen mit Read-back und `.bak`/`.bak.N` bei In-place; zwei Mappings vergleichen; Mappings gegen Asset-Header prüfen) |
-| Dump serializable properties / Property-Listen | `asset types`, `asset header/tree` | teilweise: `types` listet die unterstützten Property-Kinds, kein vollständiger C#-Property-Dump |
-| UAssetGUI als externes Werkzeug | `OPEN UASSETGUI` im Item Studio und in der Workbench startet die installierte `UAssetGUI.exe` mit der Datei (wenn gefunden) | übernommen als Fallback |
+| `File → Open` (.uasset/.uexp, single + split) | UAsset Workbench `OPEN ASSET`, `asset header/tree <file> [--engine …] [--mappings <file.usmap>]`, auto-detection, `.uexp` resolution, engine version, `.usmap` | adopted (only `.uasset`/`.uexp`, see `.umap` in 2.2) |
+| Show header/NameMap/imports/exports | Tabs `HEADER`, `NAMES`, `IMPORTS`, `EXPORTS`, `asset header` | adopted |
+| Property tree with all types (nested) | Recursive tree `PROPERTIES`, properties Float/Double/Int*/UInt*/Bool/Byte/Enum/Name/String/Text/Object/SoftObject/Struct/Array/Set/Map/GameplayTagContainer | adopted |
+| Edit values (DataGridView) | `SELECTED ROW` editor with `APPLY VALUE`, highlighted number field; `asset set` | adopted (all editable types) |
+| `Edit → Copy/Paste/Delete` (entries) | `COPY ENTRY`/`PASTE ENTRY` (clipboard between assets as JSON), `DUPLICATE` (deep clone) and `DELETE`, `ADD FIELD`/`ADD ITEM`/`ADD ENTRY`, DataTable `+ ROW`, `+ COLUMN`, `NEW DATATABLE`, `LINK DATATABLE ROW`; `asset copy-node/paste-node/duplicate/delete/add-property/add-field/add-element/add-map-entry/add-row/add-column/create-table/link-table` | adopted (including cross-asset clipboard) |
+| `Edit → Find...` | Search field filters property name, type, value, path | adopted |
+| `View → Expand All / Collapse All / Refresh` | `EXPAND ALL`, `COLLAPSE ALL`, `REFRESH`, `HIDE READ-ONLY`, `asset tree --filter --hide-readonly`; display options in **SETTINGS → UASSET WORKBENCH** (`Default`/`All`/`Collapsed`, remember expand/collapse per asset) | adopted |
+| `Utils → Replace all references...` | **REPLACE REFERENCES…** in the workbench, `asset replace-references <file> <old> <new> --out <copy>`; replaces all `FName` occurrences in the asset (not `FString` texts) | adopted |
+| `Edit → Edit map struct type overrides...` / `Edit → Settings...` | **EDIT MAP TYPE OVERRIDES…** in the workbench and globally in **SETTINGS → UASSET WORKBENCH** (`MapStructTypeOverrides`), CLI `--map-overrides "Map=KeyStruct:ValueStruct"` or `@file`; format `MapPropertyName=KeyStruct:ValueStruct` | adopted (own settings model) |
+| Container/structure overview | Tab `CONTAINER`: package, NameMap, imports, exports, SoftObjectPathList | adopted as UAsset container tree (not for `.pak`/IoStore containers) |
+| `File → Save As` | `SAVE COPY AS .UASSET` with single/split, read-back verification, source protection; CLI: mutating `asset` commands (`set`, `add-*`, `duplicate`, `delete`, `rename-*`, `import-*`) write a verified copy with required `--out` | adopted (always a copy, never in-place; no separate save command in the CLI) |
+| Edit DataTable as a table | **DATA TABLE TOOLS**: CSV/JSON export/import, **VALIDATE DATATABLE**, rename/delete column, rename/duplicate row; CLI `asset export-csv/import-csv/export-table-json/import-table-json/validate-table/rename-column/delete-column/rename-row/duplicate-row` | adopted (validation before import, undoable, source protection) |
+| Compare two assets | **DIFF** tab with **COMPARE WITH…**, filter and **Only changed**; CLI `asset diff ... --changed-only --filter` | adopted (header, imports, exports, property tree) |
+| Replace references in a folder | **BATCH REPLACE REFERENCES IN FOLDER…**; CLI `asset replace-references-folder <folder> <old> <new> --out <target>` | adopted (separate target folder, read-back per file, errors per file) |
+| JSON export/import (`tojson`/`fromjson` principle) | `EXPORT JSON`, `IMPORT JSON`, `COPY JSON`, `asset export-json/import-json` including read-back and source protection | adopted (own CLI) |
+| Choose engine version | `ENGINE VERSION` auto / UE 4.23–4.27 / UE 5.0–5.7, `asset engines` | adopted |
+| `.usmap` mappings | `MappingsPath` / `.USMAP MAPPINGS`, `--mappings <file.usmap>` on the `asset` commands; **PATCH .USMAP…**, **COMPARE .USMAP…**, **CHECK .USMAP AGAINST ASSET** or `asset patch-usmap`, `asset usmap-compare`, `asset usmap-check`, `asset usmap-info` | adopted (reading, patching the version with read-back and `.bak`/`.bak.N` for in-place; comparing two mappings; checking mappings against the asset header) |
+| Dump serializable properties / property lists | `asset types`, `asset header/tree` | partial: `types` lists the supported property kinds, not a full C# property dump |
+| UAssetGUI as external tool | `OPEN UASSETGUI` in Item Studio and the workbench starts the installed `UAssetGUI.exe` with the file (if found) | adopted as fallback |
 
-### 2.2 Bewusst nicht übernommen (bleibt UAssetGUI oder extern)
+### 2.2 Deliberately not adopted (remains UAssetGUI or external)
 
-| UAssetGUI-Funktion | Warum nicht / was OFMT stattdessen macht |
+| UAssetGUI feature | Why not / what OFMT does instead |
 |---|---|
-| `Utils → Execute script...` / `Edit script...` (C#-Skripte, `.csx`) | Bewusst nicht nachgebaut: kein Ausführen von beliebigem C#-Code in der App (Sicherheit, keine Roslyn-Abhängigkeit). Für Massenänderungen: JSON-Export → extern bearbeiten → JSON-Import oder OFMT-CLI. |
-| `Help → Open config directory...` (UAssetGUI-Konfigordner) | OFMT hat ein eigenes Settings-Modell (`AppSettings` unter `%LOCALAPPDATA%\OFMT\settings.json`). |
-| `File → Open containers...` (Pak-/Retoc-Container-Ansicht) | Der `CONTAINER`-Tab der Workbench zeigt nur die UAsset-Paketstruktur; für `.pak`/`.utoc`/.ucas gibt es die separate Pak-/IoStore-Pipeline (`items build/deploy`, `PakToolService`, repak/retoc). |
-| `View → Recalculate Nodes` | Baum wird nach jeder Änderung automatisch neu aufgebaut (`RefreshView` → `UAssetRefreshCoordinator.ForViewRefresh()` → gemeinsamer `RefreshFromPlan`-Pfad). |
-| Separierte DataGridView-Sondereditoren (Text-/Struct-/Array-Dialoge wie in UAssetGUI) | OFMT nutzt einen einheitlichen Baum + `SELECTED ROW`-Editor + Add-Dialoge; Spezialtypen siehe 2.3. |
-| `.umap`-Packages öffnen/bearbeiten | Die UAsset Workbench akzeptiert nur `.uasset`/`.uexp` und lehnt `.umap` mit einer klaren Meldung ab; Map-Assets bleiben in UAssetGUI. |
+| `Utils → Execute script...` / `Edit script...` (C# scripts, `.csx`) | Deliberately not replicated: no execution of arbitrary C# code in the app (security, no Roslyn dependency). For bulk changes: JSON export → edit externally → JSON import, or the OFMT CLI. |
+| `Help → Open config directory...` (UAssetGUI config folder) | OFMT has its own settings model (`AppSettings` under `%LOCALAPPDATA%\OFMT\settings.json`). |
+| `File → Open containers...` (pak/retoc container view) | The workbench's `CONTAINER` tab shows only the UAsset package structure; for `.pak`/`.utoc`/.ucas there is the separate pak/IoStore pipeline (`items build/deploy`, `PakToolService`, repak/retoc). |
+| `View → Recalculate Nodes` | The tree is rebuilt automatically after every change (`RefreshView` → `UAssetRefreshCoordinator.ForViewRefresh()` → shared `RefreshFromPlan` path). |
+| Separate DataGridView special editors (text/struct/array dialogs as in UAssetGUI) | OFMT uses one unified tree + `SELECTED ROW` editor + add dialogs; special types see 2.3. |
+| Open/edit `.umap` packages | The UAsset Workbench accepts only `.uasset`/`.uexp` and rejects `.umap` with a clear message; map assets remain in UAssetGUI. |
 
-### 2.3 Direkt editierbar und read-only (Stand Runde 8)
+### 2.3 Directly editable and read-only (state Round 8)
 
-**Direkt editierbar** sind jetzt zusätzlich: `SoftObjectPath` (inkl. Altformat), `FieldPath`, `Delegate`, `MulticastDelegate`, `RawStruct` (Hex), `AssetObject` (Pfadtext) und `StringTableEntry`-Text (`TableId::Key`) sowie SoftObject (inkl. `SoftObjectPathList`-Aktualisierung in place). Insgesamt 27 hinzufügbare Property-Typen (`ADD FIELD` / `+ PROPERTY` / `asset types`).
+**Directly editable** now additionally: `SoftObjectPath` (including old format), `FieldPath`, `Delegate`, `MulticastDelegate`, `RawStruct` (hex), `AssetObject` (path text) and `StringTableEntry` text (`TableId::Key`) as well as SoftObject (including in-place `SoftObjectPathList` update). A total of 27 addable property types (`ADD FIELD` / `+ PROPERTY` / `asset types`).
 
-**Nur lesbar** bleiben im Baum (grau): Format-/Transform-Text-Historien (`FormatText` usw.), unbekannte/rohe Property-Typen und Raw-Exports (Exporte ohne Property-Baum). Für Änderungen: JSON exportieren, ändern, JSON importieren (OFMT prüft durch erneutes Öffnen und Lesen) oder in UAssetGUI öffnen. `HIDE READ-ONLY` blendet diese Zeilen im Baum aus; sie bleiben in den Daten und in JSON erhalten. **RawStruct-Hinweis:** Bei bekanntem Struct-Typ mit falscher Byte-Länge (z. B. `Guid` mit 4 Bytes) kann UAssetAPI beim erneuten Lesen Folge-Properties verlieren – nur die erwartete Länge oder unbekannte Struct-Typen verwenden. **SoftObjectPathList:** Wird nur in UE5-Paketen gespeichert; in UE4-Assets nur in-memory gültig. Details: `docs/UASSET_WORKBENCH_FEATURES.md`.
+**Still read-only** in the tree (grey): format/transform text histories (`FormatText` etc.), unknown/raw property types and raw exports (exports without a property tree). To change them: export JSON, edit, import JSON (OFMT verifies by reopening and reading) or open in UAssetGUI. `HIDE READ-ONLY` hides these rows in the tree; they remain preserved in the data and in JSON. **RawStruct note:** for a known struct type with the wrong byte length (for example `Guid` with 4 bytes), UAssetAPI can lose following properties on re-read – use only the expected length or unknown struct types. **SoftObjectPathList:** saved only in UE5 packages; in UE4 assets valid in memory only. Details: `docs/UASSET_WORKBENCH_FEATURES.md`.
 
-### 2.4 DataTables anlegen und verknüpfen (16.12.2026)
+### 2.4 Creating and linking DataTables (2026-12-16)
 
-Fehlende Tabellen oder Einträge müssen nicht mehr extern gebaut werden:
+Missing tables or entries no longer need to be built externally:
 
-| Aufgabe | App (UAsset Workbench) | CLI | Backend |
+| Task | App (UAsset Workbench) | CLI | Backend |
 |---|---|---|---|
-| Neue DataTable-Datei | `NEW DATATABLE (.UASSET)` → Name, Row-Struct (Standard `FortItemRow`), erste Zeile (optional, Standard `New_Row`), Split; Save-Picker; Datei wird geöffnet | `asset create-table --out <neu.uasset> [--name …] [--row-struct …] [--first-row …] [--single|--split] [--overwrite]` | `UAssetWorkbench.CreateDataTable`: UE-4.26-Asset mit Imports, `DataTableExport`, `RowStruct`, optional leerer Zeile; Staging + Read-back + Commit |
-| Neue Zeile | `+ ROW` (DataTable-Export) → Name, optional Felder der gewählten Zeile kopieren | `asset add-row <file> <exportIndex> <rowName> [--copy-from …] [--struct-type …] --out <kopie.uasset>` | `AddTableRow` |
-| Neue Spalte (alle Zeilen) | `+ COLUMN` (DataTable-Export) → Name, Kind, Wert, Typ-Hinweis | `asset add-column <file> <exportIndex> <name> <kind> [--value …] [--struct-type …] --out <kopie.uasset>` | `AddTableColumn`: prüft Duplikate, erzeugt Property je Zeile, hängt atomar an alle Zeilen an |
-| Einzelfeld | `ADD FIELD` an Zeile/Struct | `asset add-field …` | `AddStructField` |
-| Item mit Zeile verknüpfen | `LINK DATATABLE ROW` im `SELECTED ROW`-Bereich → bestehenden/neuen Handle, DataTable-Datei, RowName, optional Package-Pfad | `asset link-table <file> <exportIndex> <table.uasset> <rowName> [--handle …] [--new-handle] [--package …] --out <kopie.uasset>` | `LinkDataTableRow`: prüft, dass die Zeile existiert; aktualisiert/erzeugt `DataTableRowHandle` (`DataTable` + `RowName`) und passt den Import an; `--new-handle` lehnt einen schon vergebenen Handle-Namen ab |
+| New DataTable file | `NEW DATATABLE (.UASSET)` → name, row struct (default `FortItemRow`), first row (optional, default `New_Row`), split; save picker; file is opened | `asset create-table --out <new.uasset> [--name …] [--row-struct …] [--first-row …] [--single|--split] [--overwrite]` | `UAssetWorkbench.CreateDataTable`: UE 4.26 asset with imports, `DataTableExport`, `RowStruct`, optional empty row; staging + read-back + commit |
+| New row | `+ ROW` (DataTable export) → name, optionally copy fields of the selected row | `asset add-row <file> <exportIndex> <rowName> [--copy-from …] [--struct-type …] --out <copy.uasset>` | `AddTableRow` |
+| New column (all rows) | `+ COLUMN` (DataTable export) → name, kind, value, type hint | `asset add-column <file> <exportIndex> <name> <kind> [--value …] [--struct-type …] --out <copy.uasset>` | `AddTableColumn`: checks duplicates, creates a property per row, appends atomically to all rows |
+| Single field | `ADD FIELD` on row/struct | `asset add-field …` | `AddStructField` |
+| Link item with row | `LINK DATATABLE ROW` in the `SELECTED ROW` area → existing/new handle, DataTable file, RowName, optional package path | `asset link-table <file> <exportIndex> <table.uasset> <rowName> [--handle …] [--new-handle] [--package …] --out <copy.uasset>` | `LinkDataTableRow`: verifies that the row exists; updates/creates `DataTableRowHandle` (`DataTable` + `RowName`) and adjusts the import; `--new-handle` rejects an already assigned handle name |
 
-- **Hilfe in der App:** DataTable-Hilfezeile über dem Baum (Konzept, Zeilen-/Spaltenzahl, Feldnamen), Property-/Typbeschreibungen in `SelectedHint` und im Item-Studio-Edit-Hinweis, Tooltips an `+ ROW`, `+ COLUMN`, `NEW DATATABLE`, `LINK DATATABLE ROW`.
-- **Grenzen:** Die neue Tabelle ist eine eigenständige UE-4.26-Datei; ob ein echter 14.60-Client sie ohne weiteres Cooking/Asset-Registry akzeptiert, ist nicht gegen das Spiel geprüft. `CreateDataTable` legt die erste Zeile mit den Schema-Spalten an (AthenaRangedWeapons/saisonale `*RangedWeapons`: 164 Spalten, `AthenaMeleeWeapons`: 78, generische Waffen: kompakte 13, andere Items: 5) bzw. ohne Spalten, wenn `--no-schema` gesetzt oder kein Zeilenname angegeben ist; weitere Felder kommen über `+ COLUMN`. `LinkDataTableRow` ändert nur das Item-Asset und verlangt, dass Tabelle und Zeile bereits als Datei existieren. Standard-Package beim Verknüpfen: Ordner des bestehenden Tabellen-Imports oder `/Game/Athena/Items/<Tabelle>`.
+- **Help in the app:** DataTable help line above the tree (concept, row/column count, field names), property/type descriptions in `SelectedHint` and in the Item Studio edit hint, tooltips on `+ ROW`, `+ COLUMN`, `NEW DATATABLE`, `LINK DATATABLE ROW`.
+- **Limits:** The new table is a standalone UE 4.26 file; whether a real 14.60 client accepts it without further cooking/asset registry is not tested against the game. `CreateDataTable` creates the first row with the schema columns (AthenaRangedWeapons/seasonal `*RangedWeapons`: 164 columns, `AthenaMeleeWeapons`: 78, generic weapons: compact 13, other items: 5) or without columns if `--no-schema` is set or no row name is given; further fields are added via `+ COLUMN`. `LinkDataTableRow` changes only the item asset and requires that table and row already exist as a file. Default package when linking: folder of the existing table import or `/Game/Athena/Items/<Table>`.
 
 ---
 
-### 2.5 Item Studio, Pfade und Unreal-Cooking (16.12.2026)
+### 2.5 Item Studio, paths and Unreal cooking (2026-12-16)
 
-- **Item Studio:** `NEW DATATABLE` legt für das ausgewählte Item eine Tabelle mit Standardschema an (bei `AthenaRangedWeapons`/saisonalen `*RangedWeapons` 164 Spalten `FortRangedWeaponStats`, bei `AthenaMeleeWeapons` 78 Spalten `FortMeleeWeaponStats`, generische Waffen 13 Spalten, `FortItemRow` mit 5 Spalten sonst) und speichert optional eine verknüpfte Item-Kopie unter `Linked\<ItemId>.uasset`; `LINK DATATABLE ROW` verknüpft das Item mit einer bestehenden Tabelle/Zeile. Package-Vorschlag: `/Game/Athena/Items/<Tabelle>`; neue Tabellen brauchen kein Cooking/Paket. Originale werden nie überschrieben, Read-back prüft Handle, RowName und DataTable-Import.
+- **Item Studio:** `NEW DATATABLE` creates a table with the standard schema for the selected item (for `AthenaRangedWeapons`/seasonal `*RangedWeapons` 164 columns `FortRangedWeaponStats`, for `AthenaMeleeWeapons` 78 columns `FortMeleeWeaponStats`, generic weapons 13 columns, `FortItemRow` with 5 columns otherwise) and optionally saves a linked item copy under `Linked\<ItemId>.uasset`; `LINK DATATABLE ROW` links the item to an existing table/row. Package suggestion: `/Game/Athena/Items/<Table>`; new tables need no cooking/package. Originals are never overwritten; read-back checks the handle, RowName and DataTable import.
 - **CLI:** `items create-table <item.uasset> --out <table.uasset> [--name …] [--row-struct …] [--row …] [--no-schema] [--no-link] [--link-out …]`, `items link-table <item.uasset> <table.uasset> <rowName> --out <linkedItem.uasset> [--handle …] [--package …] [--new-handle]`.
-- **Beschreibungen:** `items descriptions <assetOrFolder> [--out <descriptions.json>] [--install]` zieht echte Texte/Feldnamen aus 14.60-Assets; echte Texte haben Vorrang vor den englischen Fallback-Texten.
-- **Cooking:** Karte `COOK ASSETS (UNREAL ENGINE)` im Item Studio bzw. `items cook` startet `UnrealEditor-Cmd.exe "<uproject>" -run=Cook -TargetPlatform=WindowsNoEditor -unversioned -iterate -NullRHI -NoWindow -Silent` (wie UFMT), stagt das gekochte `Content`, packt Classic oder IoStore und deployt optional. Alle Engine-/Tool-Pfade stehen unter **SETTINGS → PATHS & TOOLS**. Vollständige Einrichtung: `docs/COMPLETE_GUIDE.md`.
-- **Zahlen:** Die gewählte Zahlenfarbe gilt für normale Zahlen; Diff-Farben bleiben semantisch (alt rot, neu gold). Schrift-/Dichte-Skalierung erfasst auch feste Breiten/Höhen.
+- **Descriptions:** `items descriptions <assetOrFolder> [--out <descriptions.json>] [--install]` extracts real texts/field names from 14.60 assets; real texts take precedence over the English fallback texts.
+- **Cooking:** card `COOK ASSETS (UNREAL ENGINE)` in Item Studio or `items cook` starts `UnrealEditor-Cmd.exe "<uproject>" -run=Cook -TargetPlatform=WindowsNoEditor -unversioned -iterate -NullRHI -NoWindow -Silent` (like UFMT), stages the cooked `Content`, packs classic or IoStore and optionally deploys. All engine/tool paths are under **SETTINGS → PATHS & TOOLS**. Full setup: `docs/COMPLETE_GUIDE.md`.
+- **Numbers:** The chosen number colour applies to normal numbers; diff colours stay semantic (old red, new gold). Font/density scaling also affects fixed widths/heights.
 
-### 2.6 Runde 8: DataTables im großen Stil, Diff, Batch, Härtung und `.usmap`-Werkzeuge (16.12.2026)
+### 2.6 Round 8: DataTables at scale, diff, batch, hardening and `.usmap` tools (2026-12-16)
 
-| Aufgabe | App (UAsset Workbench) | CLI | Backend / Test |
+| Task | App (UAsset Workbench) | CLI | Backend / test |
 |---|---|---|---|
-| DataTable als CSV/JSON exportieren und importieren | **DATA TABLE TOOLS** → **EXPORT CSV** / **IMPORT CSV** / **EXPORT TABLE JSON** / **IMPORT TABLE JSON**; Importdialog mit „Add missing columns“/„Create missing rows“ | `asset export-csv`, `asset import-csv`, `asset export-table-json`, `asset import-table-json` (jeweils `--out`; Import mit `--add-columns`, `--create-rows`) | `UAssetDataTableTools`; `DataTableToolsTests` |
-| DataTable validieren | **VALIDATE DATATABLE** zeigt Zusammenfassung und Probleme (doppelte Zeilen/Spalten, fehlende Spalten, falsche Typen) | `asset validate-table <file> <exportIndex> [--json]` (Exit 2 bei Fehlern) | `UAssetDataTableTools.Validate` |
-| Spalten/Zeilen umbenennen, löschen, duplizieren | **RENAME COLUMN**, **DELETE COLUMN**, **RENAME ROW**, **DUPLICATE ROW** | `asset rename-column`, `delete-column`, `rename-row`, `duplicate-row` (`--new-name`) | Workbench-Wrapper setzen `IsDirty`; alle Aktionen sind Undo-Schritte |
-| Zwei Assets vergleichen | **DIFF**-Tab, **COMPARE WITH…**, Textfilter, **Only changed**, **CLEAR** | `asset diff <links> <rechts> [--changed-only] [--filter <text>] [--json]` | `UAssetDiffService.Compare`; `DiffBatchTests` |
-| Referenzen im ganzen Ordner ersetzen | **BATCH REPLACE REFERENCES IN FOLDER…** mit Quell-/Zielordner, rekursiv, überschreiben | `asset replace-references-folder <ordner> <alt> <neu> --out <ziel> [--recursive|--no-recursive] [--overwrite] [--json]` | `UAssetDiffService.ReplaceReferencesInFolder`; getrennter Zielordner, Read-back pro Datei, Fehler pro Datei |
-| `.usmap` vergleichen und prüfen | **COMPARE .USMAP…**, **CHECK .USMAP AGAINST ASSET** | `asset usmap-compare <links> <rechts> [--json]`, `asset usmap-check <mappings> <asset> [--engine 4.26] [--json]` | `UsmapTools.Compare/CheckAsset`; `UsmapToolsTests` mit synthetischen Namen/Enums/Schemas |
-| Härtung gegen kaputte/extreme Assets | Fehlermeldung im Status/Log; Öffnen wird sauber abgelehnt | gleiche Backend-Prüfungen | `UAssetOpenGuard`: Signatur/Größe, Header-Zähler/Offsets, NameMap-Längen/UTF-8, Tiefe ≤ 128, `EnsureChildUnderRoot`; `HardeningTests` inkl. 150er-Fuzz |
-| UI-Logik testbar | ViewModel nutzt `Ofmt.AppLogic` | – | `UAssetExpansionMemory`, `UAssetUndoHistory<T>`, `UAssetSelectionLogic`, `UAssetTreeFilter`, `UAssetRefreshCoordinator`; ein Refresh-Pfad im ViewModel; `UiLogicTests` |
-| Performance | Delta-Undo für Wertänderungen; Baum/Filter unverändert schnell | – | `PerformanceTests`: 1.000/5.000 Zeilen × 13 Spalten; `UndoDeltaTests` |
-| Realistische Fixtures | – | – | `RealisticFixtureTests`: Map mit Struct-Key/Value, SoftObjectPath, FieldPath, Delegate/MulticastDelegate, RawStruct, StringTableEntry, AssetObject; Round-trip + Map-Override |
+| Export and import DataTable as CSV/JSON | **DATA TABLE TOOLS** → **EXPORT CSV** / **IMPORT CSV** / **EXPORT TABLE JSON** / **IMPORT TABLE JSON**; import dialog with "Add missing columns"/"Create missing rows" | `asset export-csv`, `asset import-csv`, `asset export-table-json`, `asset import-table-json` (each with `--out`; import with `--add-columns`, `--create-rows`) | `UAssetDataTableTools`; `DataTableToolsTests` |
+| Validate DataTable | **VALIDATE DATATABLE** shows summary and problems (duplicate rows/columns, missing columns, wrong types) | `asset validate-table <file> <exportIndex> [--json]` (exit 2 on errors) | `UAssetDataTableTools.Validate` |
+| Rename, delete, duplicate columns/rows | **RENAME COLUMN**, **DELETE COLUMN**, **RENAME ROW**, **DUPLICATE ROW** | `asset rename-column`, `delete-column`, `rename-row`, `duplicate-row` (`--new-name`) | Workbench wrappers set `IsDirty`; all actions are undo steps |
+| Compare two assets | **DIFF** tab, **COMPARE WITH…**, text filter, **Only changed**, **CLEAR** | `asset diff <left> <right> [--changed-only] [--filter <text>] [--json]` | `UAssetDiffService.Compare`; `DiffBatchTests` |
+| Replace references across a whole folder | **BATCH REPLACE REFERENCES IN FOLDER…** with source/target folder, recursive, overwrite | `asset replace-references-folder <folder> <old> <new> --out <target> [--recursive|--no-recursive] [--overwrite] [--json]` | `UAssetDiffService.ReplaceReferencesInFolder`; separate target folder, read-back per file, errors per file |
+| Compare and check `.usmap` | **COMPARE .USMAP…**, **CHECK .USMAP AGAINST ASSET** | `asset usmap-compare <left> <right> [--json]`, `asset usmap-check <mappings> <asset> [--engine 4.26] [--json]` | `UsmapTools.Compare/CheckAsset`; `UsmapToolsTests` with synthetic names/enums/schemas |
+| Hardening against corrupt/extreme assets | Error message in status/log; opening is rejected cleanly | same backend checks | `UAssetOpenGuard`: signature/size, header counters/offsets, NameMap lengths/UTF-8, depth ≤ 128, `EnsureChildUnderRoot`; `HardeningTests` including 150x fuzz |
+| Testable UI logic | ViewModel uses `Ofmt.AppLogic` | – | `UAssetExpansionMemory`, `UAssetUndoHistory<T>`, `UAssetSelectionLogic`, `UAssetTreeFilter`, `UAssetRefreshCoordinator`; one refresh path in the view model; `UiLogicTests` |
+| Performance | Delta undo for value changes; tree/filter remain fast | – | `PerformanceTests`: 1,000/5,000 rows × 13 columns; `UndoDeltaTests` |
+| Realistic fixtures | – | – | `RealisticFixtureTests`: map with struct key/value, SoftObjectPath, FieldPath, Delegate/MulticastDelegate, RawStruct, StringTableEntry, AssetObject; round-trip + map override |
 
-**Bedienfolge für CSV/JSON:** DataTable-Export auswählen → **EXPORT CSV** (oder JSON) → Datei extern bearbeiten → **IMPORT CSV** wählen; bei neuen Spalten/Zeilen die Dialog-Häkchen setzen. Schlägt die Validierung fehl, nennt der Dialog Zeile/Spalte und das Asset bleibt unverändert. Danach **SAVE COPY AS .UASSET**.
+**How to use CSV/JSON:** select the DataTable export → **EXPORT CSV** (or JSON) → edit the file externally → choose **IMPORT CSV**; for new columns/rows set the dialog checkboxes. If validation fails, the dialog names row/column and the asset remains unchanged. Then **SAVE COPY AS .UASSET**.
 
-**Bedienfolge für Diff:** Asset öffnen (links) → **DIFF**-Tab → **COMPARE WITH…** → andere `.uasset`/`.uexp` wählen → Filter tippen bzw. **Only changed** setzen. Der Vergleich nutzt den aktuellen In-Memory-Stand inklusive ungespeicherter Änderungen.
+**How to use diff:** open asset (left) → **DIFF** tab → **COMPARE WITH…** → choose the other `.uasset`/`.uexp` → type a filter or set **Only changed**. The comparison uses the current in-memory state including unsaved changes.
 
-**Bedienfolge für Batch-Replace:** Quelle und **getrennten** Zielordner wählen, alten/neuen Namen eingeben, rekursiv/überschreiben passend setzen. Dateien ohne Treffer werden übersprungen; jede geschriebene Datei wird per Read-back verifiziert; die Ergebnisliste nennt `Saved`/`NoMatch`/`Failed` je Datei.
+**How to use batch replace:** choose the source and a **separate** target folder, enter old/new name, set recursive/overwrite as appropriate. Files without matches are skipped; every written file is verified by read-back; the result list names `Saved`/`NoMatch`/`Failed` per file.
 
-## 3. Zahlen-Hervorhebung im Workflow
+## 3. Number highlighting in the workflow
 
-Die Zahlenerkennung ist zentral im Design-System verankert, nicht pro Ansicht kopiert:
+Number detection is anchored centrally in the design system, not copied per view:
 
-- **Core:** `NumberHighlighter` (Tokenisierung mit Lookbehind/Lookahead, ignoriert Versionen wie `v14.60`, IDs/Hashes wie `WID_..._T03` und Enum-Namen) und `NumberDiff` (Zahlen vor `→` = alt, nach `→` = neu; Zahlen vor dem letzten `:` in Labels bleiben neutral).
-- **App-Control:** `NumberText` (`Tone` = `Editable`, `ReadOnly`, `Plain`, `Diff`, `Json`, `Error`) rendert Zahlen in Cascadia Mono, fett, Eisblau (`#8AC7E8`); geänderte Zahlen alt rot (`#E58A8A`), neu gold (`#F2C879`); read-only grau (`#8E8E94`); `Error` nutzt den Gefahrenpinsel für Fehlerstatus.
-- **Zahlenfelder:** `NumberFieldStyle` (BasedOn `InputTextBoxStyle`, vertiefte Fläche/Linie aus der gewählten Zahlenfarbe abgeleitet, Standard `#0D161C`/`#3A6B85`, Akzenttext, rechtsbündig, Mono, SemiBold) – im Item Studio, in der UAsset Workbench und in jedem Add-Dialog.
-- **Verwendung:** Property-Grid, UAsset-Baum, JSON-Ansicht, Diff (Compare), Item-Karte (Viewport), Header/Names/Imports/Exports, Statuszeilen, Dialog-Vorschauen. Nicht editierbare Werte bleiben grau; nur echte Zahlen werden hervorgehoben.
-- **Einstellbar (UI-Settings):** Hervorhebung an/aus, Zahlenfarbe (Ice/Gold/Mint/Rose/White) und Schriftgröße (Compact/Normal/Large); `NumberText.ApplyDisplayOptions` aktualisiert alle Instanzen, der Viewport erhält `setNumberOptions`. Bei ausgeschalteter Hervorhebung bleibt der Text normal, Diff-Farben/Split bleiben erhalten.
+- **Core:** `NumberHighlighter` (tokenisation with lookbehind/lookahead, ignores versions like `v14.60`, IDs/hashes like `WID_..._T03` and enum names) and `NumberDiff` (numbers before `→` = old, after `→` = new; numbers before the last `:` in labels stay neutral).
+- **App control:** `NumberText` (`Tone` = `Editable`, `ReadOnly`, `Plain`, `Diff`, `Json`, `Error`) renders numbers in Cascadia Mono, bold, ice blue (`#8AC7E8`); changed numbers old red (`#E58A8A`), new gold (`#F2C879`); read-only grey (`#8E8E94`); `Error` uses the danger brush for error status.
+- **Number fields:** `NumberFieldStyle` (BasedOn `InputTextBoxStyle`, deeper surface/line derived from the selected number colour, default `#0D161C`/`#3A6B85`, accent text, right-aligned, mono, SemiBold) – in Item Studio, in the UAsset Workbench and in every add dialog.
+- **Usage:** property grid, UAsset tree, JSON view, diff (compare), item card (viewport), header/names/imports/exports, status lines, dialog previews. Non-editable values stay grey; only real numbers are highlighted.
+- **Configurable (UI settings):** highlighting on/off, number colour (Ice/Gold/Mint/Rose/White) and font size (Compact/Normal/Large); `NumberText.ApplyDisplayOptions` updates all instances, the viewport receives `setNumberOptions`. With highlighting off, the text stays normal; diff colours/split are preserved.
 
-Details und Tokens stehen in `docs/DESIGN_SYSTEM.md` (Abschnitt „Zahlen-System“).
+Details and tokens are in `docs/DESIGN_SYSTEM.md` (section "Number System").
 
 ---
 
-## 4. Offene Punkte / ehrliche Grenzen
+## 4. Open points / honest limits
 
-- **Windows-Schnelltest:** `scripts\windows-smoke.ps1` / `.cmd` baut die Lösung, startet den CLI-Selbsttest, prüft Pfade und schreibt einen Bericht (`docs/WINDOWS_SMOKE_TEST.md`). Er ist in der Linux-Umgebung nur per Quell-/Testprüfung validiert, nicht unter echtem Windows-PowerShell ausgeführt.
-- **C#-Skripte in UAssetGUI:** bewusst nicht nachgebaut (kein Roslyn, Sicherheit); siehe `docs/UASSET_WORKBENCH_FEATURES.md`.
-- **Video-Transkript fehlt:** wegen YouTube-Bot-Blockade; die Schritte 4–10 sind der rekonstruierte Standard-Ablauf mit UAssetGUI/FModel, keine wortgetreue Wiedergabe des Videos. Sobald ein Transkript verfügbar ist, kann diese Doku gegen die tatsächlichen Videosequenzen abgeglichen werden.
-- **Angekündigte Folgetutorials** (Icon, Modell, Sounds, Skins) sind nicht verfügbar und nicht Inhalt dieser Doku.
-- **`.umap`-Dateien:** Die Workbench öffnet nur `.uasset`/`.uexp` und lehnt `.umap` bewusst ab; Map-Assets werden in UAssetGUI bearbeitet.
-- **Keine echte Windows-Prüfung:** WinUI-App, WebView2, UAssetGUI-Start und Fortnite stehen in dieser Linux-Umgebung nicht zur Verfügung; geprüft sind Backend, CLI, App-Stub-Kompilierung, XML-Struktur, JS-Syntax und gerenderte Vorschauen.
-- **Neue DataTables im echten Spiel:** Anlage, Spalten, Zeilen und Verknüpfung sind auf Fixtures inkl. Read-back getestet; ob der 14.60-Client neu erzeugte Tabellen/Zeilen ohne weiteres Cooking lädt, bleibt offen (siehe 2.4/2.5).
-- **UI-Settings und Pfade in der echten App:** Speichern/Laden, Normalisierung, Pfadprüfung und Skalierungslogik sind per Tests/Stub geprüft; Datei-/Ordner-Picker, Close-Bestätigung und das tatsächliche Layoutverhalten (feste Größen-Skalierung, Akzentfarben, Viewport-Beleuchtung) konnten ohne Windows/WinUI nicht visuell geprüft werden.
-- **Unreal-Cooking:** Kommandozeile, Fehlerfälle und Staging/Pak/Deploy sind mit Fake-Runner und CLI-Dry-Run getestet; ein echter `UnrealEditor-Cmd.exe`-Lauf und das Laden gekochter Assets in Fortnite 14.60 sind ungetestet (Linux-Umgebung ohne Unreal/Windows).
+- **Windows smoke test:** `scripts\windows-smoke.ps1` / `.cmd` builds the solution, starts the CLI self-test, checks paths and writes a report (`docs/WINDOWS_SMOKE_TEST.md`). It was validated in the Linux environment only through source/test checks, not run under real Windows PowerShell.
+- **C# scripts in UAssetGUI:** deliberately not replicated (no Roslyn, security); see `docs/UASSET_WORKBENCH_FEATURES.md`.
+- **Video transcript missing:** because of the YouTube bot block; steps 4–10 are the reconstructed standard flow with UAssetGUI/FModel, not a verbatim reproduction of the video. Once a transcript is available, this documentation can be checked against the actual video sequences.
+- **Announced follow-up tutorials** (icon, model, sounds, skins) are not available and not part of this documentation.
+- **`.umap` files:** the workbench opens only `.uasset`/`.uexp` and deliberately rejects `.umap`; map assets are edited in UAssetGUI.
+- **No real Windows check:** WinUI app, WebView2, UAssetGUI launch and Fortnite are not available in this Linux environment; tested are backend, CLI, app stub compilation, XML structure, JS syntax and rendered previews.
+- **New DataTables in the real game:** creation, columns, rows and linking are tested on fixtures including read-back; whether the 14.60 client loads newly created tables/rows without further cooking remains open (see 2.4/2.5).
+- **UI settings and paths in the real app:** saving/loading, normalisation, path checking and scaling logic are tested via tests/stub; file/folder pickers, close confirmation and the actual layout behaviour (fixed size scaling, accent colours, viewport lighting) could not be visually checked without Windows/WinUI.
+- **Unreal cooking:** command line, error cases and staging/package/deploy are tested with fake runners and CLI dry-run; a real `UnrealEditor-Cmd.exe` run and loading cooked assets in Fortnite 14.60 are untested (Linux environment without Unreal/Windows).

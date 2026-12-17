@@ -7,7 +7,7 @@ using Ofmt.Weapons.Services;
 namespace Ofmt.Tests;
 
 /// <summary>
-/// Punkt 11: AthenaRangedWeapons, AthenaMeleeWeapons and seasonal *RangedWeapons DataTables with
+/// Point 11: AthenaRangedWeapons, AthenaMeleeWeapons and seasonal *RangedWeapons DataTables with
 /// all schema columns. Verifies schema resolution, creation of every column with its real kind,
 /// and that WeaponStatEditor and DataTableGridEditor read, edit and read back every column.
 /// </summary>

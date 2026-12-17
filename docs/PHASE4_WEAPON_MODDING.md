@@ -1,142 +1,142 @@
-# OFMT – Phase 4: Waffen-Assets lesen und ersetzen
+# OFMT – Phase 4: Reading and replacing weapon assets
 
-**Datum:** 15.12.2026  
-**Status:** Kernbibliothek, CLI, WinUI-Overlay, Fixture-Generator und 22 neue Tests implementiert. Solution-Build: 0 Warnungen, 0 Fehler. Tests: **76 von 76 bestanden** (54 bestehende + 22 neue).  
-**Getestet mit:** synthetischen UE-4.26-Fixtures (WID + DataTable, Single- und Split-Export, UAssetGUI-edited Fixtures, klassisches `.pak` und IoStore via `retoc`). Die „UAssetGUI-edited“-Fixtures sind mit UAssetAPI erzeugte Testdateien; die UAssetGUI-Anwendung selbst wurde nicht ausgeführt.  
-**Nicht getestet:** ein echter Fortnite-14.60-Build, echte 14.60-WID-/DataTable-Dateien, das Laden der Pakete im Spiel und die WinUI-Oberfläche per Klick/Screenshot. Auf dem Rechner liegt kein 14.60-Build (erneut geprüft am 15.12.2026, siehe Abschnitt 2.2).  
-**Grenzen:** Nur lokale, rechtmäßig eigene Dateien. Keine Downloads von Epic oder der Hub-Engine, keine Entschlüsselung, keine Umgehung von Anti-Cheat oder Online-Schutz, keine Änderung an Phase 3 oder am Design `docs/UNIVERSAL_ASSET_CONVERSION_DESIGN.md`. Die angehängten Hub-Configs und `ObjectPivotPoint.uasset` sind reine Referenz; OFMT kopiert oder verändert sie nicht.
+**Date:** 2026-12-15  
+**Status:** Core library, CLI, WinUI overlay, fixture generator and 22 new tests implemented. Solution build: 0 warnings, 0 errors. Tests: **76 of 76 passed** (54 existing + 22 new).  
+**Tested with:** synthetic UE 4.26 fixtures (WID + DataTable, single and split exports, UAssetGUI-edited fixtures, classic `.pak` and IoStore via `retoc`). The "UAssetGUI-edited" fixtures are test files created with UAssetAPI; the UAssetGUI application itself was not run.  
+**Not tested:** a real Fortnite 14.60 build, real 14.60 WID/DataTable files, loading the packages in the game, and the WinUI interface by clicking/screenshot. No 14.60 build is on the machine (checked again on 2026-12-15, see section 2.2).  
+**Limits:** Local, legally owned files only. No downloads from Epic or the Hub engine, no decryption, no bypassing anti-cheat or online protection, no changes to Phase 3 or the design in `docs/UNIVERSAL_ASSET_CONVERSION_DESIGN.md`. The attached Hub configs and `ObjectPivotPoint.uasset` are pure reference; OFMT neither copies nor changes them.
 
 ---
 
-## 1. Kurzfassung
+## 1. Summary
 
-OFMT kann Waffen-Assets aus einem lokalen, vom Nutzer bereitgestellten Build lesen, Rohwerte und lesbare Werte anzeigen, Eigenschaften ändern und vorhandene Assets ersetzen. **Hauptweg für das Ersetzen vorhandener Waffen ist der UAssetGUI-Weg:** Assets in UAssetGUI bearbeiten, als separate `.uasset`/`.uexp`-Dateien speichern, und OFMT prüft, diffed, sichert, paketiert und deployt. Alternativ bearbeitet OFMT die Eigenschaften direkt über UAssetAPI (dieselbe Bibliothek, auf der UAssetGUI aufbaut).
+OFMT can read weapon assets from a local build provided by the user, show raw values and readable values, change properties and replace existing assets. **The primary path for replacing existing weapons is the UAssetGUI path:** edit assets in UAssetGUI, save them as separate `.uasset`/`.uexp` files, and OFMT validates, diffs, backs up, packages and deploys them. Alternatively, OFMT edits properties directly through UAssetAPI (the same library UAssetGUI is built on).
 
-| Weg | Funktion | Status |
+| Path | Function | Status |
 |---|---|---|
-| A (Hauptweg) | **UAssetGUI-edited assets**: in UAssetGUI bearbeitete WID und/oder DataTable (`AthenaRangedWeapons`) als separate Dateien einsetzen | mit Fixtures getestet: beide Dateien, nur Tabelle, nur WID, Export-Umbenennung (WID und DataTable), andere DataTable-Zeilen, Split/Single und Mischbetrieb, Roundtrip, Pak, IoStore |
-| B | Eigenschaften direkt in OFMT ändern (z. B. `DmgMid`, `ClipSize`, `FiringRate`, `Rarity`, `MinLevel`) | mit Fixtures getestet, Roundtrip bestanden |
-| C | Anderes vorhandenes Waffen-Asset an die Stelle der Zielwaffe setzen | mit Fixtures getestet |
-| D | Eigenes `.uasset` einsetzen | mit Fixtures getestet; Nicht-Waffen-Assets werden abgewiesen |
-| Paket | Klassisches `*_P.pak` (V8B, Zlib, Mount `../../../`) | mit Fixtures gebaut, mit `PakReader` und `repak info/list` gelesen |
-| Paket | IoStore `*_P.utoc/.ucas/.pak` über `retoc to-zen --version UE4_26` | mit Fixtures gebaut, mit `retoc info/list` geprüft; im Spiel ungetestet |
+| A (primary path) | **UAssetGUI-edited assets**: use a WID and/or DataTable (`AthenaRangedWeapons`) edited in UAssetGUI as separate files | tested with fixtures: both files, table only, WID only, export renaming (WID and DataTable), other DataTable rows, split/single and mixed mode, roundtrip, pak, IoStore |
+| B | Edit properties directly in OFMT (e.g. `DmgMid`, `ClipSize`, `FiringRate`, `Rarity`, `MinLevel`) | tested with fixtures, roundtrip passed |
+| C | Put another existing weapon asset in place of the target weapon | tested with fixtures |
+| D | Insert your own `.uasset` | tested with fixtures; non-weapon assets are rejected |
+| Package | Classic `*_P.pak` (V8B, Zlib, mount `../../../`) | built with fixtures, read with `PakReader` and `repak info/list` |
+| Package | IoStore `*_P.utoc/.ucas/.pak` via `retoc to-zen --version UE4_26` | built with fixtures, checked with `retoc info/list`; untested in game |
 
-Sicherheitsregeln sind umgesetzt: Originale und unveränderte Quellen werden nie überschrieben, vor jeder Änderung wird ein Backup angelegt, jede Änderung wird vor dem Schreiben als Diff alt → neu angezeigt, Fehler werden klar gemeldet, und Deployment verweigert das Überschreiben vorhandener Dateien.
+Safety rules are implemented: originals and unchanged sources are never overwritten, a backup is created before every change, every change is shown as an old → new diff before writing, errors are reported clearly, and deployment refuses to overwrite existing files.
 
 ---
 
-## 2. 14.60: Engine-Weg, Hub-Antworten, Container-Typ und lokale Lage
+## 2. 14.60: engine path, Hub answers, container type and local situation
 
-### 2.1 Was belegt ist
+### 2.1 What is confirmed
 
-- Fortnite 14.60 läuft laut Community-Modding-Projekten (FNGameProj-14.60 als Fork des 14.30-Projekts) auf **Unreal Engine 4.26**; 14.30/13.40 werden ebenfalls 4.26 zugeordnet.
-- Die echten 14.60-Header aus FNGameProj-14.60 bestätigen die Felder `FDataTableRowHandle WeaponStatHandle`, `EFortRarity Rarity`, `EFortItemTier Tier`, `AmmoData`, `DisplayName`, `MinLevel`, `MaxLevel`, `HitNotifyDuration` in der WID sowie `DmgPB`, `DmgMid`, `DmgLong`, `DmgMaxRange`, `FiringRate`, `ClipSize`, `ReloadTime`, `MaxSpareAmmo`, `BulletsPerCartridge`, `Spread` in den Waffen-Stats.
-- Bei UE 4.26 ist `Use IOStore` standardmäßig **aus**; klassische `.pak`-Mods sind für Fortnite 14.30 belegt. Ein Web-Fund zu einem 14.60-Mod listet `*_P.pak/.sig/.ucas/.utoc` und könnte auf IoStore hindeuten. Das ist **nicht geklärt**.
-- Die vom Nutzer angehängten Hub-Configs zeigen für das 14.x-Community-Projekt:
-  - `DefaultEngine.ini`, Abschnitt `[/Script/UnrealEd.ProjectPackagingSettings]` (Zeile 22): `StagingDirectory=(Path="F:/Utoc Output")`, `UsePakFile=True`, `bUseIoStore=True`, `bGenerateChunks=True`, `bForceOneChunkPerFile=True`, `PakFileCompressionFormats=Oodle`, `DefaultChunkID=300` (Zeile 86).
-  - `WindowsGame.ini` (Plattform-Override): `UsePakFile=True`, `bUseIoStore=True`, `bGenerateChunks=True`, `bForceOneChunkPerFile=False`, `DefaultChunkID=300`, vier `PrimaryAssetTypesToScan`-Einträge mit `ChunkId=300` (AthenaCharacter, AthenaDance, FortPlaylistAthena, Level) und `bShouldAcquireMissingChunksOnLoad=True`.
-  - `DefaultGame.ini`: dieselben vier `PrimaryAssetTypesToScan`-Einträge mit `ChunkId=300` sowie `bShouldAcquireMissingChunksOnLoad=True` (Zeile 367).
-  - `DefaultInstallBundle.ini`: Launcher-/Install-Bundle-Tags (`Startup`, `StartupOptional`, …) mit `FileRegex`-Mustern für `chunk0`…`chunk13`, `pakchunkearly` und `pak|sig|ucas|utoc`. Das beschreibt die Chunk-Auslieferung des Engine-Projekts, nicht den Waffen-Mod-Weg.
-  - `WindowsEngine.ini`: Laufzeit-/Renderer-Einstellungen (Audio, RHI, Replay, `DefaultProviderName=LauncherChunkInstaller`); keine Paket- oder Chunk-ID-Vorgabe für Mods.
+- According to community modding projects (FNGameProj-14.60 as a fork of the 14.30 project), Fortnite 14.60 runs on **Unreal Engine 4.26**; 14.30/13.40 are also associated with 4.26.
+- The real 14.60 headers from FNGameProj-14.60 confirm the fields `FDataTableRowHandle WeaponStatHandle`, `EFortRarity Rarity`, `EFortItemTier Tier`, `AmmoData`, `DisplayName`, `MinLevel`, `MaxLevel`, `HitNotifyDuration` in the WID as well as `DmgPB`, `DmgMid`, `DmgLong`, `DmgMaxRange`, `FiringRate`, `ClipSize`, `ReloadTime`, `MaxSpareAmmo`, `BulletsPerCartridge`, `Spread` in the weapon stats.
+- In UE 4.26, `Use IOStore` is **off** by default; classic `.pak` mods are confirmed for Fortnite 14.30. A web result about a 14.60 mod lists `*_P.pak/.sig/.ucas/.utoc` and could point to IoStore. That is **not resolved**.
+- The Hub configs attached by the user show the following for the 14.x community project:
+  - `DefaultEngine.ini`, section `[/Script/UnrealEd.ProjectPackagingSettings]` (line 22): `StagingDirectory=(Path="F:/Utoc Output")`, `UsePakFile=True`, `bUseIoStore=True`, `bGenerateChunks=True`, `bForceOneChunkPerFile=True`, `PakFileCompressionFormats=Oodle`, `DefaultChunkID=300` (line 86).
+  - `WindowsGame.ini` (platform override): `UsePakFile=True`, `bUseIoStore=True`, `bGenerateChunks=True`, `bForceOneChunkPerFile=False`, `DefaultChunkID=300`, four `PrimaryAssetTypesToScan` entries with `ChunkId=300` (AthenaCharacter, AthenaDance, FortPlaylistAthena, Level) and `bShouldAcquireMissingChunksOnLoad=True`.
+  - `DefaultGame.ini`: the same four `PrimaryAssetTypesToScan` entries with `ChunkId=300` and `bShouldAcquireMissingChunksOnLoad=True` (line 367).
+  - `DefaultInstallBundle.ini`: launcher/install bundle tags (`Startup`, `StartupOptional`, …) with `FileRegex` patterns for `chunk0`…`chunk13`, `pakchunkearly` and `pak|sig|ucas|utoc`. This describes the engine project's chunk delivery, not the weapon mod path.
+  - `WindowsEngine.ini`: runtime/renderer settings (audio, RHI, replay, `DefaultProviderName=LauncherChunkInstaller`); no pak or chunk ID specification for mods.
 
-**Einordnung:** Die Configs sind 14.x-**Projekt**-Configs aus dem Hub und belegen, dass der dortige Engine-/Koch-Weg IoStore (`bUseIoStore=True`) und Chunking (`300`) verwendet. Sie sind **kein Nachweis** dafür, welche Container der 14.60-Client tatsächlich lädt oder ob eine 14.40-Engine mit 14.60-Inhalten kompiliert. Das bleibt bis zum echten 14.60-Build offen.
+**Assessment:** the configs are 14.x **project** configs from the Hub and prove that its engine/cook path uses IoStore (`bUseIoStore=True`) and chunking (`300`). They are **not evidence** of which containers the 14.60 client actually loads or whether a 14.40 engine compiles with 14.60 content. That remains open until a real 14.60 build is available.
 
-### 2.2 Lokale Lage (erneut geprüft am 15.12.2026)
+### 2.2 Local situation (checked again on 2026-12-15)
 
-- **Kein 14.60-Build, keine `WID_*.uasset`/`AthenaRangedWeapons.uasset` aus 14.60** auf dem Rechner. Unter `Downloads` existiert keine `AthenaRangedWeapons.uasset`; die einzige WID ist `Downloads/Ventex24.20Modding/.../WID_Shotgun_Standard_Athena_Ventex.uasset` (24.20, Gegenprobe in Abschnitt 3.4).
-- `Downloads/Fortnite` ist ein **UEFN-28.30-Build** (Engine 5.4, Build vom 23.02.2024, `FortniteGame/Content/Paks/UEFNFortniteGame-WindowsUEFN.pak/.utoc/.ucas`), kein 14.60-Build.
-- Neu von der Hub-Anleitung liegen in `Downloads`: `ObjectPivotPoint.uasset` (111.555 Bytes) und `Config.rar` (die angehängten Configs stammen daraus). Beide wurden nicht ins Projekt oder in eine Engine kopiert.
-- Die Exporte unter `Downloads/1adf.../Output/Exports` enthalten nur 2 `.uasset` (keine Waffen, keine `AthenaRangedWeapons`).
+- **No 14.60 build, no `WID_*.uasset`/`AthenaRangedWeapons.uasset` from 14.60** on the machine. There is no `AthenaRangedWeapons.uasset` under `Downloads`; the only WID is `Downloads/Ventex24.20Modding/.../WID_Shotgun_Standard_Athena_Ventex.uasset` (24.20, cross-check in section 3.4).
+- `Downloads/Fortnite` is a **UEFN 28.30 build** (engine 5.4, build from 2024-02-23, `FortniteGame/Content/Paks/UEFNFortniteGame-WindowsUEFN.pak/.utoc/.ucas`), not a 14.60 build.
+- From the Hub guide, `Downloads` now also contains `ObjectPivotPoint.uasset` (111,555 bytes) and `Config.rar` (the attached configs come from it). Neither was copied into the project or an engine.
+- The exports under `Downloads/1adf.../Output/Exports` contain only 2 `.uasset` files (no weapons, no `AthenaRangedWeapons`).
 
-### 2.3 Hub-Anleitung für 14.40 und später: was zu 14.60 passt und was nicht
+### 2.3 Hub guide for 14.40 and later: what fits 14.60 and what does not
 
-Die Hub-Antwort beschreibt einen **Engine-/Koch-Ablauf** („für 14.40 und spätere Versionen inklusive Engine-Fixes“):
+The Hub answer describes an **engine/cook workflow** ("for 14.40 and later versions including engine fixes"):
 
-1. 14.40-Engine-Build von `FortniteModdingHub/UnrealEngine` holen und kompilieren.
-2. `ObjectPivotPoint.uasset` nach `Engine\Content\Functions\Engine_MaterialFunctions02\WorldPositionOffset` legen.
-3. `14.30.uproject` kompilieren.
-4. Compile-Fehler beheben: `UCameraShake` durch `UCameraShakeBase` ersetzen.
-5. `rail_api64.dll` nach `Saved\StagedBuilds\WindowsNoEditor\FortniteGame\Binaries\ThirdParty\Tencent\Win64\` kopieren.
-6. Normal paketieren.
-7. Mitgelieferte `.ini`-Dateien nutzen; Chunk-ID `300` im Asset Manager oder in den `.ini`-Dateien durch die gewünschte Chunk-Nummer ersetzen.
+1. Get and compile the 14.40 engine build from `FortniteModdingHub/UnrealEngine`.
+2. Place `ObjectPivotPoint.uasset` in `Engine\Content\Functions\Engine_MaterialFunctions02\WorldPositionOffset`.
+3. Compile `14.30.uproject`.
+4. Fix compile errors: replace `UCameraShake` with `UCameraShakeBase`.
+5. Copy `rail_api64.dll` to `Saved\StagedBuilds\WindowsNoEditor\FortniteGame\Binaries\ThirdParty\Tencent\Win64\`.
+6. Package normally.
+7. Use the supplied `.ini` files; replace chunk ID `300` in the Asset Manager or in the `.ini` files with the desired chunk number.
 
-| Hub-Punkt | Für 14.60 / unseren Weg |
+| Hub item | For 14.60 / our path |
 |---|---|
-| Engine-Fork 14.40, `.uproject` kompilieren, `UCameraShakeBase`-Fix | Nur nötig, wenn man eigene Inhalte mit der Community-Engine **kocht/paketiert**. Vom Hub für 14.40+ beschrieben, also auch für 14.60 gemeint; von uns **nicht** geprüft (keine Engine geladen, kein 14.60-Build). Für das Ersetzen vorhandener WID/DataTable mit UAssetGUI/OFMT **nicht nötig**. |
-| `ObjectPivotPoint.uasset` | Nur eine Engine-Materialfunktion für den Koch-/Kompilierweg. **Nicht Teil des Waffen-Moduls**; nicht benötigt, um WID/DataTable zu lesen, zu ändern oder `_P`-Pakete zu bauen. Datei liegt beim Nutzer, wird von OFMT weder gelesen noch kopiert. |
-| `rail_api64.dll` | Nur für den gestagten Engine-/Client-Ablauf des Hub-Projekts. **Nicht Teil des Waffen-Moduls**; OFMT kopiert keine Binärdateien/DLLs und lädt keine herunter. |
-| Chunk-Configs (`bGenerateChunks`, `bForceOneChunkPerFile`, `DefaultChunkID=300`, `ChunkId=300`, `bShouldAcquireMissingChunksOnLoad`) | Nur für Unreal-Kochen/Staging mit Chunk-Paks relevant. **OFMT braucht keine Chunk-IDs** (siehe Abschnitt 5.3) und liest oder schreibt diese `.ini`-Dateien nicht. „300“ nur ersetzen, wenn man später den Engine-Weg nutzt – nicht für OFMT-Builds. |
-| „Normal paketieren“ / Chunks | Der Hub-Nutzer sagte, Waffen-Assets werden mit **UAssetGUI** bearbeitet und dann paketiert. UAssetGUI selbst **paketiert keine `.pak`-Dateien**; es liefert das bearbeitete Asset. Das Paketieren übernimmt OFMT (klassisch oder IoStore), ohne Engine und ohne Chunk-Config. |
-| `bUseIoStore=True` in den Hub-Configs | Starker Hinweis, dass der 14.x-Engine-Projektweg IoStore-Container staged (`StagingDirectory=F:/Utoc Output`). Kein Nachweis für den 14.60-Client; vor dem Build mit `weapons inspect` am echten Build prüfen. |
+| 14.40 engine fork, compiling `.uproject`, `UCameraShakeBase` fix | Only needed if you **cook/package** your own content with the community engine. Described by the Hub for 14.40+, so also intended for 14.60; **not** tested by us (no engine loaded, no 14.60 build). **Not needed** for replacing existing WID/DataTable with UAssetGUI/OFMT. |
+| `ObjectPivotPoint.uasset` | Only an engine material function for the cook/compile path. **Not part of the weapon module**; not needed to read or change WID/DataTable or build `_P` packages. The file stays with the user; OFMT neither reads nor copies it. |
+| `rail_api64.dll` | Only for the Hub project's staged engine/client flow. **Not part of the weapon module**; OFMT does not copy or download any binaries/DLLs. |
+| Chunk configs (`bGenerateChunks`, `bForceOneChunkPerFile`, `DefaultChunkID=300`, `ChunkId=300`, `bShouldAcquireMissingChunksOnLoad`) | Only relevant for Unreal cooking/staging with chunk paks. **OFMT needs no chunk IDs** (see section 5.3) and neither reads nor writes these `.ini` files. Replace "300" only if you use the engine path later – not for OFMT builds. |
+| "Package normally" / chunks | The Hub user said weapon assets are edited with **UAssetGUI** and then packaged. UAssetGUI itself **does not package `.pak` files**; it provides the edited asset. OFMT handles packaging (classic or IoStore), without an engine and without chunk config. |
+| `bUseIoStore=True` in the Hub configs | Strong indication that the 14.x engine project path stages IoStore containers (`StagingDirectory=F:/Utoc Output`). Not proof for the 14.60 client; check with `weapons inspect` against the real build before building. |
 
-### 2.4 Wie der Container-Typ am echten Build festgestellt wird
+### 2.4 How the container type is determined on the real build
 
-Vor dem Bauen den lokalen Build bzw. den Paks-Ordner prüfen:
+Before building, inspect the local build or the paks folder:
 
 ```text
-ofmt.exe weapons inspect "<Pfad zum Build oder zu FortniteGame\Content\Paks>"
+ofmt.exe weapons inspect "<path to build or FortniteGame\Content\Paks>"
 ```
 
-Die Ausgabe zeigt:
+The output shows:
 
-- Anzahl `.uasset`, `.pak`, `.utoc`, `.ucas`,
-- `UsesIoStore` (mindestens eine `.utoc`/`.ucas` vorhanden),
+- number of `.uasset`, `.pak`, `.utoc`, `.ucas` files,
+- `UsesIoStore` (at least one `.utoc`/`.ucas` present),
 - `HasClassicPak`,
-- gefundene Versionshinweise (`Build.version`, `.uproject`, Pfadname mit `14.60`),
-- gefundene Werkzeuge `retoc` und `repak`,
-- aufgelösten Paks-Ordner (`FortniteGame\Content\Paks`).
+- version hints found (`Build.version`, `.uproject`, path name containing `14.60`),
+- tools found: `retoc` and `repak`,
+- resolved paks folder (`FortniteGame\Content\Paks`).
 
-Regel für die Paketwahl:
+Package selection rule:
 
-- Nur `.pak` (keine `.utoc/.ucas`): **klassisches `*_P.pak`** verwenden.
-- `.utoc/.ucas` vorhanden und Build lädt IoStore: **IoStore-Ausgabe** wählen. Eine klassische `_P.pak` kann in einem reinen IoStore-Build ignoriert werden; OFMT warnt, wenn ein Build-Ordner mit `.utoc/.ucas` als `--build-folder`/Build-Ordner angegeben wird und klassisch gebaut wird.
-- Beide Container vorhanden: mit dem Nutzer abklären, welcher von 14.60 tatsächlich geladen wird; nicht raten.
+- Only `.pak` (no `.utoc/.ucas`): use **classic `*_P.pak`**.
+- `.utoc/.ucas` present and build loads IoStore: choose **IoStore output**. A classic `_P.pak` may be ignored in a pure IoStore build; OFMT warns when a build folder containing `.utoc/.ucas` is given as `--build-folder`/build folder and you build classic.
+- Both containers present: clarify with the user which one 14.60 actually loads; do not guess.
 
-### 2.5 Keine Schlüssel, keine Entschlüsselung
+### 2.5 No keys, no decryption
 
-- Verschlüsselte oder signierte `.pak`-Dateien werden nicht gelesen; es werden keine AES-Schlüssel verwendet oder beschafft.
-- IoStore-Container werden nicht entpackt. Um echte 14.60-Assets zu bearbeiten, müssen WID- und DataTable-Dateien als exportierte `.uasset`/`.uexp` vorliegen (z. B. mit FModel/retoc aus dem eigenen Build exportiert).
-- OFMT arbeitet ausschließlich auf lokalen Dateien und verändert weder Anti-Cheat noch Online-Systeme.
+- Encrypted or signed `.pak` files are not read; no AES keys are used or obtained.
+- IoStore containers are not unpacked. To edit real 14.60 assets, WID and DataTable files must exist as exported `.uasset`/`.uexp` (for example exported from your own build with FModel/retoc).
+- OFMT works exclusively on local files and changes neither anti-cheat nor online systems.
 
 ---
 
-## 3. Was gelesen und angezeigt wird
+## 3. What is read and displayed
 
-### 3.1 Unterstützte Quellen
+### 3.1 Supported sources
 
-- Einzelne WID-`.uasset` (Single-File oder Split mit `.uexp`; bei Split muss die `.uexp` neben der `.uasset` liegen).
-- Ein Ordner mit exportierten Assets (rekursiv), typischerweise `WID_*.uasset` plus `AthenaRangedWeapons.uasset`.
-- Ein klassisches, unverschlüsseltes `.pak` oder ein Ordner mit solchen Paks, wenn keine losen WID-Dateien vorliegen. OFMT versucht dann, passende `.uasset/.uexp`-Einträge (WID_, Weapon, RangedWeapons, MeleeWeapons) in einen Temp-Cache zu lesen.
-- Nicht unterstützt: verschlüsselte Paks, IoStore-Entpacken, `.utoc`-Scans ohne Export.
+- A single WID `.uasset` (single file or split with `.uexp`; for split files, the `.uexp` must sit next to the `.uasset`).
+- A folder with exported assets (recursive), typically `WID_*.uasset` plus `AthenaRangedWeapons.uasset`.
+- A classic unencrypted `.pak` or a folder containing such paks when no loose WID files are present. OFMT then tries to read matching `.uasset/.uexp` entries (WID_, Weapon, RangedWeapons, MeleeWeapons) into a temp cache.
+- Not supported: encrypted paks, IoStore unpacking, `.utoc` scans without export.
 
-### 3.2 WID und verknüpfte DataTable
+### 3.2 WID and linked DataTable
 
-Statistiken wie Schaden, Feuerrate, Magazin und Nachladezeit stehen in Fortnite **nicht** in der WID selbst. Die WID enthält `WeaponStatHandle` (DataTable-Import + `RowName`). Der Reader:
+In Fortnite, stats such as damage, fire rate, magazine and reload time are **not** in the WID itself. The WID contains `WeaponStatHandle` (DataTable import + `RowName`). The reader:
 
-1. liest die WID (`FortWeaponRangedItemDefinition`, `FortWeaponMeleeItemDefinition` oder andere `FortWeapon*ItemDefinition`),
-2. löst `WeaponStatHandle` auf Tabelle und Zeile auf,
-3. sucht die DataTable (z. B. `AthenaRangedWeapons.uasset`) im selben Scan,
-4. zeigt die Stats der Zeile als weitere Eigenschaften mit Rolle `Stat table`.
+1. reads the WID (`FortWeaponRangedItemDefinition`, `FortWeaponMeleeItemDefinition` or other `FortWeapon*ItemDefinition`),
+2. resolves `WeaponStatHandle` to table and row,
+3. finds the DataTable (e.g. `AthenaRangedWeapons.uasset`) in the same scan,
+4. shows the row's stats as additional properties with role `Stat table`.
 
-Fehlt die DataTable, wird die Waffe trotzdem angezeigt, die Stats fehlen aber mit klarer Warnung; Stat-Änderungen und der UAssetGUI-Weg für die DataTable sind dann gesperrt. Fehlt die Zeile in der Tabelle, gibt es ebenfalls eine Warnung.
+If the DataTable is missing, the weapon is still shown, but the stats are missing with a clear warning; stat changes and the UAssetGUI path for the DataTable are then blocked. If the row is missing in the table, there is also a warning.
 
-### 3.2.1 Vollständige Waffenwerte: AthenaRangedWeapons, AthenaMeleeWeapons und saisonale *RangedWeapons
+### 3.2.1 Full weapon stats: AthenaRangedWeapons, AthenaMeleeWeapons and seasonal *RangedWeapons
 
-OFMT liest und schreibt Waffen-DataTables **dynamisch aus der jeweiligen Zeilenstruktur**: Der Stat-Editor (`WeaponStatEditor.Load`/`SaveOverride`) und der DataTable-Grid-Editor (`DataTableGridEditor.Open`/`SetCell`/`Save`) übernehmen jede tatsächlich in der Zeile vorhandene Spalte – unabhängig davon, ob sie im Schema steht, umbenannt ist oder erst in einer späteren 14.x-Tabelle dazukam. Es gibt keine 13-Spalten-Beschränkung in der Anzeige oder beim Speichern. Jede Zeile wird beim Laden vollständig aufgelistet; Änderungen werden über den UAssetAPI-Workbench-Pfad geschrieben und nach dem Speichern erneut gelesen (Read-back-Prüfung). Der Grid-Editor übernimmt dabei den kanonischen Wert aus dem Asset (z. B. Enum-Vollname, normalisierte Zahl, Objekt-Index), damit UI und Speicherprüfung identisch sind.
+OFMT reads and writes weapon DataTables **dynamically from the respective row struct**: the stat editor (`WeaponStatEditor.Load`/`SaveOverride`) and the DataTable grid editor (`DataTableGridEditor.Open`/`SetCell`/`Save`) take every column actually present in the row – regardless of whether it is in the schema, was renamed, or was added in a later 14.x table. There is no 13-column limit in display or saving. Every row is listed in full on load; changes are written through the UAssetAPI workbench path and read again after saving (read-back check). The grid editor takes the canonical value from the asset (e.g. enum full name, normalized number, object index) so that UI and save verification match.
 
-**Tabellenerkennung (`DataTableSchemas.ForTableName` / `Resolve`):** `AthenaRangedWeapons` und alle saisonalen Varianten mit `RangedWeapons`/`RangedWeapon` im Namen (z. B. `AthenaRangedWeapons_SX`, `AthenaRangedWeapons_S16`, `SeasonalRangedWeapons`; Pfad und `.uasset`-Endung werden ignoriert) nutzen das vollständige Ranged-Schema; `AthenaMeleeWeapons` und `*MeleeWeapons*` das Melee-Schema. `AthenaMeleeWeapons` wird vor der Ranged-Erkennung geprüft.
+**Table detection (`DataTableSchemas.ForTableName` / `Resolve`):** `AthenaRangedWeapons` and all seasonal variants with `RangedWeapons`/`RangedWeapon` in the name (e.g. `AthenaRangedWeapons_SX`, `AthenaRangedWeapons_S16`, `SeasonalRangedWeapons`; path and `.uasset` extension are ignored) use the full ranged schema; `AthenaMeleeWeapons` and `*MeleeWeapons*` use the melee schema. `AthenaMeleeWeapons` is checked before ranged detection.
 
-**Schemas für neue Tabellen** (`DataTableSchemas.RangedWeapon`, `MeleeWeapon`, `SeasonalRangedWeapon`):
+**Schemas for new tables** (`DataTableSchemas.RangedWeapon`, `MeleeWeapon`, `SeasonalRangedWeapon`):
 
-- **Ranged (`FortRangedWeaponStats`, 164 Spalten):** 68 Basisfelder (`FFortBaseWeaponStats`) + 96 Ranged-Felder (`FFortRangedWeaponStats`). Gültig für `AthenaRangedWeapons` und saisonale `*RangedWeapons`.
-- **Melee (`FortMeleeWeaponStats`, 78 Spalten):** dieselben 68 Basisfelder + 10 Melee-Felder (`FFortMeleeWeaponStats`).
-- **Saisonal:** gleiche Spalten und Row-Struct wie `AthenaRangedWeapons` (`SeasonalRangedWeapon` ist ein Alias auf `RangedWeapon`).
-- **Nicht-skalare Spalten:** `NamedWeightRow`, `DmgScaleTableRow`, `EnvDmgScaleTableRow`, `ImpactDmgScaleTableRow`, `SurfaceRatioRowName`, `DurabilityRowName` (`Name`), `ReloadType` (`Enum`, `EFortWeaponReloadType`) sowie `DmgScaleTable`, `EnvDmgScaleTable`, `ImpactDmgScaleTable` (`Object`, CurveTable), `Durability` (`Object`, DataTable) und `ChargeDamageMultiplierCurve` (`Object`, CurveFloat). Diese werden beim Anlegen einer neuen Tabelle mit ihrem echten Typ vorbefüllt (`CreateDataTable`/`CreateSchemaProperty`), nicht als Float/Name-Ersatz.
-- **Kompatibilität:** `DataTableSchemas.Weapon` / `ForItem(ItemKind.Weapon)` bleibt der kompakte 13-Spalten-Startsatz für generische neue Tabellen (`<ItemId>_Stats`), jetzt mit `Durability` als `Object`/`DataTable` wie in der echten Struktur. Sobald der Tabellenname eine Athena-/saisonale Waffentabelle ist (oder `ForRowStruct` mit passendem Tabellennamen bzw. `FortMeleeWeaponStats` aufgerufen wird), liefern `ForTableName`/`Resolve` das vollständige Schema. Der Tabellenname hat Vorrang; ein widersprüchlicher expliziter Row-Struct wird beim Anlegen durch den kanonischen Schema-Row-Struct ersetzt, damit Spalten und `RowStruct` nie auseinanderlaufen. Das Item-Studio, der generische DataTable-Dialog und die CLI nutzen diese Auflösung; `ItemDataTableService.CreateForItem` legt alle Schema-Spalten inklusive Enum-/Object-Spalten an.
+- **Ranged (`FortRangedWeaponStats`, 164 columns):** 68 base fields (`FFortBaseWeaponStats`) + 96 ranged fields (`FFortRangedWeaponStats`). Valid for `AthenaRangedWeapons` and seasonal `*RangedWeapons`.
+- **Melee (`FortMeleeWeaponStats`, 78 columns):** the same 68 base fields + 10 melee fields (`FFortMeleeWeaponStats`).
+- **Seasonal:** same columns and row struct as `AthenaRangedWeapons` (`SeasonalRangedWeapon` is an alias for `RangedWeapon`).
+- **Non-scalar columns:** `NamedWeightRow`, `DmgScaleTableRow`, `EnvDmgScaleTableRow`, `ImpactDmgScaleTableRow`, `SurfaceRatioRowName`, `DurabilityRowName` (`Name`), `ReloadType` (`Enum`, `EFortWeaponReloadType`) as well as `DmgScaleTable`, `EnvDmgScaleTable`, `ImpactDmgScaleTable` (`Object`, CurveTable), `Durability` (`Object`, DataTable) and `ChargeDamageMultiplierCurve` (`Object`, CurveFloat). When creating a new table, these are prefilled with their real type (`CreateDataTable`/`CreateSchemaProperty`), not with a Float/Name substitute.
+- **Compatibility:** `DataTableSchemas.Weapon` / `ForItem(ItemKind.Weapon)` remains the compact 13-column starter set for generic new tables (`<ItemId>_Stats`), now with `Durability` as `Object`/`DataTable` like in the real struct. As soon as the table name is an Athena/seasonal weapon table (or `ForRowStruct` is called with a matching table name or `FortMeleeWeaponStats`), `ForTableName`/`Resolve` return the full schema. The table name takes priority; a conflicting explicit row struct is replaced on creation by the canonical schema row struct so columns and `RowStruct` never diverge. Item Studio, the generic DataTable dialog and the CLI use this resolution; `ItemDataTableService.CreateForItem` creates all schema columns including enum/object columns.
 
-**Spaltenlisten (Quelle: 4.26.0-14456520+++Fortnite+Release-14.30-SDK-Dump, gleiche Season/UE-4.26 wie 14.60; kein 14.60-Build vorhanden):**
+**Column lists (source: 4.26.0-14456520+++Fortnite+Release-14.30 SDK dump, same season/UE 4.26 as 14.60; no 14.60 build available):**
 
-Gemeinsame Basis `FFortBaseWeaponStats` (68, in dieser Reihenfolge):
+Shared base `FFortBaseWeaponStats` (68, in this order):
   `BaseLevel`, `NamedWeightRow`, `DmgPB`, `DmgMid`, `DmgLong`, `DmgMaxRange`
   `EnvDmgPB`, `EnvDmgMid`, `EnvDmgLong`, `EnvDmgMaxRange`, `ImpactDmgPB`, `ImpactDmgMid`
   `ImpactDmgLong`, `ImpactDmgMaxRange`, `bForceControl`, `RngPB`, `RngMid`, `RngLong`
@@ -150,7 +150,7 @@ Gemeinsame Basis `FFortBaseWeaponStats` (68, in dieser Reihenfolge):
   `ChargeDownTime`, `bAutoDischarge`, `MaxChargeTimeUntilDischarge`, `MinChargeDamageMultiplier`, `MaxChargeDamageMultiplier`, `ChargeDamageMultiplierCurve`
   `EquipAnimRate`, `QuickBarSlotCooldownDuration`
 
-Ranged zusätzlich `FFortRangedWeaponStats` (96):
+Ranged additionally `FFortRangedWeaponStats` (96):
   `Spread`, `SpreadDownsights`, `StandingStillSpreadMultiplier`, `AthenaCrouchingSpreadMultiplier`, `AthenaJumpingFallingSpreadMultiplier`, `AthenaSprintingSpreadMultiplier`
   `MinSpeedForSpreadMultiplier`, `MaxSpeedForSpreadMultiplier`, `SpreadDownsightsAdditionalCooldownTime`, `HeatX1`, `HeatY1`, `HeatX2`
   `HeatY2`, `HeatX3`, `HeatY3`, `HeatXScale`, `HeatYScale`, `CoolX1`
@@ -168,246 +168,246 @@ Ranged zusätzlich `FFortRangedWeaponStats` (96):
   `SweepRadius`, `AutoReloadDelayOverride`, `OverheatingMaxValue`, `OverheatHeatingValue`, `FullChargeOverheatHeatingValue`, `OverheatingCoolingValue`
   `HeatingCooldownDelay`, `OverheatedCooldownDelay`, `bCoolOverheatWhileCharging`, `FortHomingTurnSpeedMin`, `FortHomingTurnSpeedMax`, `FortHomingTimeUntilMaxTurnSpeed`
 
-Melee zusätzlich `FFortMeleeWeaponStats` (10):
+Melee additionally `FFortMeleeWeaponStats` (10):
   `RangeVSEnemies`, `ConeYawAngle`, `ConePitchAngle`, `SwingPlaySpeed`, `SwingTime`, `BuildingConeAngle`
   `BuildingConeAnglePitch`, `RangeVSBuildings2D`, `RangeVSBuildingsZ`, `RangeVSWeakSpots`
 
-**Einordnung der Quelle:** Der 14.30-Dump ist die nächstliegende verfügbare UE-4.26-Referenz für 14.60; die in `docs/PHASE4_WEAPON_MODDING.md` Abschnitt 2.1 genannten, aus echten 14.60-Headern bestätigten Felder (`DmgPB`, `DmgMid`, `DmgLong`, `DmgMaxRange`, `FiringRate`, `ClipSize`, `ReloadTime`, `MaxSpareAmmo`, `BulletsPerCartridge`, `Spread`) sind enthalten. Ob ein echter 14.60-Export weitere, weniger oder anders benannte Spalten enthält, ist ohne 14.60-Dateien ungeprüft. Genau dafür ist der Editor dynamisch: Vorhandene Spalten werden auch ohne Schema angezeigt und bearbeitet (Test mit zusätzlichen Spalten `OfmtCustomDynamicFloat` und `OfmtCustomDynamicEnum` in `tests/Ofmt.Tests/WeaponStatsCoverageTests.cs`), einschließlich unbekannter Skalar-, Enum-, Object- und Referenzspalten. Die Schema-Defaults sind sichere Startwerte für neue synthetische Tabellen und ersetzen keine echten 14.60-Werte.
+**Assessment of the source:** the 14.30 dump is the closest available UE 4.26 reference for 14.60; the fields confirmed from real 14.60 headers in `docs/PHASE4_WEAPON_MODDING.md` section 2.1 (`DmgPB`, `DmgMid`, `DmgLong`, `DmgMaxRange`, `FiringRate`, `ClipSize`, `ReloadTime`, `MaxSpareAmmo`, `BulletsPerCartridge`, `Spread`) are included. Whether a real 14.60 export contains more, fewer or differently named columns is untested without 14.60 files. That is exactly why the editor is dynamic: existing columns are shown and editable even without a schema (test with additional columns `OfmtCustomDynamicFloat` and `OfmtCustomDynamicEnum` in `tests/Ofmt.Tests/WeaponStatsCoverageTests.cs`), including unknown scalar, enum, object and reference columns. The schema defaults are safe starting values for new synthetic tables and do not replace real 14.60 values.
 
-### 3.3 Anzeige
+### 3.3 Display
 
-Pro Waffe:
+Per weapon:
 
-- ID/Dateiname/Klasse, Anzeigename (aufgelöster Text oder Dateistamm, wenn der FText nur einen lokalisierten Schlüssel enthält),
-- Seltenheit (`Rarity`), Item-Tier, Munition (`AmmoData`), Stat-Tabelle und Zeile,
-- Schaden nah/mittel/fern, Feuerrate, Magazin, Nachladezeit, max. Reservemunition, Pellets,
-- berechneter DPS (nur Anzeige): `(DmgMid ?? DmgPB ?? DmgLong) × FiringRate × (BulletsPerCartridge ?? CartridgePerFire ?? 1)`.
+- ID/file name/class, display name (resolved text or file stem when the FText contains only a localized key),
+- rarity (`Rarity`), item tier, ammo (`AmmoData`), stat table and row,
+- damage close/mid/long, fire rate, magazine, reload time, max spare ammo, pellets,
+- calculated DPS (display only): `(DmgMid ?? DmgPB ?? DmgLong) × FiringRate × (BulletsPerCartridge ?? CartridgePerFire ?? 1)`.
 
-Eigenschaftsliste (durchsuchbar und filterbar nach „Alle“, „Nur bearbeitbare“, „WID“, „Stat table“):
+Property list (searchable and filterable by "All", "Editable only", "WID", "Stat table"):
 
-- **Rohwert** und **lesbarer Wert** nebeneinander, z. B. `DmgMid`: Rohwert `25.07`, lesbar `25.07 damage`; `FiringRate`: `5.5 shots/s`; `ReloadTime`: `2.3 s`; `ClipSize`: `30 rounds`; `Rarity`: `EFortRarity::Rare` → `Rare`; `AmmoData`: `/Game/.../AthenaAmmoDataRifles.AthenaAmmoDataRifles` → `AthenaAmmoDataRifles`; `WeaponStatHandle` → `table AthenaRangedWeapons · row ...`.
-- Nicht editierbare Eigenschaften sind mit `READ`, editierbare mit `EDIT` markiert.
-- Alle vorhandenen WID- und Zeilen-Eigenschaften werden aufgenommen, unbekannte Namen mit Rohwert und Typ.
+- **Raw value** and **readable value** side by side, e.g. `DmgMid`: raw `25.07`, readable `25.07 damage`; `FiringRate`: `5.5 shots/s`; `ReloadTime`: `2.3 s`; `ClipSize`: `30 rounds`; `Rarity`: `EFortRarity::Rare` → `Rare`; `AmmoData`: `/Game/.../AthenaAmmoDataRifles.AthenaAmmoDataRifles` → `AthenaAmmoDataRifles`; `WeaponStatHandle` → `table AthenaRangedWeapons · row ...`.
+- Non-editable properties are marked `READ`, editable ones `EDIT`.
+- All existing WID and row properties are included; unknown names appear with raw value and type.
 
-Die UI zeigt Liste (Name/ID, Datei, Kernwerte, Zeile), Detailbereich, Eigenschaftsliste mit Suche/Filter und ein Aktivitätsprotokoll im Stil des Asset Browsers.
+The UI shows a list (name/ID, file, key values, row), a detail area, a property list with search/filter, and an activity log in the style of the Asset Browser.
 
-### 3.4 Echte 24.20-Gegenprobe (nicht 14.60)
+### 3.4 Real 24.20 cross-check (not 14.60)
 
-`WID_Shotgun_Standard_Athena_Ventex.uasset` (5.483 Bytes, modernes UE-5-Asset) wurde mit dem Reader gelesen: Klasse `FortWeaponRangedItemDefinition`, Anzeigename „Ventex Pump Shotgun“, `Rarity=EFortRarity::Transcendent`, `AmmoData=AthenaAmmoDataShells`, `WeaponStatHandle` → `AthenaRangedWeapons` / `Shotgun_Standard_Athena_VR_Ore_T03`; die DataTable war im Ordner nicht vorhanden und wurde als fehlend gemeldet. Das belegt, dass der Reader außerhalb der Fixtures echte WID-Dateien lesen kann; es belegt **nicht** 14.60-Kompatibilität.
+`WID_Shotgun_Standard_Athena_Ventex.uasset` (5,483 bytes, modern UE 5 asset) was read with the reader: class `FortWeaponRangedItemDefinition`, display name "Ventex Pump Shotgun", `Rarity=EFortRarity::Transcendent`, `AmmoData=AthenaAmmoDataShells`, `WeaponStatHandle` → `AthenaRangedWeapons` / `Shotgun_Standard_Athena_VR_Ore_T03`; the DataTable was not present in the folder and was reported as missing. This proves the reader can read real WID files outside the fixtures; it does **not** prove 14.60 compatibility.
 
 ---
 
-## 4. Ändern und Ersetzen
+## 4. Editing and replacing
 
-### 4.1 Weg A (Hauptweg): UAssetGUI-edited assets
+### 4.1 Path A (primary path): UAssetGUI-edited assets
 
-Dieser Weg ist in der UI als **Modus A** vorausgewählt und in der CLI über `--edited-wid` / `--edited-table` verfügbar. Er ist für Nutzer gedacht, die Waffen-Assets bereits in **UAssetGUI** bearbeiten.
+This path is preselected in the UI as **mode A** and available in the CLI via `--edited-wid` / `--edited-table`. It is intended for users who already edit weapon assets in **UAssetGUI**.
 
-**Wer macht was:**
+**Who does what:**
 
-| Schritt | UAssetGUI (Nutzer, extern) | OFMT |
+| Step | UAssetGUI (user, external) | OFMT |
 |---|---|---|
-| 1. Original-Assets besorgen | — | Scan des lokalen Export-Ordners mit `WID_*.uasset` + `AthenaRangedWeapons.uasset` (+ `.uexp`); Zielwaffe und verknüpfte Zeile werden erkannt. Export selbst (z. B. FModel/retoc) macht der Nutzer außerhalb von OFMT. |
-| 2. Asset bearbeiten | WID (`WID_*.uasset`) und/oder Stat-Tabelle (`AthenaRangedWeapons.uasset`) in UAssetGUI öffnen, Werte ändern. | — |
-| 3. Gültiges Asset speichern | In UAssetGUI als **eigene Kopie** speichern: `.uasset` und – falls Split – die zugehörige `.uexp` im selben Ordner. Originale nicht überschreiben. | — |
-| 4. Dateien auswählen | — | UI: „CHOOSE EDITED WID (.uasset)“ und/oder „CHOOSE EDITED DATATABLE (.uasset)“. CLI: `--edited-wid <datei>` und/oder `--edited-table <datei>`. |
-| 5. Validierung | — | WID muss eine Waffen-Item-Definition sein; DataTable muss die Ziel-Zeile (`RowName`) enthalten; Datei darf nicht das Original selbst oder inhaltsgleich sein; `.uexp` wird automatisch mitgelesen. Fehler nennen Grund und „Nothing was written“. |
-| 6. Diff alt → neu | — | Vor dem Schreiben: alle geänderten WID-Eigenschaften und/oder alle geänderten Properties der Ziel-Zeile **und aller anderen DataTable-Zeilen** (geändert, hinzugefügt, entfernt; Rohwert + lesbarer Wert), Datei-Hash-Zeile für WID/DataTable, Klasse, Export-Hinweise. |
-| 7. Backup | — | Kopie der Originale (WID und/oder DataTable inkl. Companion-Dateien) unter `Backup/FortniteGame/Content/...`; Kopie der bearbeiteten Quelldateien unter `Backup/UAssetGUI/Weapon/` bzw. `Backup/UAssetGUI/DataTable/`. |
-| 8. Gültiges Asset schreiben | — | Interne Exportnamen werden bei Bedarf auf den Zielnamen umbenannt (WID → Ziel-ID; DataTable → Tabellenname aus `WeaponStatHandle`). Schreiben nur nach `Staging/FortniteGame/Content/...` als Split `.uasset` + `.uexp`. |
-| 9. Roundtrip prüfen | — | Staging-Dateien werden neu geöffnet: Exportname und Klasse müssen passen; WID-Properties bzw. **alle DataTable-Zeilen** werden über einen rekursiven Snapshot (Structs, Arrays, Maps, Text, Referenzen, Skalare) mit den bearbeiteten Quelldateien verglichen; Zeilenzahl und Ziel-Zeile müssen stimmen. |
-| 10. Paket bauen & deployen | UAssetGUI paketiert **nicht**. | Klassisches `*_P.pak` oder IoStore (`retoc`), Verifikation mit `PakReader`/`repak` bzw. `retoc info/list`; Deployment kopiert nur neue Dateien in den Paks-Ordner. |
+| 1. Obtain original assets | — | Scan of the local export folder with `WID_*.uasset` + `AthenaRangedWeapons.uasset` (+ `.uexp`); target weapon and linked row are recognized. Export itself (e.g. FModel/retoc) is done by the user outside OFMT. |
+| 2. Edit asset | Open the WID (`WID_*.uasset`) and/or stat table (`AthenaRangedWeapons.uasset`) in UAssetGUI and change values. | — |
+| 3. Save a valid asset | Save in UAssetGUI as a **separate copy**: `.uasset` and – for split exports – the matching `.uexp` in the same folder. Do not overwrite originals. | — |
+| 4. Select files | — | UI: "CHOOSE EDITED WID (.uasset)" and/or "CHOOSE EDITED DATATABLE (.uasset)". CLI: `--edited-wid <file>` and/or `--edited-table <file>`. |
+| 5. Validation | — | WID must be a weapon item definition; DataTable must contain the target row (`RowName`); file must not be the original itself or have identical content; `.uexp` is read automatically. Errors state the reason and "Nothing was written". |
+| 6. Diff old → new | — | Before writing: all changed WID properties and/or all changed properties of the target row **and all other DataTable rows** (changed, added, removed; raw value + readable value), file hash line for WID/DataTable, class, export notes. |
+| 7. Backup | — | Copy of originals (WID and/or DataTable including companion files) under `Backup/FortniteGame/Content/...`; copy of edited source files under `Backup/UAssetGUI/Weapon/` or `Backup/UAssetGUI/DataTable/`. |
+| 8. Write valid asset | — | Internal export names are renamed to the target name if needed (WID → target ID; DataTable → table name from `WeaponStatHandle`). Write only to `Staging/FortniteGame/Content/...` as split `.uasset` + `.uexp`. |
+| 9. Verify roundtrip | — | Staging files are reopened: export name and class must match; WID properties or **all DataTable rows** are compared with the edited source files via a recursive snapshot (structs, arrays, maps, text, references, scalars); row count and target row must match. |
+| 10. Build package & deploy | UAssetGUI does **not** package. | Classic `*_P.pak` or IoStore (`retoc`), verification with `PakReader`/`repak` or `retoc info/list`; deployment copies only new files into the paks folder. |
 
-**Wichtig:**
+**Important:**
 
-- Bearbeitete WID und bearbeitete DataTable können **einzeln oder zusammen** eingesetzt werden. Nur Tabelle: Staging/Pak enthalten nur `AthenaRangedWeapons.uasset/.uexp`. Nur WID: Staging/Pak enthalten nur die Ziel-WID (die Stat-Zeile kommt dann aus dem Build des Nutzers).
-- Für eine bearbeitete DataTable muss die **Original-Tabelle mit Ziel-Zeile** im Scan geladen sein (sie liefert Zielpfad, `RowName`, Diff-Basis und Backup). Ohne sie: klare Fehlermeldung, kein Workspace.
-- Wenn die bearbeitete WID auf ein anderes `WeaponStatHandle` zeigt als das Ziel, warnt OFMT; die WID behält ihr eigenes Handle. Ist zusätzlich die DataTable bearbeitet, wurde sie gegen die **ursprüngliche Ziel-Zeile** validiert, gediffed und geprüft (nicht gegen die neue Zeile der WID); auch darauf weist OFMT hin.
-- Die ganze bearbeitete DataTable wird gepackt. Änderungen an anderen Zeilen (z. B. Shotgun) erscheinen deshalb vor dem Schreiben im Diff und werden im Roundtrip für alle Zeilen geprüft.
-- Wenn die bearbeitete WID oder Tabelle nicht als `.uexp`-Begleiter vorliegt, obwohl sie ein Split-Export ist, meldet OFMT den Parse-Fehler mit dem Hinweis, die passende `.uexp` daneben zu legen.
-- Builder, CLI-Vorschau und App nutzen dieselbe Validierungs- und Diff-Logik (`WeaponEditedAssetInspector`); Pfad-, Original-, Inhaltsgleichheits- und Zeilenprüfungen liefern dadurch überall dieselben Regeln und Meldungen.
-- **Asset-Hash:** Für Identitäts- und Unverändert-Prüfungen wird bei Split-Exporten nicht nur die `.uasset`-Hülle gehasht, sondern `.uasset` + vorhandene `.uexp` (sowie `.ubulk`/`.uptnl`). Grund: Bei UE4-Split-Exporten kann die `.uasset`-Hülle identisch sein, während alle geänderten Werte in der `.uexp` stehen. Ein reiner Header-Vergleich würde Änderungen fälschlich als „identisch“ ablehnen oder übersehen.
-- Der Diff zeigt alle ausgelesenen Eigenschaften der WID und alle DataTable-Zeilen. Komplexe WID-Properties (Structs, Arrays, Texte, Referenzen) werden im Diff über die vom Reader erzeugte Zusammenfassung dargestellt; Änderungen darin erscheinen ggf. nur als Datei-Hash-Zeile (`AssetFile`). Die vollständige Struktur wird im Roundtrip per rekursivem Snapshot und über die Pak-Prüfung abgesichert, nicht Property-für-Property erklärt.
+- Edited WID and edited DataTable can be used **individually or together**. Table only: staging/pak contain only `AthenaRangedWeapons.uasset/.uexp`. WID only: staging/pak contain only the target WID (the stat row then comes from the user's build).
+- For an edited DataTable, the **original table with the target row** must be loaded in the scan (it provides target path, `RowName`, diff base and backup). Without it: clear error message, no workspace.
+- If the edited WID points to a different `WeaponStatHandle` than the target, OFMT warns; the WID keeps its own handle. If the DataTable is also edited, it was validated, diffed and verified against the **original target row** (not against the WID's new row); OFMT points this out as well.
+- The whole edited DataTable is packaged. Changes to other rows (e.g. Shotgun) therefore appear in the diff before writing and are verified for all rows in the roundtrip.
+- If the edited WID or table is not present as a `.uexp` companion although it is a split export, OFMT reports the parse error with a hint to place the matching `.uexp` next to it.
+- Builder, CLI preview and app use the same validation and diff logic (`WeaponEditedAssetInspector`); path, original, content equality and row checks therefore produce the same rules and messages everywhere.
+- **Asset hash:** For identity and unchanged checks with split exports, not only the `.uasset` shell is hashed, but `.uasset` + existing `.uexp` (as well as `.ubulk`/`.uptnl`). Reason: with UE4 split exports, the `.uasset` shell can be identical while all changed values live in the `.uexp`. A pure header comparison would wrongly reject changes as "identical" or miss them.
+- The diff shows all read properties of the WID and all DataTable rows. Complex WID properties (structs, arrays, texts, references) are shown in the diff through the summary produced by the reader; changes inside them may appear only as a file hash line (`AssetFile`). The full structure is secured in the roundtrip via recursive snapshot and through pak verification, not explained property by property.
 
-**CLI-Beispiele:**
+**CLI examples:**
 
 ```text
-ofmt.exe weapons build "<OriginalExportOrdner>" --weapon WID_Assault_Auto_Athena_R_Ore_T03 ^
+ofmt.exe weapons build "<OriginalExportFolder>" --weapon WID_Assault_Auto_Athena_R_Ore_T03 ^
   --edited-wid "<UAssetGUI>\WID_Assault_Auto_Athena_R_Ore_T03.uasset" ^
   --edited-table "<UAssetGUI>\AthenaRangedWeapons.uasset" ^
-  --name MyGuiMod --out "<Workspace>" --paks "<PaksOrdner>"
+  --name MyGuiMod --out "<Workspace>" --paks "<PaksFolder>"
 
-ofmt.exe weapons build "<OriginalExportOrdner>" --weapon <zielId> ^
+ofmt.exe weapons build "<OriginalExportFolder>" --weapon <targetId> ^
   --edited-table "<UAssetGUI>\AthenaRangedWeapons.uasset" --name MyStats --out "<Workspace>"
 ```
 
-Die CLI gibt den Diff **vor** dem Schreiben aus („Diff (old → new, preview before writing)“), baut danach, verifiziert und deployt optional mit `--paks`.
+The CLI prints the diff **before** writing ("Diff (old → new, preview before writing)"), then builds, verifies and optionally deploys with `--paks`.
 
-**Grenzen des UAssetGUI-Wegs:**
+**Limits of the UAssetGUI path:**
 
-- OFMT ruft UAssetGUI nicht automatisch auf und ändert keine `.uasset`-Datei in einem UAssetGUI-Format jenseits der Standard-UAssetAPI-Dateien; der Nutzer bearbeitet und speichert in UAssetGUI selbst.
-- Kein Batch-Import und kein automatisches Bearbeiten von UAssetGUI-JSON-Exporten; pro Build wird eine Zielwaffe mit optional einer WID- und einer DataTable-Datei verarbeitet.
-- Komplexe Eigenschaften (Referenzen, Structs, Arrays, Texte) werden im Diff über die Reader-Zusammenfassung bzw. Datei-Hash sichtbar; gezieltes Editieren im UAssetGUI-Weg ist Sache von UAssetGUI. Die Roundtrip-Prüfung vergleicht die vollständigen Property-Snapshots.
-- Die bearbeitete DataTable muss die Ziel-Zeile enthalten; eine ganz andere Tabelle mit anderem `RowStruct` wird nicht umgebaut.
-- 14.60-Kompatibilität der Dateien bleibt ungetestet, bis ein echter 14.60-Build und echte Assets vorliegen.
+- OFMT does not launch UAssetGUI automatically and does not change any `.uasset` into a UAssetGUI format beyond standard UAssetAPI files; the user edits and saves in UAssetGUI themselves.
+- No batch import and no automatic editing of UAssetGUI JSON exports; each build processes one target weapon with optionally one WID and one DataTable file.
+- Complex properties (references, structs, arrays, texts) are visible in the diff through the reader summary or file hash; targeted editing in the UAssetGUI path is UAssetGUI's job. Roundtrip verification compares the complete property snapshots.
+- The edited DataTable must contain the target row; a completely different table with a different `RowStruct` is not rebuilt.
+- 14.60 compatibility of the files remains untested until a real 14.60 build and real assets are available.
 
-### 4.2 Weg B: Eigenschaften direkt in OFMT ändern
+### 4.2 Path B: edit properties directly in OFMT
 
-Bearbeitbar sind skalare Eigenschaften der WID und der verknüpften Stat-Zeile:
+Editable are scalar properties of the WID and the linked stat row:
 
-- `Float`: z. B. `DmgPB`, `DmgMid`, `DmgLong`, `FiringRate`, `ReloadTime`, `Spread`, `HitNotifyDuration`
-- `Int`: z. B. `ClipSize`, `MaxSpareAmmo`, `MinLevel`, `MaxLevel`, `BulletsPerCartridge`
-- `Bool`: z. B. `bIsDroppable`
-- `Enum`: `Rarity` (`EFortRarity`) und `Tier` (`EFortItemTier`)
+- `Float`: e.g. `DmgPB`, `DmgMid`, `DmgLong`, `FiringRate`, `ReloadTime`, `Spread`, `HitNotifyDuration`
+- `Int`: e.g. `ClipSize`, `MaxSpareAmmo`, `MinLevel`, `MaxLevel`, `BulletsPerCartridge`
+- `Bool`: e.g. `bIsDroppable`
+- `Enum`: `Rarity` (`EFortRarity`) and `Tier` (`EFortItemTier`)
 
-Nicht bearbeitbar: Referenzen, Texte, Namen, Structs, Arrays (z. B. `WeaponStatHandle`, `DisplayName`, `AmmoData`, `WeaponActorClass`).
+Not editable: references, texts, names, structs, arrays (e.g. `WeaponStatHandle`, `DisplayName`, `AmmoData`, `WeaponActorClass`).
 
-Prüfungen vor dem Schreiben:
+Checks before writing:
 
-- Eigenschaft existiert und ist bearbeitbar,
-- Zahlenwerte sind endlich und liegen im erlaubten Bereich (z. B. Schaden 0–100.000, Feuerrate 0–1.000, Magazin 0–100.000, Nachladezeit 0–600 s),
-- Enum-Werte werden normalisiert (`Mythic` → `EFortRarity::Mythic`); unbekannte Werte werden abgewiesen,
-- unveränderte Werte werden abgewiesen,
-- doppelte Änderungen derselben Eigenschaft werden abgewiesen.
+- property exists and is editable,
+- numeric values are finite and within the allowed range (e.g. damage 0–100,000, fire rate 0–1,000, magazine 0–100,000, reload time 0–600 s),
+- enum values are normalized (`Mythic` → `EFortRarity::Mythic`); unknown values are rejected,
+- unchanged values are rejected,
+- duplicate changes to the same property are rejected.
 
-Ablauf beim Bauen:
+Build procedure:
 
-1. Diff alt → neu wird in UI/CLI angezeigt.
-2. Änderungen werden gegen die aktuellen Werte neu validiert.
-3. Backup der geänderten Originale (`.uasset` plus vorhandene `.uexp/.ubulk/.uptnl`) unter `Backup/FortniteGame/Content/...`.
-4. Schreiben nur in `Staging/FortniteGame/Content/...`, immer als Split-Export `.uasset` + `.uexp` (UAssetAPI `UseSeparateBulkDataFiles = true`).
-5. Roundtrip-Prüfung: Staging-Dateien werden neu mit UAssetAPI geöffnet; jede geänderte Eigenschaft muss den neuen Wert haben, Exportname und Zeile müssen stimmen.
-6. Paket bauen und verifizieren.
-7. Bundle-Hash (`.uasset` + `.uexp`/Companions) aller Originale erneut prüfen; bei Abweichung Abbruch.
+1. Old → new diff is shown in UI/CLI.
+2. Changes are revalidated against current values.
+3. Backup of changed originals (`.uasset` plus existing `.uexp/.ubulk/.uptnl`) under `Backup/FortniteGame/Content/...`.
+4. Write only to `Staging/FortniteGame/Content/...`, always as split export `.uasset` + `.uexp` (UAssetAPI `UseSeparateBulkDataFiles = true`).
+5. Roundtrip check: staging files are reopened with UAssetAPI; every changed property must have the new value, export name and row must match.
+6. Build and verify package.
+7. Check bundle hash (`.uasset` + `.uexp`/companions) of all originals again; abort on deviation.
 
-### 4.3 Weg C: Anderes vorhandenes Waffen-Asset einsetzen
+### 4.3 Path C: insert another existing weapon asset
 
-- Quelle ist eine andere gescannte WID oder direkt ein WID-`.uasset`-Pfad.
-- Die Quelle wird mit demselben Reader validiert (muss eine Waffen-Item-Definition sein).
-- Der Haupt-Export der Quelle wird auf den Paketnamen der Zielwaffe umbenannt (z. B. `WID_Shotgun_...` → `WID_Assault_...`), damit sie das Zielpaket ersetzt.
-- Die Quelle behält ihre eigenen Eigenschaften und ihren eigenen `WeaponStatHandle`; die verknüpfte Stat-Zeile muss im Ziel-Build existieren. Class-Mismatch (z. B. Melee statt Ranged) erzeugt eine Warnung, weil das Spielverhalten ungeprüft ist.
-- Staging enthält nur das Zielpaket (`.uasset/.uexp`), nicht die Quelle unter ihrem alten Namen.
-- Backup: Ziel-Original und Quell-Original (Quelle wird nie verändert).
-- Roundtrip-Prüfung: Exportname = Ziel-ID, Klasse = Quellklasse, alle Top-Level-Eigenschaften der Quelle unverändert (rekursiver Snapshot inkl. verschachtelter Structs, Arrays, Maps, Texte und Referenzen).
+- Source is another scanned WID or directly a WID `.uasset` path.
+- The source is validated with the same reader (must be a weapon item definition).
+- The main export of the source is renamed to the target weapon's package name (e.g. `WID_Shotgun_...` → `WID_Assault_...`) so it replaces the target package.
+- The source keeps its own properties and its own `WeaponStatHandle`; the linked stat row must exist in the target build. Class mismatch (e.g. melee instead of ranged) produces a warning because gameplay behavior is untested.
+- Staging contains only the target package (`.uasset/.uexp`), not the source under its old name.
+- Backup: target original and source original (the source is never changed).
+- Roundtrip check: export name = target ID, class = source class, all top-level properties of the source unchanged (recursive snapshot including nested structs, arrays, maps, texts and references).
 
-### 4.4 Weg D: Eigenes `.uasset` einsetzen
+### 4.4 Path D: insert your own `.uasset`
 
-- Datei-Auswahl `.uasset`; Prüfung mit demselben Reader (Nicht-Waffen wie DataTables werden mit klarer Meldung abgewiesen).
-- Identische Datei wie das Ziel, gleicher Inhalt oder das Ziel selbst werden abgewiesen.
-- Danach wie Weg C: Export umbenennen, Split-Staging, Verifikation, Backup, Diff.
-- Die eigene WID behält ihren `WeaponStatHandle`; zeigt sie auf eine Zeile, die im Ziel-Build nicht existiert, lädt die Waffe ggf. ohne Stats (nicht im Spiel getestet).
+- File picker `.uasset`; validation with the same reader (non-weapons such as DataTables are rejected with a clear message).
+- A file identical to the target, with the same content, or the target itself is rejected.
+- Then same as path C: rename export, split staging, verification, backup, diff.
+- Your own WID keeps its `WeaponStatHandle`; if it points to a row that does not exist in the target build, the weapon may load without stats (not tested in game).
 
-### 4.5 Diff und Manifest
+### 4.5 Diff and manifest
 
-Jeder Build schreibt:
+Every build writes:
 
-- `changes.diff.txt`: alt → neu je Änderung mit Rolle, Rohwert und lesbarem Wert,
-- `manifest.json` (`schema: ofmt.weapon-mod/1`): Ziel, Modus, Quelle (`source` bei Ersetzen), `editedAssets` (`weapon`/`dataTable` mit Pfad und Bundle-SHA-256 im UAssetGUI-Modus), Änderungen, Backups mit SHA-256, Staging-Dateien, Ausgabedateien mit SHA-256, Verifikationszeilen, Warnungen, verwendete externe Werkzeuge, Workspace-/Output-Pfade.
+- `changes.diff.txt`: old → new per change with role, raw value and readable value,
+- `manifest.json` (`schema: ofmt.weapon-mod/1`): target, mode, source (`source` when replacing), `editedAssets` (`weapon`/`dataTable` with path and bundle SHA-256 in UAssetGUI mode), changes, backups with SHA-256, staging files, output files with SHA-256, verification lines, warnings, external tools used, workspace/output paths.
 
 ---
 
-## 5. Mod-Pakete
+## 5. Mod packages
 
-### 5.1 Klassisches `.pak`
+### 5.1 Classic `.pak`
 
-- Dateiname: `<ModName>_P.pak`; `_P` wird nur einmal angehängt (`My Mod _P` → `My_Mod_P.pak`, Sonderzeichen → `_`).
-- Version `V8B` (UE 4.26/klassisch), Kompression Zlib, Mount-Punkt `../../../`.
-- Interne Pfade: `FortniteGame/Content/...`, z. B. `FortniteGame/Content/Athena/Items/Weapons/WID_...uasset` und `.uexp`.
-- Bau mit eingebautem `PakBuilder`/`PakWriter` (repak-Bindung in UAssetAPI).
-- Verifikation: eingebauter `PakReader` liest Version, Mount-Punkt, Eintragsliste und vergleicht alle Dateien byteweise. Wenn `repak` installiert ist, zusätzlich `repak info` und `repak list`.
-- Keine Verschlüsselung, keine Signierung (`.sig`).
-- Veröffentlicht im Output-Ordner des Workspaces; Deployment kopiert die Datei in den gewählten Paks-Ordner.
+- File name: `<ModName>_P.pak`; `_P` is appended only once (`My Mod _P` → `My_Mod_P.pak`, special characters → `_`).
+- Version `V8B` (UE 4.26/classic), Zlib compression, mount point `../../../`.
+- Internal paths: `FortniteGame/Content/...`, e.g. `FortniteGame/Content/Athena/Items/Weapons/WID_...uasset` and `.uexp`.
+- Built with the built-in `PakBuilder`/`PakWriter` (repak binding in UAssetAPI).
+- Verification: built-in `PakReader` reads version, mount point, entry list and compares all files byte by byte. If `repak` is installed, also `repak info` and `repak list`.
+- No encryption, no signing (`.sig`).
+- Published in the workspace output folder; deployment copies the file into the selected paks folder.
 
 ### 5.2 IoStore (retoc)
 
-- Voraussetzung: `retoc` ist installiert (auf diesem Rechner `retoc 0.1.5` unter `%USERPROFILE%\.cargo\bin\retoc.exe`). Fehlt `retoc`, bricht der IoStore-Build mit klarer Meldung ab; klassischer Pak-Weg bleibt verfügbar.
-- Staging ist immer gesplittet (`.uasset` + `.uexp`) und liegt unter `Staging/FortniteGame/Content/...`, damit `retoc` den Paketpfad aus der Ordnerstruktur ableiten kann.
-- Befehl: `retoc to-zen --version UE4_26 <Staging> <Output>/<ModName>_P.utoc`.
-- Ergebnis: `<ModName>_P.utoc`, `<ModName>_P.ucas` und eine kleine `<ModName>_P.pak` (Container-Metadaten von retoc). Alle drei Dateien gehören zum Deployment.
-- Verifikation: `retoc to-zen` Exit-Code 0, nichtleere Dateien, `retoc info` (Version, Mount `../../../`, Packages/Chunks) und `retoc list` müssen erfolgreich sein.
-- **Grenzen:** Das IoStore-Paket wurde nur mit synthetischen UE-4.26-Fixtures (auch UAssetGUI-edited Split-Fixtures) gebaut und mit `retoc info/list` gelesen. Ein Laden in einem echten Fortnite-14.60-Build ist **nicht getestet**. Der IoStore-Weg enthält keine Schlüssel/Signaturen und keine Anpassung an Verschlüsselung; er funktioniert nur, wenn der Build unverschlüsselte Mods aus dem Paks-Ordner lädt.
+- Requirement: `retoc` is installed (on this machine `retoc 0.1.5` under `%USERPROFILE%\.cargo\bin\retoc.exe`). If `retoc` is missing, the IoStore build aborts with a clear message; the classic pak path remains available.
+- Staging is always split (`.uasset` + `.uexp`) and lies under `Staging/FortniteGame/Content/...` so `retoc` can derive the package path from the folder structure.
+- Command: `retoc to-zen --version UE4_26 <Staging> <Output>/<ModName>_P.utoc`.
+- Result: `<ModName>_P.utoc`, `<ModName>_P.ucas` and a small `<ModName>_P.pak` (container metadata from retoc). All three files belong to the deployment.
+- Verification: `retoc to-zen` exit code 0, non-empty files, `retoc info` (version, mount `../../../`, packages/chunks) and `retoc list` must succeed.
+- **Limits:** the IoStore package was built only with synthetic UE 4.26 fixtures (including UAssetGUI-edited split fixtures) and read with `retoc info/list`. Loading it in a real Fortnite 14.60 build is **not tested**. The IoStore path contains no keys/signatures and no encryption handling; it works only if the build loads unencrypted mods from the paks folder.
 
-### 5.3 Chunk-IDs und Hub-Configs (nur Referenz)
+### 5.3 Chunk IDs and Hub configs (reference only)
 
-- Die Hub-Configs steuern Unreal-Editors Koch- und Staging-Pipeline: `bUseIoStore=True`, `bGenerateChunks=True`, `bForceOneChunkPerFile=True/False`, `DefaultChunkID=300`, `ChunkId=300` in `PrimaryAssetTypesToScan`, `bShouldAcquireMissingChunksOnLoad=True`. Die `300` ist dort ein Platzhalter, der laut Hub für eigene Chunk-Pakete ersetzt wird (oder im Asset Manager).
-- OFMT verwendet **keine Chunk-IDs**:
-  - Klassisches Pak: eine einzelne `*_P.pak` mit flachen Einträgen unter `FortniteGame/Content/...`; keine `pakchunkN`-Aufteilung, kein Chunk-Manifest.
-  - IoStore: `retoc to-zen` packt alle Staging-Dateien in einen `.utoc/.ucas`-Container; auch hier werden keine Chunk-Nummern aus `.ini`-Dateien übernommen.
-- Deshalb werden `DefaultEngine.ini`, `DefaultGame.ini`, `DefaultInstallBundle.ini`, `WindowsEngine.ini` und `WindowsGame.ini` **nicht** ins Waffen-Modul übernommen, nicht gelesen und nicht verändert. `ObjectPivotPoint.uasset` und `rail_api64.dll` gehören ebenfalls nur zum Engine-/Koch-Weg aus Abschnitt 2.3.
-- Die Hub-Configs bleiben als Referenz für den späteren Engine-Weg dokumentiert; „300“ wird nur dann ersetzt, wenn der Nutzer tatsächlich mit der Community-Engine kocht/paketiert.
+- The Hub configs control the Unreal editor's cook and staging pipeline: `bUseIoStore=True`, `bGenerateChunks=True`, `bForceOneChunkPerFile=True/False`, `DefaultChunkID=300`, `ChunkId=300` in `PrimaryAssetTypesToScan`, `bShouldAcquireMissingChunksOnLoad=True`. There, `300` is a placeholder that the Hub says to replace for your own chunk paks (or in the Asset Manager).
+- OFMT uses **no chunk IDs**:
+  - Classic pak: a single `*_P.pak` with flat entries under `FortniteGame/Content/...`; no `pakchunkN` split, no chunk manifest.
+  - IoStore: `retoc to-zen` packs all staging files into one `.utoc/.ucas` container; no chunk numbers from `.ini` files are adopted here either.
+- Therefore `DefaultEngine.ini`, `DefaultGame.ini`, `DefaultInstallBundle.ini`, `WindowsEngine.ini` and `WindowsGame.ini` are **not** adopted into the weapon module, not read and not changed. `ObjectPivotPoint.uasset` and `rail_api64.dll` also belong only to the engine/cook path from section 2.3.
+- The Hub configs remain documented as reference for the later engine path; "300" is replaced only when the user actually cooks/packages with the community engine.
 
-### 5.4 Ablage im Build
+### 5.4 Placement in the build
 
-- `weapons build ... --paks <PaksFolder>` bzw. UI „DEPLOY NEW *_P FILES“ kopiert die Paketdateien in den angegebenen Paks-Ordner (typisch `FortniteGame\Content\Paks`; `weapons inspect` zeigt/ermittelt den Pfad, `--build-folder` liefert Container-Hinweise).
-- Deployment verweigert vorhandene Zieldateien (Original oder früherer Mod), kopiert über temporäre Dateien, prüft SHA-256 und entfernt bei Fehlern nur die in diesem Aufruf neu angelegten Dateien. Vorhandene Build-Dateien werden nie geändert oder gelöscht.
-- Das Tool startet das Spiel nicht und prüft nicht, ob der Build das Paket akzeptiert; das muss der Nutzer in einem lokalen Test-Build tun.
+- `weapons build ... --paks <PaksFolder>` or the UI "DEPLOY NEW *_P FILES" copies the package files into the specified paks folder (typically `FortniteGame\Content\Paks`; `weapons inspect` shows/determines the path, `--build-folder` provides container hints).
+- Deployment refuses existing target files (original or earlier mod), copies via temporary files, checks SHA-256 and on errors removes only the files newly created in this call. Existing build files are never changed or deleted.
+- The tool does not start the game and does not verify whether the build accepts the package; the user must do that in a local test build.
 
 ---
 
-## 6. Bedienung
+## 6. Operation
 
 ### 6.1 UI
 
-- Oben in der Toolbar: Schalter **WEAPONS** (blendet das Phase-3-Workspace aus und das Weapon-Overlay ein; Phase 3 bleibt unverändert und erreichbar).
-- Links: „SCAN FOLDER“ / „SCAN FILE“ (`.uasset`), Container-/Versionsinfo, Hinweise, Suche, Seltenheits-/Munitionsfilter, „Only weapons with linked stat table“, Waffenliste.
-- Mitte: Detailkopf (Name, ID, Datei, Klasse, Kennzahlen, Stat-Tabelle/Zeile, Warnungen) und Eigenschaftsliste mit Suche und Rollenfilter (Rohwert + lesbarer Wert + EDIT/READ).
-- Rechts:
-  - **Modus A (Standard) „UAssetGUI-edited assets (recommended)“**: Erklärung, „CHOOSE EDITED WID (.uasset)“, „CHOOSE EDITED DATATABLE (.uasset)“, Statusmeldungen; Diff-Vorschau vor dem Schreiben.
-  - Modus B „Edit properties in OFMT“: Eigenschaft wählen, Wert eingeben, „ADD CHANGE“; Diff-Vorschau.
-  - Modus C „Replace with existing weapon“: andere gescannte Waffe wählen; Diff-Vorschau.
-  - Modus D „Insert custom .uasset“: eigene `.uasset` wählen und prüfen lassen; Diff-Vorschau.
-  - „BUILD & DEPLOY“: Mod-Name, Workspace, Container (Classic/IoStore), optional Build-Ordner, Paks-Ordner, „BUILD MOD PACKAGE“, „DEPLOY NEW *_P FILES“; Ergebnis mit Pfaden, Verifikation, Warnungen, Deployment und Aktivitätsprotokoll.
-- Hinweis: Das Overlay wurde in diesem Lauf nur gebaut (XAML/x:Bind kompiliert), **nicht** per UI-Automation angeklickt oder visuell geprüft. Die Kernlogik dahinter ist durch Tests und CLI-Läufe abgedeckt.
+- At the top of the toolbar: switch **WEAPONS** (hides the Phase 3 workspace and shows the weapon overlay; Phase 3 remains unchanged and reachable).
+- Left: "SCAN FOLDER" / "SCAN FILE" (`.uasset`), container/version info, hints, search, rarity/ammo filters, "Only weapons with linked stat table", weapon list.
+- Center: detail header (name, ID, file, class, key figures, stat table/row, warnings) and property list with search and role filter (raw value + readable value + EDIT/READ).
+- Right:
+  - **Mode A (default) "UAssetGUI-edited assets (recommended)"**: explanation, "CHOOSE EDITED WID (.uasset)", "CHOOSE EDITED DATATABLE (.uasset)", status messages; diff preview before writing.
+  - Mode B "Edit properties in OFMT": select property, enter value, "ADD CHANGE"; diff preview.
+  - Mode C "Replace with existing weapon": choose another scanned weapon; diff preview.
+  - Mode D "Insert custom .uasset": choose and validate your own `.uasset`; diff preview.
+  - "BUILD & DEPLOY": mod name, workspace, container (Classic/IoStore), optional build folder, paks folder, "BUILD MOD PACKAGE", "DEPLOY NEW *_P FILES"; result with paths, verification, warnings, deployment and activity log.
+- Note: the overlay was only built in this run (XAML/x:Bind compiled), **not** clicked through UI automation or visually checked. The core logic behind it is covered by tests and CLI runs.
 
 ### 6.2 CLI
 
 ```text
-ofmt.exe weapons inspect <buildOderPaksOrdner>
-ofmt.exe weapons scan <ordnerOderDatei> [--detail <weaponId>] [--json <datei>]
-ofmt.exe weapons build <quelle> --weapon <zielId> --edited-wid <bearbeiteteWid.uasset> [--edited-table <bearbeiteteTabelle.uasset>] --name MyGuiMod --out <workspace> [--container classic|iostore] [--build-folder <pfad>] [--paks <PaksFolder>]
-ofmt.exe weapons build <quelle> --weapon <zielId> --set Stats.DmgMid=99.5 --set Weapon.Rarity=Legendary --name MyMod --out <workspace>
-ofmt.exe weapons build <quelle> --weapon <zielId> --replace-weapon <andereIdOderPfad> --name Swap --out <workspace>
-ofmt.exe weapons build <quelle> --weapon <zielId> --replace-custom <eigeneWid.uasset> --name Custom --out <workspace>
+ofmt.exe weapons inspect <buildOrPaksFolder>
+ofmt.exe weapons scan <folderOrFile> [--detail <weaponId>] [--json <file>]
+ofmt.exe weapons build <source> --weapon <targetId> --edited-wid <editedWid.uasset> [--edited-table <editedTable.uasset>] --name MyGuiMod --out <workspace> [--container classic|iostore] [--build-folder <path>] [--paks <PaksFolder>]
+ofmt.exe weapons build <source> --weapon <targetId> --set Stats.DmgMid=99.5 --set Weapon.Rarity=Legendary --name MyMod --out <workspace>
+ofmt.exe weapons build <source> --weapon <targetId> --replace-weapon <otherIdOrPath> --name Swap --out <workspace>
+ofmt.exe weapons build <source> --weapon <targetId> --replace-custom <customWid.uasset> --name Custom --out <workspace>
 ```
 
-- `--edited-wid` und/oder `--edited-table` sind der UAssetGUI-Weg; beide können kombiniert werden. Sie lassen sich nicht mit `--set`, `--replace-weapon` oder `--replace-custom` mischen.
-- `--set` ohne Rollenpräfix sucht die Eigenschaft (z. B. `DmgMid=99.5`); bei Mehrdeutigkeit `Weapon.X` oder `Stats.X` verwenden.
-- `--paks` deployt direkt nach erfolgreichem Build; ohne `--paks` bleibt das Paket im Workspace. Bei nicht vorhandenem Paks-Ordner bricht erst das Deployment mit klarer Meldung ab; der Build im Workspace bleibt erhalten.
-- `--container` steuert klassisch (`classic`/`pak`) oder IoStore (`iostore`/`zen`). Standard ist klassisch.
-- Exit-Code 0 = Erfolg, 1 = Nutzungsfehler, 2 = Fehler (z. B. Validierung, Parse, retoc, Deploy-Konflikt). Die CLI gibt den Diff vor dem Schreiben aus und nutzt UTF-8 für die Ausgabe.
+- `--edited-wid` and/or `--edited-table` are the UAssetGUI path; both can be combined. They cannot be mixed with `--set`, `--replace-weapon` or `--replace-custom`.
+- `--set` without a role prefix searches for the property (e.g. `DmgMid=99.5`); use `Weapon.X` or `Stats.X` on ambiguity.
+- `--paks` deploys directly after a successful build; without `--paks`, the package stays in the workspace. If the paks folder does not exist, only deployment aborts with a clear message; the build in the workspace is kept.
+- `--container` controls classic (`classic`/`pak`) or IoStore (`iostore`/`zen`). Default is classic.
+- Exit code 0 = success, 1 = usage error, 2 = error (e.g. validation, parse, retoc, deploy conflict). The CLI prints the diff before writing and uses UTF-8 for output.
 
 ---
 
-## 7. Architektur und Dateien
+## 7. Architecture and files
 
-| Komponente | Aufgabe |
+| Component | Purpose |
 |---|---|
-| `src/Ofmt.Weapons/Models` | `WeaponRecord`, `WeaponProperty`, Filter, Changes, Request/Result, Container-Info; `WeaponReplaceMode.UAssetGuiEdited`; `EditedWeaponPath`/`EditedDataTablePath` |
-| `Services/WeaponContainerInspector.cs` | Container-Erkennung (`.uasset/.pak/.utoc/.ucas`), Versionshinweise, Paks-Ordnerauflösung |
-| `Services/WeaponAssetReader.cs` | WID-/DataTable-Scan, `WeaponStatHandle`-Auflösung, Roh-/Anzeigewerte, Stats-Zusammenfassung, direkter DataTable-Zeilenleser (`ReadDataTableRowProperties`), Bundle-SHA-256 (`.uasset` + `.uexp/.ubulk/.uptnl`), optionales Lesen unverschlüsselter klassischer Paks |
-| `Services/UAssetSession.cs` | UAssetAPI-Laden (versioniert; `VER_UE4_26`-Fallback), verständliche Parse-Fehler inkl. `.uexp`-Hinweis, Export-/Zeilenfindung, Importpfad-Auflösung |
-| `Services/WeaponPropertyCatalog.cs` | Labels, Einheiten, Erlaubte Bereiche, Enum-Optionen |
-| `Services/WeaponQuery.cs` | Suche und Filter für Waffenliste |
-| `Services/WeaponModPlanner.cs` | Änderungsvalidierung, Diff-Erzeugung (Bearbeiten, Ersetzen, UAssetGUI-edited WID/DataTable) |
-| `Services/WeaponModBuilder.cs` | Validierung vor jedem Schreiben, Backup (inkl. `Backup/UAssetGUI/Weapon` und `Backup/UAssetGUI/DataTable`), Split-Staging mit Export-Umbenennung, Roundtrip-Prüfung, Manifest, Diff-Datei, Bundle-Hash-Prüfung der Originale |
-| `Services/PakPackService.cs` | klassisches `_P.pak` bauen und verifizieren, optionale `repak`-Prüfung |
-| `Services/IoStorePackService.cs` | `retoc to-zen` mit `UE4_26`, `retoc info/list`-Prüfung |
-| `Services/WeaponDeploymentService.cs` | neues Kopieren in Paks-Ordner, Überschreibschutz, Rollback eigener Dateien |
-| `Services/ExternalToolLocator.cs` | `repak`/`retoc` suchen und Befehle mit Timeout ausführen |
-| `src/Ofmt.Cli/WeaponCommands.cs` | `weapons inspect|scan|build`, `--edited-wid`, `--edited-table`, Diff-Vorschau vor dem Schreiben |
-| `src/Ofmt.App/ViewModels/WeaponModdingViewModel.cs` | Overlay-Zustand, Modus A (UAssetGUI, Standard) bis D, Prüfung der bearbeiteten Dateien, Diff-Vorschau, Build/Deploy |
-| `src/Ofmt.App/ViewModels/WeaponItemRow.cs`, `WeaponPropertyRow.cs` | UI-Zeilen |
-| `src/Ofmt.App/MainWindow.xaml`, `MainWindow.xaml.cs` | Phase-3-Ansicht unverändert; `WEAPONS`-Schalter, Overlay `WeaponOverlay`, Picker für bearbeitete WID/DataTable |
-| `tools/Ofmt.WeaponFixtureGenerator` | erzeugt synthetische UE-4.26-WID + DataTable (Single/Split), Custom-WID und UAssetGUI-edited Fixtures (`generate <out> [--split] [--uassetgui-edits]`) |
+| `src/Ofmt.Weapons/Models` | `WeaponRecord`, `WeaponProperty`, filters, changes, request/result, container info; `WeaponReplaceMode.UAssetGuiEdited`; `EditedWeaponPath`/`EditedDataTablePath` |
+| `Services/WeaponContainerInspector.cs` | Container detection (`.uasset/.pak/.utoc/.ucas`), version hints, paks folder resolution |
+| `Services/WeaponAssetReader.cs` | WID/DataTable scan, `WeaponStatHandle` resolution, raw/display values, stats summary, direct DataTable row reader (`ReadDataTableRowProperties`), bundle SHA-256 (`.uasset` + `.uexp/.ubulk/.uptnl`), optional reading of unencrypted classic paks |
+| `Services/UAssetSession.cs` | UAssetAPI loading (versioned; `VER_UE4_26` fallback), understandable parse errors including `.uexp` hint, export/row lookup, import path resolution |
+| `Services/WeaponPropertyCatalog.cs` | Labels, units, allowed ranges, enum options |
+| `Services/WeaponQuery.cs` | Search and filters for the weapon list |
+| `Services/WeaponModPlanner.cs` | Change validation, diff generation (editing, replacing, UAssetGUI-edited WID/DataTable) |
+| `Services/WeaponModBuilder.cs` | Validation before every write, backup (including `Backup/UAssetGUI/Weapon` and `Backup/UAssetGUI/DataTable`), split staging with export renaming, roundtrip check, manifest, diff file, bundle hash check of originals |
+| `Services/PakPackService.cs` | Build and verify classic `_P.pak`, optional `repak` check |
+| `Services/IoStorePackService.cs` | `retoc to-zen` with `UE4_26`, `retoc info/list` check |
+| `Services/WeaponDeploymentService.cs` | Copy-new-only into paks folder, overwrite protection, rollback of files created by this call |
+| `Services/ExternalToolLocator.cs` | Locate `repak`/`retoc` and run commands with timeout |
+| `src/Ofmt.Cli/WeaponCommands.cs` | `weapons inspect|scan|build`, `--edited-wid`, `--edited-table`, diff preview before writing |
+| `src/Ofmt.App/ViewModels/WeaponModdingViewModel.cs` | Overlay state, mode A (UAssetGUI, default) to D, validation of edited files, diff preview, build/deploy |
+| `src/Ofmt.App/ViewModels/WeaponItemRow.cs`, `WeaponPropertyRow.cs` | UI rows |
+| `src/Ofmt.App/MainWindow.xaml`, `MainWindow.xaml.cs` | Phase 3 view unchanged; `WEAPONS` switch, overlay `WeaponOverlay`, pickers for edited WID/DataTable |
+| `tools/Ofmt.WeaponFixtureGenerator` | Generates synthetic UE 4.26 WID + DataTable (single/split), custom WID and UAssetGUI-edited fixtures (`generate <out> [--split] [--uassetgui-edits]`) |
 
-Workspace-Aufbau je Build (Standard `%LOCALAPPDATA%\OFMT\weapon_mods` in der UI bzw. `--out` in der CLI):
+Workspace layout per build (default `%LOCALAPPDATA%\OFMT\weapon_mods` in the UI or `--out` in the CLI):
 
 ```text
-<ModName>_<Zeitstempel>/
-  Staging/FortniteGame/Content/...        neu geschriebene .uasset + .uexp
-  Backup/FortniteGame/Content/...          Kopie der Originale
-  Backup/UAssetGUI/Weapon|DataTable/...    Kopie der bearbeiteten Quelldateien (nur Modus A)
-  Backup/Source/...                        Kopie der Ersetzungsquelle (nur Wege C/D)
+<ModName>_<Timestamp>/
+  Staging/FortniteGame/Content/...        newly written .uasset + .uexp
+  Backup/FortniteGame/Content/...         copy of originals
+  Backup/UAssetGUI/Weapon|DataTable/...   copy of edited source files (mode A only)
+  Backup/Source/...                       copy of replacement source (paths C/D only)
   Output/<ModName>_P.pak | .utoc/.ucas/.pak
   manifest.json
   changes.diff.txt
@@ -415,90 +415,90 @@ Workspace-Aufbau je Build (Standard `%LOCALAPPDATA%\OFMT\weapon_mods` in der UI 
 
 ---
 
-## 8. Tests und Nachweise
+## 8. Tests and evidence
 
-### 8.0 Build und Gesamttests
+### 8.0 Build and overall tests
 
-| Prüfung | Ergebnis |
+| Check | Result |
 |---|---|
-| `dotnet build OFMT.slnx -c Release -p:Platform=x64` | 0 Warnungen, 0 Fehler |
-| `dotnet test tests/Ofmt.Tests/Ofmt.Tests.csproj -c Release -p:Platform=x64` | **76 von 76 bestanden**, 0 fehlgeschlagen |
-| Bestehende Tests (Phase 2/3) | 54 von 54 weiterhin bestanden |
-| Neue Waffen-Tests | 22 von 22 bestanden (davon IoStore mit `retoc` vollständig ausgeführt) |
+| `dotnet build OFMT.slnx -c Release -p:Platform=x64` | 0 warnings, 0 errors |
+| `dotnet test tests/Ofmt.Tests/Ofmt.Tests.csproj -c Release -p:Platform=x64` | **76 of 76 passed**, 0 failed |
+| Existing tests (Phase 2/3) | 54 of 54 still pass |
+| New weapon tests | 22 of 22 passed (including IoStore fully executed with `retoc`) |
 
-Für den Solution-Build wurde in `UAssetAPI/UAssetAPI/UAssetAPI.csproj` beim Git-Commit-Target `IgnoreExitCode="true"` ergänzt, damit das nicht vorhandene Git-Repository keine MSB3073-Warnung mehr erzeugt; das Verhalten von UAssetAPI bleibt unverändert.
+For the solution build, `IgnoreExitCode="true"` was added to the Git-commit target in `UAssetAPI/UAssetAPI/UAssetAPI.csproj` so the missing Git repository no longer produces an MSB3073 warning; UAssetAPI behavior remains unchanged.
 
-### 8.1 Neue Tests (`tests/Ofmt.Tests/WeaponModdingTests.cs`)
+### 8.1 New tests (`tests/Ofmt.Tests/WeaponModdingTests.cs`)
 
-22 Tests, alle bestanden. Die 18 Tests aus dem ersten Phase-4-Lauf (Lesen, Anzeigen, Bearbeiten, Ersetzen, Backup, Pak, Deployment, Container, IoStore) bestehen unverändert weiter; hinzugekommen sind:
+22 tests, all passed. The 18 tests from the first Phase 4 run (reading, display, editing, replacing, backup, pak, deployment, container, IoStore) still pass unchanged; added are:
 
-| Test | Prüft |
+| Test | Checks |
 |---|---|
-| `Build_UAssetGuiEdited_ReplacesWidAndDataTable_WithDiffBackupRoundtripAndPakReadback` | Split-Originale + Split-UAssetGUI-Dateien: WID + DataTable gemeinsam; Vorher-Diff (Datei-Hash, Rarity, Tier, DisplayName, MinLevel, HitNotifyDuration, Ziel-Stat-Zeile und geänderte Shotgun-Zeile `Shotgun_Standard_Athena_VR_Ore_T03.DmgMid` 60 → 75); Build-Ergebnis = Plan; 8 Backup-Dateien (Originale + Quellkopien unter `Backup/UAssetGUI/...`); Originale und Quellen bytegleich; Split-Staging; Roundtrip-Scan liest alle neuen Werte; Verifikation (WID und DataTable, alle Zeilen); Shotgun-Wert im Staging und nach dem Rücklesen aus dem Paket geprüft; Warnung (14.60 ungetestet); Pak 4 Einträge, V8B, Mount `../../../` |
-| `Build_UAssetGuiEdited_OnlyDataTableOrOnlyWeapon_StagesOnlyThatAsset` | Nur bearbeitete DataTable: Diff nur Stats inkl. anderer Zeile, Staging/Pak nur `AthenaRangedWeapons.uasset/.uexp`, Backup 2 Dateien, Ziel-Zeile im Staging verifiziert (DmgMid 42.5, ClipSize 35). Nur bearbeitete WID: Diff nur Waffe, Staging nur Ziel-WID, Stat-Tabelle im Staging nicht verlinkt; WID mit abweichendem internem Exportnamen wird auf die Ziel-ID umbenannt und im Staging geprüft |
-| `Build_UAssetGuiEdited_RenamedTableExport_AndSnapshotDetectNestedChanges` | Mischbetrieb: Single-Original + Split-DataTable mit abweichendem Dateinamen und Exportnamen `EditedAthenaRangedWeapons`; Staging-Exportname wird auf `AthenaRangedWeapons` umbenannt und geprüft; beide Zeilen (Ziel und Shotgun) im Staging korrekt. Außerdem: der rekursive Snapshot erkennt Änderungen an verschachtelten Struct-Feldern (`WeaponStatHandle.RowName`), Textfeldern (`DisplayName.CultureInvariantString`) und Array-Elementen |
-| `Build_UAssetGuiEdited_RejectsUnchangedWrongTypeAndMissingRow_WithoutWriting` | 10 Fehlerfälle: keine Datei, Original-WID selbst, inhaltsgleiche WID-Kopie, DataTable als WID, identischer Pfad für WID/Tabelle, Original-Tabelle selbst, inhaltsgleiche Tabellenkopie, Tabelle ohne Ziel-Zeile, WID als DataTable, bearbeitete DataTable ohne geladene Original-Tabelle; jeweils klare Meldung und **kein** Workspace-Ordner |
+| `Build_UAssetGuiEdited_ReplacesWidAndDataTable_WithDiffBackupRoundtripAndPakReadback` | Split originals + split UAssetGUI files: WID + DataTable together; pre-write diff (file hash, rarity, tier, DisplayName, MinLevel, HitNotifyDuration, target stat row and changed shotgun row `Shotgun_Standard_Athena_VR_Ore_T03.DmgMid` 60 → 75); build result = plan; 8 backup files (originals + source copies under `Backup/UAssetGUI/...`); originals and sources byte-identical; split staging; roundtrip scan reads all new values; verification (WID and DataTable, all rows); shotgun value verified in staging and after read-back from pak; warning (14.60 untested); pak 4 entries, V8B, mount `../../../` |
+| `Build_UAssetGuiEdited_OnlyDataTableOrOnlyWeapon_StagesOnlyThatAsset` | Edited DataTable only: diff only stats including other row, staging/pak only `AthenaRangedWeapons.uasset/.uexp`, backup 2 files, target row verified in staging (DmgMid 42.5, ClipSize 35). Edited WID only: diff only weapon, staging only target WID, stat table not linked in staging; WID with a different internal export name is renamed to the target ID and verified in staging |
+| `Build_UAssetGuiEdited_RenamedTableExport_AndSnapshotDetectNestedChanges` | Mixed mode: single original + split DataTable with a different file name and export name `EditedAthenaRangedWeapons`; staging export name is renamed to `AthenaRangedWeapons` and verified; both rows (target and shotgun) correct in staging. Also: the recursive snapshot detects changes to nested struct fields (`WeaponStatHandle.RowName`), text fields (`DisplayName.CultureInvariantString`) and array elements |
+| `Build_UAssetGuiEdited_RejectsUnchangedWrongTypeAndMissingRow_WithoutWriting` | 10 error cases: no file, the original WID itself, content-identical WID copy, DataTable as WID, identical path for WID/table, the original table itself, content-identical table copy, table without target row, WID as DataTable, edited DataTable without a loaded original table; each with a clear message and **no** workspace folder |
 
-Hinweis: Der IoStore-Test kehrt auf Maschinen ohne `retoc` zurück, ohne zu bauen; auf diesem Rechner ist `retoc` vorhanden und der Test lief vollständig durch. Der UAssetGUI-Split-Test deckt den zuvor gefundenen Fehler ab, dass `.uasset`-Hüllen bei Split-Exporten identisch sein können und der Vergleich deshalb `.uexp` einbeziehen muss. Die „UAssetGUI-edited“-Dateien sind mit UAssetAPI erzeugte Fixtures; ein Lauf mit der echten UAssetGUI-Anwendung steht aus.
+Note: the IoStore test returns on machines without `retoc` without building; on this machine `retoc` is present and the test ran in full. The UAssetGUI split test covers the previously found bug where `.uasset` shells can be identical in split exports and the comparison must therefore include `.uexp`. The "UAssetGUI-edited" files are fixtures created with UAssetAPI; a run with the actual UAssetGUI application is still pending.
 
-### 8.2 Manuelle CLI-Läufe (Fixtures)
+### 8.2 Manual CLI runs (fixtures)
 
-- `weapons inspect`, `weapons scan --json/--detail` sowie `weapons build` für Bearbeiten, Ersetzen (bestehend/Custom), IoStore und Deployment wurden ausgeführt.
-- **UAssetGUI-Weg (neu, erneut nach den Audit-Änderungen):** Fixture-Ordner mit `--split --uassetgui-edits` erzeugt. Beide bearbeiteten Dateien (WID + DataTable): 17 Diff-Zeilen vor dem Schreiben (inkl. `Shotgun_Standard_Athena_VR_Ore_T03.DmgMid` 60 → 75), Roundtrip WID (9 Top-Level-Properties per rekursivem Snapshot) + DataTable (alle 2 Zeilen mit 13 Ziel-Properties per rekursivem Snapshot), 8 Backup-Dateien, `PakReader`/`repak` (4 Einträge, V8B, Zlib, `../../../`), Deployment in neuen Paks-Ordner erfolgreich (Exit 0, „17 verified change(s)“). Nur DataTable: 11 Änderungen, Staging/Pak nur Tabellendateien. Nur WID + IoStore: 6 Änderungen, `retoc to-zen --version UE4_26`, `retoc info/list` ok, `.utoc/.ucas/.pak` erzeugt.
-- **Fehlerfälle UAssetGUI-Weg:** keine Datei (Exit 1), fehlende Ziel-Zeile (Exit 2), inhaltsgleiche Split-Kopie (Exit 2), Original als bearbeitete Datei (Exit 2), fehlende `.uexp` (Exit 2 mit Hinweis auf `.uexp`); kein Workspace bei Validierungsfehlern. Ein nicht vorhandener Paks-Ordner beim Deployment bricht erst beim Deploy mit klarer Meldung ab (Exit 2), das gebaute Paket im Workspace bleibt erhalten.
-- Klassisches Bearbeiten (Weg B): 4 Änderungen, Roundtrip WID + DataTable, `PakReader` (V8B, `../../../`, 4 Dateien) und `repak info/list` ok; Deployment nach Paks kopiert, SHA-256 stimmt.
-- Ersetzen bestehend (Weg C): 15 Diff-Zeilen, Export-Umbenennung, 2 Dateien im Pak, `repak` ok, Quelle unverändert.
-- Custom (Weg D): 15 Diff-Zeilen, Custom-WID umbenannt, 2 Dateien im Pak, `repak` ok.
-- Fehlerfälle (Weg B-D): ungültiger Wert, Read-only-Eigenschaft, Nicht-Waffen-Asset, Deploy-Konflikt → Exit-Code 2, klare Meldung, kein neuer Workspace-Ordner bei Validierungsfehlern.
-- Gegenprobe echte 24.20-WID: gelesen, DataTable fehlte im Ordner → Warnung, kein 14.60-Nachweis.
-- Lokale 14.60-Suche: keine 14.60-Dateien, keine `AthenaRangedWeapons.uasset`; `Downloads/Fortnite` ist UEFN 28.30 (UE 5.4); `ObjectPivotPoint.uasset` (111.555 Bytes) und `Config.rar` vorhanden, nicht verändert.
-
----
-
-## 9. Grenzen und offene Punkte
-
-1. **Kein 14.60-Build:** 14.60-Kompatibilität von Parsing, Schreiben, DataTable-Format und Pak-Laden ist ungetestet. Der Scanner prüft keine Engine-Version am Asset; er liest versionierte Assets über UAssetAPI und zeigt Versionshinweise nur an, wenn `Build.version`/`.uproject` vorliegen.
-2. **Kein 14.60-Container-Nachweis:** Ob der 14.60-Client IoStore oder klassische Paks lädt, ist offen. Die Hub-Configs sprechen für IoStore im dortigen Engine-Projekt, sind aber kein Client-Nachweis. Beide Ausgabewege sind vorhanden; die Wahl muss am echten Build geprüft werden.
-3. **Hub-Engine/Chunks nicht Teil des Moduls:** Engine-Fork, `ObjectPivotPoint.uasset`, `UCameraShakeBase`-Fix, `rail_api64.dll` und die Chunk-Configs (`300`) werden nicht angewendet, nicht verändert und nicht gebraucht. Der 14.60-Nutzer kann den Engine-Weg getrennt davon nutzen; dessen Funktionieren auf 14.60 ist ungeprüft.
-4. **UAssetGUI ist extern:** UAssetGUI wird nicht mitgeliefert und nicht gesteuert. OFMT liest die von UAssetGUI gespeicherten `.uasset`/`.uexp`-Dateien über UAssetAPI (dieselbe Bibliothek) und paketiert sie. Ein automatischer UAssetGUI-Aufruf oder JSON-Batch-Import fehlt. Die Interoperabilität ist mit UAssetAPI-erzeugten Fixtures getestet, **nicht** mit einer echten UAssetGUI-Installation oder deren Ausgabedateien.
-5. **Verschlüsselung/Signierung:** Keine AES-Schlüssel, keine `.sig`-Erzeugung, kein Entpacken verschlüsselter Paks oder IoStore-Container.
-6. **Unversionierte Assets / .usmap:** UAssetAPI braucht für unversionierte Assets passende Mappings. OFMT übergibt keine `.usmap`; 14.60-Cooked-Assets werden als versioniert erwartet. Schlägt das Parsing fehl, gibt es eine klare Fehlermeldung (inkl. `.uexp`-Hinweis bei fehlendem Companion).
-7. **Split-Exporte:** Eine `.uasset` aus einem Split-Export braucht die passende `.uexp` im selben Ordner. OFMT schreibt Staging immer als Split `.uasset/.uexp`. Gehasht wird das Bundle, damit gleiche `.uasset`-Hüllen mit unterschiedlicher `.uexp` korrekt erkannt werden.
-8. **Nur Standard-Properties:** Direkt bearbeitbar sind WID + eine DataTable-Zeile; keine verschachtelten Gameplay-Effekte, Actor-Klassen oder Meshes. Komplexe Properties werden gelesen/angezeigt, aber nicht direkt bearbeitet. Im UAssetGUI-Weg wird die ganze DataTable übernommen; alle Zeilen erscheinen im Diff und die vollständigen Property-Snapshots werden im Roundtrip verglichen. Nicht vom Reader ausgeparste Bestandteile können im Diff nur über die Datei-Hash-Zeile erscheinen.
-9. **DataTable muss vorliegen:** Ohne `AthenaRangedWeapons.uasset` (oder passende Tabelle) fehlen Stats, und der UAssetGUI-Weg für die DataTable ist gesperrt. Die bearbeitete DataTable muss die ursprüngliche Ziel-Zeile enthalten; zeigt eine bearbeitete WID zusätzlich auf eine andere Zeile, warnt OFMT und prüft/diffed die Tabelle weiterhin gegen die Ziel-Zeile.
-10. **Ersetzen kopiert nur die WID:** Abhängigkeiten der Custom-/Quellwaffe (Meshes, Ammo-Assets, andere Tabellen) werden nicht mitgepackt. Der eigene `WeaponStatHandle` muss auf eine im Ziel-Build vorhandene Zeile zeigen. Klassenwechsel kann im Spiel unbrauchbar sein.
-11. **Unbekannte DataTable-/Stat-Struktur:** Der Reader liest jede tatsächliche Zeilenspalte dynamisch; Stat- und DataTable-Grid-Editor zeigen und bearbeiten alle vorhandenen Spalten (inkl. AthenaRangedWeapons, AthenaMeleeWeapons und saisonaler *RangedWeapons). Die vollständigen Schemas (164 Ranged-/78 Melee-Spalten) stammen aus dem UE-4.26-14.30-SDK-Dump; ein Abgleich mit echten 14.60-Tabellen steht aus. Zusätzliche oder abweichende 14.60-Spalten erscheinen im Editor automatisch, werden aber nicht durch ein Schema vorbefüllt.
-12. **Pakete sind nicht im Spiel getestet:** Kein Start von Fortnite, kein Laden im Build, kein Anti-Cheat-/Online-Test. Das Paket ist strukturell verifiziert, mehr nicht.
-13. **IoStore nur mit `retoc`:** externes Werkzeug, nicht mitgeliefert; Ausgabe hängt von der `retoc`-Version ab. Auf diesem Rechner wurde `retoc 0.1.5` verwendet.
-14. **Unverschlüsselte klassische Paks:** Der direkte Pak-Scan liest nur unverschlüsselte Paks und nur Asset-Endungen; große Build-Paks werden nicht als Content-Quelle empfohlen (besser exportierte `.uasset/.uexp`).
-15. **UI nicht interaktiv geprüft:** Das Overlay (inkl. neuem Modus A) kompiliert; ein Klick-/Screenshot-Test in WinUI wurde nicht durchgeführt. Die ViewModel-Logik ist nicht durch UI-Automation abgedeckt.
-16. **Kein Batch-Edit, kein Undo, kein Restore-Knopf:** UAssetGUI-Modus verarbeitet eine Zielwaffe pro Build; Backups liegen im Workspace, Wiederherstellen erfolgt manuell durch den Nutzer.
-17. **`repak` optional:** Fehlt `repak`, bleibt die eingebaute `PakReader`-Prüfung. Auf diesem Rechner war `repak 0.2.3` vorhanden.
+- `weapons inspect`, `weapons scan --json/--detail` and `weapons build` for editing, replacing (existing/custom), IoStore and deployment were run.
+- **UAssetGUI path (new, re-run after the audit changes):** fixture folder created with `--split --uassetgui-edits`. Both edited files (WID + DataTable): 17 diff lines before writing (including `Shotgun_Standard_Athena_VR_Ore_T03.DmgMid` 60 → 75), roundtrip WID (9 top-level properties via recursive snapshot) + DataTable (all 2 rows with 13 target properties via recursive snapshot), 8 backup files, `PakReader`/`repak` (4 entries, V8B, Zlib, `../../../`), deployment into new paks folder succeeded (exit 0, "17 verified change(s)"). DataTable only: 11 changes, staging/pak only table files. WID only + IoStore: 6 changes, `retoc to-zen --version UE4_26`, `retoc info/list` ok, `.utoc/.ucas/.pak` created.
+- **Error cases UAssetGUI path:** no file (exit 1), missing target row (exit 2), content-identical split copy (exit 2), original as edited file (exit 2), missing `.uexp` (exit 2 with hint about `.uexp`); no workspace on validation errors. A non-existent paks folder during deployment aborts only at deploy with a clear message (exit 2); the built package in the workspace is kept.
+- Classic editing (path B): 4 changes, roundtrip WID + DataTable, `PakReader` (V8B, `../../../`, 4 files) and `repak info/list` ok; deployment copied to paks, SHA-256 matches.
+- Replace existing (path C): 15 diff lines, export renaming, 2 files in pak, `repak` ok, source unchanged.
+- Custom (path D): 15 diff lines, custom WID renamed, 2 files in pak, `repak` ok.
+- Error cases (paths B–D): invalid value, read-only property, non-weapon asset, deploy conflict → exit code 2, clear message, no new workspace folder on validation errors.
+- Cross-check real 24.20 WID: read, DataTable missing from folder → warning, no 14.60 proof.
+- Local 14.60 search: no 14.60 files, no `AthenaRangedWeapons.uasset`; `Downloads/Fortnite` is UEFN 28.30 (UE 5.4); `ObjectPivotPoint.uasset` (111,555 bytes) and `Config.rar` present, unchanged.
 
 ---
 
-## 10. Was vom Nutzer gebraucht wird
+## 9. Limits and open points
 
-Stand 15.12.2026 fehlen echte 14.60-Dateien. Für den echten Test braucht OFMT aus dem **eigenen lokalen 14.60-Build**:
-
-1. **Pfad zum lokalen 14.60-Build** (oder zu `FortniteGame\Content\Paks`) für `weapons inspect <Pfad>`, damit der Container-Typ (klassisch vs. IoStore) festgestellt wird. Bitte die Ausgabe bereitstellen oder den Build-Ordner in der App wählen.
-2. **Exportierte Original-Assets**, am besten in einem Ordner mit ihrer bisherigen Struktur:
-   - mindestens eine `WID_*.uasset` (plus `.uexp`, falls Split),
-   - die verknüpfte DataTable, typischerweise `AthenaRangedWeapons.uasset` (plus `.uexp`, falls Split),
-   - optional eine weitere WID für Weg C oder eine eigene WID für Weg D.
-   Export aus dem eigenen Build (z. B. FModel/retoc); keine Dateien von Epic werden heruntergeladen. Die DataTable darf nicht fehlen, sonst sind weder Stats noch der DataTable-Teil des UAssetGUI-Wegs prüfbar.
-3. **Für den UAssetGUI-Weg:** die in UAssetGUI bearbeiteten Dateien als **separate Kopien** (`.uasset` + ggf. `.uexp`) – nicht die Originale überschreiben.
-4. **Angabe des Paks-Zielordners** und Freigabe für einen lokalen Test; OFMT überschreibt nichts.
-5. **Rückmeldung aus dem lokalen Test:** Lädt 14.60 das `_P`-Paket (klassisch oder IoStore), erscheinen die geänderten Werte, und werden WID-/DataTable-Assets korrekt erkannt? Damit können die ungetesteten Punkte gezielt geprüft und dokumentiert werden.
+1. **No 14.60 build:** 14.60 compatibility of parsing, writing, DataTable format and pak loading is untested. The scanner does not check an engine version on the asset; it reads versioned assets through UAssetAPI and only displays version hints when `Build.version`/`.uproject` are present.
+2. **No 14.60 container proof:** whether the 14.60 client loads IoStore or classic paks is open. The Hub configs indicate IoStore in its engine project but are not client proof. Both output paths exist; the choice must be checked against the real build.
+3. **Hub engine/chunks not part of the module:** engine fork, `ObjectPivotPoint.uasset`, `UCameraShakeBase` fix, `rail_api64.dll` and chunk configs (`300`) are not applied, not changed and not needed. The 14.60 user can use the engine path separately; whether it works on 14.60 is untested.
+4. **UAssetGUI is external:** UAssetGUI is not bundled or controlled. OFMT reads the `.uasset`/`.uexp` files saved by UAssetGUI through UAssetAPI (the same library) and packages them. An automatic UAssetGUI launch or JSON batch import is missing. Interoperability is tested with fixtures created by UAssetAPI, **not** with a real UAssetGUI installation or its output files.
+5. **Encryption/signing:** no AES keys, no `.sig` generation, no unpacking of encrypted paks or IoStore containers.
+6. **Unversioned assets / .usmap:** UAssetAPI needs matching mappings for unversioned assets. OFMT does not pass a `.usmap`; 14.60 cooked assets are expected to be versioned. If parsing fails, there is a clear error message (including a `.uexp` hint when the companion is missing).
+7. **Split exports:** a `.uasset` from a split export needs the matching `.uexp` in the same folder. OFMT always writes staging as split `.uasset/.uexp`. The bundle is hashed so identical `.uasset` shells with different `.uexp` files are recognized correctly.
+8. **Standard properties only:** directly editable are WID + one DataTable row; no nested gameplay effects, actor classes or meshes. Complex properties are read/displayed but not edited directly. In the UAssetGUI path, the whole DataTable is adopted; all rows appear in the diff and the complete property snapshots are compared in the roundtrip. Parts not parsed by the reader may appear in the diff only through the file hash line.
+9. **DataTable must be present:** without `AthenaRangedWeapons.uasset` (or a matching table), stats are missing and the UAssetGUI path for the DataTable is blocked. The edited DataTable must contain the original target row; if an edited WID additionally points to another row, OFMT warns and still verifies/diffs the table against the target row.
+10. **Replacing copies only the WID:** dependencies of the custom/source weapon (meshes, ammo assets, other tables) are not packed. Its own `WeaponStatHandle` must point to a row present in the target build. A class change may be unusable in game.
+11. **Unknown DataTable/stat structure:** the reader reads every actual row column dynamically; stat and DataTable grid editors show and edit all existing columns (including AthenaRangedWeapons, AthenaMeleeWeapons and seasonal *RangedWeapons). The full schemas (164 ranged/78 melee columns) come from the UE 4.26 14.30 SDK dump; a comparison against real 14.60 tables is still pending. Additional or different 14.60 columns appear automatically in the editor but are not prefilled by a schema.
+12. **Packages are not tested in game:** no launch of Fortnite, no loading in the build, no anti-cheat/online test. The package is structurally verified, nothing more.
+13. **IoStore only with `retoc`:** external tool, not bundled; output depends on the `retoc` version. On this machine `retoc 0.1.5` was used.
+14. **Unencrypted classic paks:** the direct pak scan reads only unencrypted paks and only asset extensions; large build paks are not recommended as a content source (exported `.uasset/.uexp` are better).
+15. **UI not interactively tested:** the overlay (including new mode A) compiles; a click/screenshot test in WinUI was not performed. The ViewModel logic is not covered by UI automation.
+16. **No batch edit, no undo, no restore button:** UAssetGUI mode processes one target weapon per build; backups are in the workspace, restoring is done manually by the user.
+17. **`repak` optional:** if `repak` is missing, the built-in `PakReader` check remains. On this machine `repak 0.2.3` was present.
 
 ---
 
-## 11. Werkzeuge und Lizenzen (neu in Phase 4)
+## 10. What is needed from the user
 
-- **UAssetAPI 1.1.1** (MIT, Quellcode im Repository unter `UAssetAPI/`): Lesen/Schreiben von `.uasset`/`.uexp`, eingebettete `repak`-Bindung für klassische Paks. In `docs/THIRD_PARTY_NOTICES.md` ergänzt.
-- **UAssetGUI** (extern, nicht mitgeliefert): grafisches Werkzeug auf UAssetAPI-Basis für den Nutzer; OFMT verwendet es nicht automatisch und bettet es nicht ein.
-- **repak** (extern, optional, 0.2.3 auf diesem Rechner): unabhängige Prüfung klassischer Paks; nicht mitgeliefert, nicht benötigt.
-- **retoc / retoc-cli** (extern, optional, 0.1.5 auf diesem Rechner): IoStore-Packen; nicht mitgeliefert, nicht im Repository enthalten.
-- **Fixture-Generator** (`tools/Ofmt.WeaponFixtureGenerator`): erzeugt synthetische Testdateien (inkl. `--uassetgui-edits`), keine Spielinhalte.
-- **FNGameProj-14.60**: nur als Quellcode-/Header-Referenz für Feldnamen genutzt; keine Assets oder Projekte übernommen oder mitgeliefert.
-- **Hub-Referenzen:** `ObjectPivotPoint.uasset`, `Config.rar` und die angehängten `.ini`-Dateien (DefaultEngine, DefaultGame, DefaultInstallBundle, WindowsEngine, WindowsGame) sind Nutzer-/Referenzmaterial für den Engine-Weg und nicht Teil des Waffen-Moduls.
+As of 2026-12-15, real 14.60 files are missing. For a real test, OFMT needs the following from the **user's own local 14.60 build**:
+
+1. **Path to the local 14.60 build** (or to `FortniteGame\Content\Paks`) for `weapons inspect <path>` so the container type (classic vs. IoStore) can be determined. Please provide the output or select the build folder in the app.
+2. **Exported original assets**, preferably in one folder retaining their existing structure:
+   - at least one `WID_*.uasset` (plus `.uexp` if split),
+   - the linked DataTable, typically `AthenaRangedWeapons.uasset` (plus `.uexp` if split),
+   - optionally another WID for path C or your own WID for path D.
+   Export from your own build (e.g. FModel/retoc); no files are downloaded from Epic. The DataTable must not be missing, otherwise neither stats nor the DataTable part of the UAssetGUI path can be tested.
+3. **For the UAssetGUI path:** the files edited in UAssetGUI as **separate copies** (`.uasset` + `.uexp` if applicable) – do not overwrite originals.
+4. **Paks target folder** and approval for a local test; OFMT does not overwrite anything.
+5. **Feedback from the local test:** does 14.60 load the `_P` package (classic or IoStore), do the changed values appear, and are WID/DataTable assets recognized correctly? This lets the untested points be checked and documented specifically.
+
+---
+
+## 11. Tools and licenses (new in Phase 4)
+
+- **UAssetAPI 1.1.1** (MIT, source in the repository under `UAssetAPI/`): reading/writing `.uasset`/`.uexp`, embedded `repak` binding for classic paks. Added to `docs/THIRD_PARTY_NOTICES.md`.
+- **UAssetGUI** (external, not bundled): graphical tool based on UAssetAPI for the user; OFMT does not launch or embed it.
+- **repak** (external, optional, 0.2.3 on this machine): independent verification of classic paks; not bundled, not required.
+- **retoc / retoc-cli** (external, optional, 0.1.5 on this machine): IoStore packing; not bundled, not included in the repository.
+- **Fixture generator** (`tools/Ofmt.WeaponFixtureGenerator`): generates synthetic test files (including `--uassetgui-edits`), no game content.
+- **FNGameProj-14.60**: used only as source/header reference for field names; no assets or projects adopted or bundled.
+- **Hub references:** `ObjectPivotPoint.uasset`, `Config.rar` and the attached `.ini` files (DefaultEngine, DefaultGame, DefaultInstallBundle, WindowsEngine, WindowsGame) are user/reference material for the engine path and not part of the weapon module.

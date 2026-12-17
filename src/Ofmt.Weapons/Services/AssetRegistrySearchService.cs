@@ -148,9 +148,11 @@ public static class AssetRegistrySearchService
         string? query = null,
         int maxResults = 60)
     {
-        var cleanCategory = (category ?? "Alle").Trim();
+        var cleanCategory = (category ?? "All").Trim();
         var entries = Search(registryPath, query, int.MaxValue).Entries;
-        if (cleanCategory.Length == 0 || cleanCategory.Equals("All", StringComparison.OrdinalIgnoreCase) || cleanCategory.Equals("Alle", StringComparison.OrdinalIgnoreCase))
+        // Accept the legacy German category value as an alias so existing callers keep working.
+        if (cleanCategory.Length == 0 || cleanCategory.Equals("All", StringComparison.OrdinalIgnoreCase) ||
+            cleanCategory.Equals("Alle", StringComparison.OrdinalIgnoreCase))
         {
             return entries.Take(maxResults).ToList();
         }
@@ -498,7 +500,7 @@ public static class ReferencePicker
     public static ReferencePickerResult Pick(string registryPath, string category, string? query = null, int maxResults = 60)
     {
         var entries = AssetRegistrySearchService.PickReference(registryPath, category, query, maxResults);
-        var cleanCategory = string.IsNullOrWhiteSpace(category) ? "Alle" : category.Trim();
+        var cleanCategory = string.IsNullOrWhiteSpace(category) ? "All" : category.Trim();
         var cleanQuery = (query ?? string.Empty).Trim();
         var summary = $"{entries.Count} {cleanCategory} reference(s) for '{cleanQuery}'.";
         return new ReferencePickerResult(cleanCategory, cleanQuery, entries, summary);

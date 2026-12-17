@@ -666,13 +666,13 @@ public sealed class Round7Tests
         var guide = File.ReadAllText(Path.Combine(TestPaths.Root, "docs", "COMPLETE_GUIDE.md"));
         var features = File.ReadAllText(Path.Combine(TestPaths.Root, "docs", "UASSET_WORKBENCH_FEATURES.md"));
         var smoke = File.ReadAllText(smokeDoc);
-        foreach (var token in new[] { "Replace all references", "Map-Struct-Type", "Zwischenablage", ".usmap", "RawStruct", "SoftObjectPath", "Undo", "Redo", "CONTAINER" })
+        foreach (var token in new[] { "Replace all references", "Map struct type", "Clipboard", ".usmap", "RawStruct", "SoftObjectPath", "UNDO / REDO", "CONTAINER" })
         {
             Assert.Contains(token, features);
         }
 
         Assert.Contains("scripts\\windows-smoke", guide);
         Assert.Contains("windows-smoke.ps1", smoke);
-        Assert.Contains("Was danach in der App", smoke);
+        Assert.Contains("What to click in the app afterwards", smoke);
     }
 }

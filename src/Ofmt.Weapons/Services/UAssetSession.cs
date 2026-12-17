@@ -55,7 +55,7 @@ internal sealed class UAssetSession
         if (workbench.IsRawMode)
         {
             throw new InvalidDataException(
-                $"{workbench.ContainerFormat}: Zum Lesen der Properties in Item Studio/CLI wird eine passende .usmap benötigt (--mappings <datei.usmap>). {workbench.RawModeReason}");
+                $"{workbench.ContainerFormat}: Reading properties in Item Studio/CLI requires matching .usmap mappings (--mappings <file.usmap>). {workbench.RawModeReason}");
         }
 
         return workbench.Asset;

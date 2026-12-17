@@ -1,59 +1,59 @@
-# OFMT – Phase 1: Technische Bestandsaufnahme
+# OFMT – Phase 1: Technical Assessment
 
 **Version:** 1.0.0  
-**Datum:** 12.12.2026  
-**Status:** Phase 1 abgeschlossen (Analyse, kein Produktcode)  
-**Grundlage:** Lokaler Snapshot `Ultimate-Fortnite-Modding-Tool-1.6.2`, UFMT-GitHub-Repository, Lizenzprüfung, Build-Test unter Windows 11. Zielplattformen: Windows 10 und Windows 11.
+**Date:** 2026-12-12  
+**Status:** Phase 1 completed (analysis, no product code)  
+**Basis:** Local snapshot `Ultimate-Fortnite-Modding-Tool-1.6.2`, UFMT GitHub repository, license review, build test on Windows 11. Target platforms: Windows 10 and Windows 11.
 
 ---
 
-## 0. Kurzfassung
+## 0. Executive Summary
 
-UFMT v1.6.2 ist ein spezialisiertes Fortnite-Backport-Werkzeug. Es importiert exportierte Fortnite-Assets in ältere Fortnite-Builds, erzeugt Fortnite-Cosmetic-Assets, injiziert eine `AssetRegistry.bin` und packt das Ergebnis als `.pak`. Genau dieser Zweck ist im OFMT-Brief ausdrücklich ausgeschlossen.
+UFMT v1.6.2 is a specialized Fortnite backport tool. It imports exported Fortnite assets into older Fortnite builds, creates Fortnite cosmetic assets, injects an `AssetRegistry.bin`, and packages the result as a `.pak`. This exact purpose is explicitly excluded in the OFMT brief.
 
-Die wichtigsten Befunde:
+Key findings:
 
-1. **UFMT ist keine geeignete Codebasis für OFMT.** Die Anwendung hat keine der zehn geforderten OFMT-Seiten. Vorhanden sind nur „Skins“, „Emotes“ und eine einfache Einstellungsseite.
-2. **Der Großteil des UFMT-Mehrwerts ist rechtlich und fachlich nicht wiederverwendbar.** Das Repository enthält Epic-/Fortnite-Assets, kommerzielle Fonts, Fortnite-Templates und Code, der auf unlizenzierten Drittquellen aufbaut. Die MIT-Lizenz von UFMT deckt diese Inhalte nicht ab.
-3. **Rechtlich sauber wiederverwendbar ist vor allem UAssetAPI (MIT).** UAssetAPI ist eine allgemeine Bibliothek zum Lesen und Schreiben von Unreal-Assets. Sie unterstützt UE 4.23 und ist als NuGet-Paket verfügbar. Für OFMT reicht zunächst der schreibgeschützte Einsatz für Metadaten.
-4. **Der Build funktioniert, aber nicht mit dem Standardbefehl.** `dotnet build UFMT.sln -c Release` scheitert an der Plattformzuordnung (ARM64 gegen x64). `dotnet build UFMT/UFMT.csproj -c Release -p:Platform=x64` baut mit 0 Fehlern und 5.690 Warnungen. Die Anwendung wurde nicht gestartet.
-5. **Standard-UE 4.23 wird von UFMT nicht unterstützt.** Die vier 4.23-Einträge sind modifizierte `FnGameProj`-Builds für Fortnite 8.51, 9.10 und 9.41. Ein normales UE-4.23-Projekt ist nicht auswählbar.
-6. **Die empfohlene Architektur ist ein Neubau.** .NET 10 LTS, WinUI 3, eine schlanke Domänenschicht, SQLite für den Asset-Index, Assimp (Silk.NET.Assimp) für den Import, Magick.NET für Texturen, Three.js im WebView2 für den 3D-Viewport, Blender als externer FBX-Konverter und UE 4.23 als externer Import-Adapter.
-7. **Der nächste Schritt ist ein vertikaler Prototyp, keine vollständige App.** Zuerst müssen der UE-4.23-Import, der Blender-FBX-Export und der 3D-Viewport technisch bewiesen werden. Erst danach werden die zehn Module ausgebaut.
+1. **UFMT is not a suitable codebase for OFMT.** The application has none of the ten required OFMT pages. Only "Skins", "Emotes" and a simple settings page exist.
+2. **Most of UFMT's value cannot be reused legally or technically.** The repository contains Epic/Fortnite assets, commercial fonts, Fortnite templates and code built on unlicensed third-party sources. UFMT's MIT license does not cover this content.
+3. **The main legally clean reusable component is UAssetAPI (MIT).** UAssetAPI is a general-purpose library for reading and writing Unreal assets. It supports UE 4.23 and is available as a NuGet package. For OFMT, read-only use for metadata is sufficient at first.
+4. **The build works, but not with the default command.** `dotnet build UFMT.sln -c Release` fails because of platform mapping (ARM64 versus x64). `dotnet build UFMT/UFMT.csproj -c Release -p:Platform=x64` builds with 0 errors and 5,690 warnings. The application was not started.
+5. **Standard UE 4.23 is not supported by UFMT.** The four 4.23 entries are modified `FnGameProj` builds for Fortnite 8.51, 9.10 and 9.41. A normal UE 4.23 project cannot be selected.
+6. **The recommended architecture is a new build.** .NET 10 LTS, WinUI 3, a lean domain layer, SQLite for the asset index, Assimp (Silk.NET.Assimp) for import, Magick.NET for textures, Three.js in WebView2 for the 3D viewport, Blender as an external FBX converter and UE 4.23 as an external import adapter.
+7. **The next step is a vertical prototype, not a complete app.** First, the UE 4.23 import, the Blender FBX export and the 3D viewport must be proven technically. Only then are the ten modules built out.
 
-**Gesamturteil:** UFMT liefert Anschauungsmaterial und einzelne allgemeine Bausteine. Es liefert keine Grundlage für die OFMT-Pipeline. Ein Neubau ist rechtlich sauberer und mit geringerem Risiko; die Geschwindigkeit ist nicht gemessen.
+**Overall verdict:** UFMT provides reference material and a few general building blocks. It does not provide a foundation for the OFMT pipeline. A new build is legally cleaner and carries lower risk; speed was not measured.
 
 ---
 
-## 1. Auftrag, Vorgehen und Nachweise
+## 1. Scope, Approach and Evidence
 
-### 1.1 Auftrag
+### 1.1 Scope
 
-Phase 1 verlangt eine technische Bestandsaufnahme von UFMT und eine klare Trennung zwischen:
+Phase 1 requires a technical assessment of UFMT and a clear separation between:
 
-- bereits funktionierenden Funktionen,
-- teilweise funktionierenden Funktionen,
-- veralteten Komponenten,
-- fehlenden Funktionen,
-- Funktionen, die neu entwickelt werden müssen.
+- features that already work,
+- features that partially work,
+- outdated components,
+- missing features,
+- features that must be developed from scratch.
 
-Zusätzlich sind Lizenzbedingungen, Windows-10/11-Kompatibilität und die tatsächlichen Möglichkeiten einer UE-4.23-Integration zu prüfen. Es sollte in dieser Phase **kein** Produktcode entstehen.
+In addition, license terms, Windows 10/11 compatibility and the actual possibilities of a UE 4.23 integration must be reviewed. **No** product code was to be created in this phase.
 
-### 1.2 Geprüfte Grundlagen
+### 1.2 Reviewed Inputs
 
-| Grundlage | Umfang |
+| Input | Scope |
 |---|---|
-| Lokaler Snapshot | `Ultimate-Fortnite-Modding-Tool-1.6.2` im Projektordner |
-| Quellcode UFMT | 8.113 Zeilen C#/XAML in 36 C#-Dateien und 5 XAML-Dateien |
-| UAssetAPI | 1.655 Dateien, 177 MB, davon 51 MB TestAssets; Projektbaum insgesamt 2.111 Dateien (ohne `bin`/`obj`) |
-| Assets | 116 MB unter `UFMT/Assets`, 333 Dateien unter `UFMT/CookedUeAssets` und `UFMT/RawUeAssets` |
-| GitHub | `zyron999/Ultimate-Fortnite-Modding-Tool`, MIT, C# 96,9 %, Python 3,1 %, 234 Commits, Release v1.6.2 vom 03.10.2026 |
+| Local snapshot | `Ultimate-Fortnite-Modding-Tool-1.6.2` in the project folder |
+| UFMT source code | 8,113 lines of C#/XAML in 36 C# files and 5 XAML files |
+| UAssetAPI | 1,655 files, 177 MB, of which 51 MB are test assets; project tree 2,111 files in total (excluding `bin`/`obj`) |
+| Assets | 116 MB under `UFMT/Assets`, 333 files under `UFMT/CookedUeAssets` and `UFMT/RawUeAssets` |
+| GitHub | `zyron999/Ultimate-Fortnite-Modding-Tool`, MIT, C# 96.9 %, Python 3.1 %, 234 commits, release v1.6.2 from 2026-10-03 |
 | Build | .NET SDK 10.0.401, Windows 11 (10.0.26200), x64 |
-| Lizenzen | Repository-LICENSE, UAssetAPI-LICENSE/NOTICE, GitHub-API-Metadaten, Herstellerseiten |
+| Licenses | Repository LICENSE, UAssetAPI LICENSE/NOTICE, GitHub API metadata, vendor pages |
 
-### 1.3 Versionsnachweis
+### 1.3 Version Verification
 
-Der lokale Ordner ist keine Arbeitskopie mit eigener Historie. Es gibt kein `.git`-Verzeichnis. Eine Stichprobe von sechs Schlüsseldateien ist byte-identisch mit dem Tag `v1.6.2` des Referenz-Repositories:
+The local folder is not a working copy with its own history. There is no `.git` directory. A sample of six key files is byte-identical to tag `v1.6.2` of the reference repository:
 
 - `README.md`
 - `LICENSE`
@@ -62,598 +62,598 @@ Der lokale Ordner ist keine Arbeitskopie mit eigener Historie. Es gibt kein `.gi
 - `UFMT/UI/SkinsPage.xaml.cs`
 - `UFMT/Assets/PythonScripts/UE_Import_Skin.py`
 
-Die SHA-256-Werte stimmen überein. Damit ist die Analyse auf den offiziellen Stand v1.6.2 bezogen, nicht auf einen unbekannten Fork.
+The SHA-256 values match. The analysis therefore refers to the official v1.6.2 state, not to an unknown fork.
 
-### 1.4 Grenzen dieser Phase
+### 1.4 Limits of This Phase
 
-Folgendes wurde **nicht** ausgeführt und ist daher **nicht** als getestet zu bezeichnen:
+The following was **not** performed and must therefore **not** be described as tested:
 
-- kein Start der UFMT-Anwendung,
-- kein Fortnite-Client und kein Fortnite-Backport,
-- keine UE-4.23-Installation und kein UE-Import,
-- kein Blender-Lauf und keine PSK/PSA-Konvertierung,
-- kein End-to-End-Export,
-- keine Prüfung erzeugter `.pak`-Dateien.
+- no start of the UFMT application,
+- no Fortnite client and no Fortnite backport,
+- no UE 4.23 installation and no UE import,
+- no Blender run and no PSK/PSA conversion,
+- no end-to-end export,
+- no verification of generated `.pak` files.
 
-Die Aussagen zu diesen Punkten beruhen auf Quellcode, README, Projektdateien und Lizenzdokumenten. Wo die README etwas behauptet, wird das als Behauptung gekennzeichnet, nicht als Testergebnis.
+Statements on these points are based on source code, README, project files and license documents. Where the README makes a claim, it is marked as a claim, not as a test result.
 
 ---
 
-## 2. Was UFMT tatsächlich ist
+## 2. What UFMT Actually Is
 
-### 2.1 Produktzweck
+### 2.1 Product Purpose
 
-Die README beschreibt UFMT so:
+The README describes UFMT as follows:
 
-> „A modding tool for importing the latest Fortnite assets to older Fortnite builds.“
+> "A modding tool for importing the latest Fortnite assets to older Fortnite builds."
 
-Der Workflow ist:
+The workflow is:
 
-1. Der Nutzer exportiert Fortnite-Assets mit einem externen Werkzeug als `.psk`, `.psa`, `.json`, `.png` und `.wav`.
-2. UFMT konvertiert `.psk`/`.psa` mit Blender nach `.fbx`.
-3. UFMT importiert Meshes, Texturen und Animationen über die Unreal-Editor-Python-Schnittstelle in ein Fortnite-Projekt.
-4. UFMT erzeugt Fortnite-Cosmetic-Assets aus mitgelieferten `.uasset`-Templates.
-5. UFMT baut eine `AssetRegistry.bin`, kopiert Cooked-Assets und packt alles als `.pak`.
-6. Der Nutzer kopiert `.pak` und eine passende `.sig` in den `Paks`-Ordner eines Fortnite-Builds.
+1. The user exports Fortnite assets with an external tool as `.psk`, `.psa`, `.json`, `.png` and `.wav`.
+2. UFMT converts `.psk`/`.psa` to `.fbx` with Blender.
+3. UFMT imports meshes, textures and animations into a Fortnite project through the Unreal Editor Python interface.
+4. UFMT creates Fortnite cosmetic assets from bundled `.uasset` templates.
+5. UFMT builds an `AssetRegistry.bin`, copies cooked assets and packages everything as a `.pak`.
+6. The user copies the `.pak` and a matching `.sig` into the `Paks` folder of a Fortnite build.
 
-Das ist ein geschlossener Fortnite-Modding-Workflow. Es ist **kein** allgemeiner Asset-Converter und **kein** UE-Projektmanager.
+This is a closed Fortnite modding workflow. It is **not** a general asset converter and **not** a UE project manager.
 
-### 2.2 Technischer Aufbau
+### 2.2 Technical Structure
 
-| Schicht | Umsetzung |
+| Layer | Implementation |
 |---|---|
-| Sprache | C# 96,9 %, Python 3,1 % |
+| Language | C# 96.9 %, Python 3.1 % |
 | UI | WinUI 3 / Windows App SDK 2.0.1 |
-| Ziel-Framework | `net8.0-windows10.0.19041.0` |
-| Architektur | Überwiegend Code-Behind; keine MVVM-Schicht, keine DI, keine Module |
-| Asset-Parsing | UAssetAPI 1.1.1 (Projekt-Referenz), eigene PSK/PSA-Leser |
-| 3D-Verarbeitung | Externes Blender 5.0 mit PSK/PSA-Add-on und BetterFBX |
-| UE-Integration | `UE4Editor.exe -run=PythonScriptCommandlet -script=...` |
-| Pak-Erzeugung | Eigener C#-Port von `panzi/u4pak`, Pak-Version 3 |
-| Persistenz | `%LocalAppData%\UFMT\settings.json`, JSON-Dateien pro Cosmetic |
-| Logging | Konsolenausgabe, zusätzlich `crash_log.txt` bei unbehandelten Ausnahmen |
+| Target framework | `net8.0-windows10.0.19041.0` |
+| Architecture | Mostly code-behind; no MVVM layer, no DI, no modules |
+| Asset parsing | UAssetAPI 1.1.1 (project reference), custom PSK/PSA readers |
+| 3D processing | External Blender 5.0 with PSK/PSA add-on and BetterFBX |
+| UE integration | `UE4Editor.exe -run=PythonScriptCommandlet -script=...` |
+| Package creation | Custom C# port of `panzi/u4pak`, package version 3 |
+| Persistence | `%LocalAppData%\UFMT\settings.json`, JSON files per cosmetic |
+| Logging | Console output, plus `crash_log.txt` for unhandled exceptions |
 
-Die zentrale UI-Datei `UFMT/UI/SkinsPage.xaml.cs` hat 1.479 Zeilen. `EmotesPage.xaml.cs` hat 740 Zeilen. `AssetRegistryHelper.cs` hat 1.210 Zeilen. Das sind monolithische Code-Behind-Dateien, keine unabhängig testbaren Module.
+The central UI file `UFMT/UI/SkinsPage.xaml.cs` has 1,479 lines. `EmotesPage.xaml.cs` has 740 lines. `AssetRegistryHelper.cs` has 1,210 lines. These are monolithic code-behind files, not independently testable modules.
 
-### 2.3 Datenfluss (Ist-Zustand)
+### 2.3 Data Flow (Current State)
 
 ```text
-FModel-Exporte (.psk/.psa/.json/.png/.wav)
+FModel exports (.psk/.psa/.json/.png/.wav)
         |
         v
 UFMT UI (SkinsPage / EmotesPage)
         |
-        +--> PskReader / PsaReader (Materialnamen, Animationslänge)
-        +--> Blender 5.0 + PSK/PSA-Add-on + BetterFBX
+        +--> PskReader / PsaReader (material names, animation length)
+        +--> Blender 5.0 + PSK/PSA add-on + BetterFBX
         |         -> .fbx
         +--> UE4Editor PythonScriptCommandlet
-        |         -> importiert FBX/Texturen, kocht Assets
+        |         -> imports FBX/textures, cooks assets
         +--> UAssetAPI
-        |         -> bearbeitet Fortnite-Templates (.uasset/.uexp)
+        |         -> edits Fortnite templates (.uasset/.uexp)
         +--> AssetRegistryHelper
-        |         -> injiziert AssetRegistry.bin
-        +--> u4Pak-Port
+        |         -> injects AssetRegistry.bin
+        +--> u4Pak port
                   -> z_.pak
 ```
 
-### 2.4 Vorhandene Seiten
+### 2.4 Existing Pages
 
-| Seite | Status | Umfang |  |
+| Page | Status | Scope |  |
 |---|---|---| --- |
-| Skins | vorhanden | Skin-Ordner, Material-/Texturzuordnung, Preview-Render, Export |  |
-| Emotes | vorhanden | Emote-Ordner, Animationen, Sound, Icons, Export |  |
-| Settings | vorhanden | Pfade zu Blender, UE, Projekt, Importpfade, UE-/FN-Version |  |
-| Dashboard | fehlt | – |  |
-| Asset Browser | fehlt | – |  |
-| Mesh Studio | fehlt | – |  |
-| Texture Studio | fehlt | – |  |
-| Material Studio | fehlt | – |  |
-| Animation Studio | fehlt | – |  |
-| Project Manager | fehlt | – |  |
-| Export Center | fehlt | – |  |
-| Logs & Diagnostics | fehlt | – |  |
+| Skins | present | Skin folders, material/texture assignment, preview render, export |  |
+| Emotes | present | Emote folders, animations, sound, icons, export |  |
+| Settings | present | Paths to Blender, UE, project, import paths, UE/FN version |  |
+| Dashboard | missing | – |  |
+| Asset Browser | missing | – |  |
+| Mesh Studio | missing | – |  |
+| Texture Studio | missing | – |  |
+| Material Studio | missing | – |  |
+| Animation Studio | missing | – |  |
+| Project Manager | missing | – |  |
+| Export Center | missing | – |  |
+| Logs & Diagnostics | missing | – |  |
 
-Die Hauptnavigation in `UFMT/UI/MainWindow.xaml` enthält nur zwei Einträge: „Skins“ und „Emotes“. „Settings“ ist der eingebaute Settings-Eintrag von `NavigationView`. Es gibt keine Seitenleiste mit zehn Modulen und keine Dashboard-Struktur.
+The main navigation in `UFMT/UI/MainWindow.xaml` contains only two entries: "Skins" and "Emotes". "Settings" is the built-in settings entry of `NavigationView`. There is no sidebar with ten modules and no dashboard structure.
 
 ---
 
-## 3. Bestandsaufnahme der Funktionen
+## 3. Feature Inventory
 
-### 3.1 Im Code vorhanden und baubar
+### 3.1 Present in Code and Buildable
 
-Diese Funktionen sind im Quellcode vollständig angelegt und der Build läuft. Ein Laufzeittest mit Fortnite, UE und Blender fand nicht statt.
+These features are fully implemented in the source code and the build succeeds. No runtime test with Fortnite, UE and Blender took place.
 
-| Funktion | Beleg | Einschränkung |
+| Feature | Evidence | Limitation |
 |---|---|---|
-| Einstellungen speichern/laden | `Core/AppSettings.cs`, `UI/SettingsPage.xaml.cs` | Nur einfache Schlüssel-Wert-Ablage, keine Validierung, kein Schema |
-| PSK-Materialnamen lesen | `Core/PskReader.cs` | Keine Größen-/Plausibilitätsprüfung, nur Fortnite-Materialnamen |
-| PSA-Animationslänge lesen | `Core/PsaReader.cs` | Fester Offset 164, keine Prüfung des Chunk-Aufbaus |
-| Blender für PSK/PSA starten | `Blender/FbxConverter.cs` | Benötigt Blender 5.0, PSK/PSA-Add-on und BetterFBX |
-| Blender-Preview rendern | `Blender/BlenderPreviewRenderer.cs` | Kein Echtzeit-Viewport, sondern ein gerendertes PNG |
-| UAssetAPI-Templates bearbeiten | `FnAssetsLogic/SkinAssetCreator.cs`, `EmoteAssetCreator.cs` | Fortnite-spezifische Import-Indizes, keine generische Asset-Erzeugung |
-| Textur-R/B-Tausch | `MaterialTextureAssignment/TextureSwizzler.cs` | Nur Spezialfall für Fortnite-Specular; schreibt in einen `Swizzled`-Ordner |
-| 1×1-Defaulttexturen | `MaterialTextureAssignment/DefaultTextureSetup.cs` | Erzeugt nur Platzhalter-PNGs; keine Formatkonvertierung |
-| AssetRegistry injizieren | `AssetRegistry/AssetRegistryHelper.cs` | Fortnite-spezifisch, handgeschriebener Binärparser |
-| Pak v3 packen | `u4Pak/u4Pak.cs` | Nur Pak-Version 3, synchron, kein Abbruch |
-| UE-Python-Import starten | `UnrealEngine/UnrealProcessRunner.cs` | Fester Temp-Dateipfad, Argumente per String-Verkettung, kein Timeout |
-| UE-Cook starten | `UnrealEngine/UnrealProcessRunner.cs` | Kein Fortschritt, kein Abbruch, keine Prozessbaumsteuerung |
+| Save/load settings | `Core/AppSettings.cs`, `UI/SettingsPage.xaml.cs` | Only simple key-value storage, no validation, no schema |
+| Read PSK material names | `Core/PskReader.cs` | No size/plausibility checks, only Fortnite material names |
+| Read PSA animation length | `Core/PsaReader.cs` | Fixed offset 164, no validation of the chunk structure |
+| Start Blender for PSK/PSA | `Blender/FbxConverter.cs` | Requires Blender 5.0, PSK/PSA add-on and BetterFBX |
+| Render Blender preview | `Blender/BlenderPreviewRenderer.cs` | Not a real-time viewport, but a rendered PNG |
+| Edit UAssetAPI templates | `FnAssetsLogic/SkinAssetCreator.cs`, `EmoteAssetCreator.cs` | Fortnite-specific import indices, no generic asset creation |
+| Texture R/B swap | `MaterialTextureAssignment/TextureSwizzler.cs` | Only a special case for Fortnite specular; writes to a `Swizzled` folder |
+| 1×1 default textures | `MaterialTextureAssignment/DefaultTextureSetup.cs` | Creates only placeholder PNGs; no format conversion |
+| Inject AssetRegistry | `AssetRegistry/AssetRegistryHelper.cs` | Fortnite-specific, hand-written binary parser |
+| Pack pak v3 | `u4Pak/u4Pak.cs` | Only package version 3, synchronous, no cancellation |
+| Start UE Python import | `UnrealEngine/UnrealProcessRunner.cs` | Fixed temp file path, arguments via string concatenation, no timeout |
+| Start UE cook | `UnrealEngine/UnrealProcessRunner.cs` | No progress, no cancellation, no process tree control |
 
-### 3.2 Teilweise funktionsfähig oder stark bedingt
+### 3.2 Partially Functional or Heavily Conditional
 
-| Funktion | Bedingung | Risiko |
+| Feature | Condition | Risk |
 |---|---|---|
-| Skin-Export | Fortnite-Build, modifiziertes UE-Projekt, exakte Ordnerstruktur, Blender + BetterFBX, gültige Templates | Viele harte Abhängigkeiten; kein generisches UE-Projekt |
-| Emote-Export | Fortnite-Build, Fortnite-Skelett, FModel-JSONs, Sounddateien | Fortnite-spezifische Animations- und Soundlogik |
-| Texturzuordnung | Dateinamen mit `_D`, `_M`, `_N`, `_S`, Fortnite-Präfixe wie `T_`, `F_Med_`, `M_Med_` | Reine Heuristik; bei abweichenden Namen falsch |
-| Preview | Blender-Render mit Fortnite-Skelett und Kamera-Setup | Kein interaktives Drehen/Zoomen, keine Echtzeit |
-| Versions-Fixes | Byte-Muster in `.uasset`/`.uexp` | Sehr fragil; bricht bei anderen Cook-Versionen |
-| AssetRegistry | Fortnite-Template und genaue Asset-Pfade | Kein allgemeiner UE-Weg; für eigene Projekte unnötig |
-| Pak-Erzeugung | Pak v3, Fortnite-Paks-Ordner | Für Fortnite-Client gedacht; im Brief ausgeschlossen |
+| Skin export | Fortnite build, modified UE project, exact folder structure, Blender + BetterFBX, valid templates | Many hard dependencies; no generic UE project |
+| Emote export | Fortnite build, Fortnite skeleton, FModel JSONs, sound files | Fortnite-specific animation and sound logic |
+| Texture assignment | File names with `_D`, `_M`, `_N`, `_S`, Fortnite prefixes such as `T_`, `F_Med_`, `M_Med_` | Pure heuristics; wrong when names differ |
+| Preview | Blender render with Fortnite skeleton and camera setup | No interactive rotation/zooming, no real time |
+| Version fixes | Byte patterns in `.uasset`/`.uexp` | Very fragile; breaks with other cook versions |
+| AssetRegistry | Fortnite template and exact asset paths | No general UE path; unnecessary for custom projects |
+| Package creation | Pak v3, Fortnite Paks folder | Intended for the Fortnite client; excluded in the brief |
 
-### 3.3 Veraltet oder technisch fragil
+### 3.3 Outdated or Technically Fragile
 
-1. **Byte-Patching von `.uasset`/`.uexp`**  
-   `UnrealEngine/UeVersion.cs` sucht Byte-Muster und verschiebt Offsets, um Cook-Versionen anzugleichen. Das ist kein dokumentierter UE-Importweg. Es ist schwer testbar und bricht bei abweichenden Assets.
+1. **Byte patching of `.uasset`/`.uexp`**  
+   `UnrealEngine/UeVersion.cs` searches for byte patterns and shifts offsets to match cook versions. This is not a documented UE import path. It is hard to test and breaks with differing assets.
 
-2. **Feste Import-Indizes in Fortnite-Templates**  
-   `SkinAssetCreator` und `EmoteAssetCreator` greifen auf Positionen wie `Imports[2]`, `Imports[9]` oder `DiffusePathIndex = 4` zu. Jede Template-Änderung kann die Bedeutung verschieben.
+2. **Fixed import indices in Fortnite templates**  
+   `SkinAssetCreator` and `EmoteAssetCreator` access positions such as `Imports[2]`, `Imports[9]` or `DiffusePathIndex = 4`. Any template change can shift the meaning.
 
-3. **Handgeschriebener AssetRegistry-Binärparser**  
-   `AssetRegistryHelper` parst und schreibt ein internes Format mit festen Offsets und einer eigenen String-Tabelle. Das ist kein stabiler, dokumentierter UE-Weg.
+3. **Hand-written AssetRegistry binary parser**  
+   `AssetRegistryHelper` parses and writes an internal format with fixed offsets and its own string table. This is not a stable, documented UE path.
 
-4. **PSK/PSA-Leser ohne Robustheit**  
-   `PskReader` und `PsaReader` prüfen weder Chunk-Grenzen noch beschädigte Dateien. Für OFMT sind eigene, getestete Parser oder etablierte Bibliotheken nötig.
+4. **PSK/PSA readers without robustness**  
+   `PskReader` and `PsaReader` check neither chunk boundaries nor damaged files. OFMT needs its own tested parsers or established libraries.
 
-5. **WAV-Längenberechnung mit festen Offsets**  
-   `EmoteFolderScanner.GetSoundWavLength` liest feste Positionen im WAV-Header. WAV-Dateien mit zusätzlichen Chunks oder extensible Headern werden falsch behandelt.
+5. **WAV length calculation with fixed offsets**  
+   `EmoteFolderScanner.GetSoundWavLength` reads fixed positions in the WAV header. WAV files with additional chunks or extensible headers are handled incorrectly.
 
-6. **WinUI-3-Oberfläche ohne Designsystem**  
-   `App.xaml` setzt nur `XamlControlsResources`. Es gibt kein `RequestedTheme="Dark"`, keine Farb-Tokens, keine Typografie-Skala und keine konsistente Abstandslogik. Einige Texte sind hart auf `LightGray`, `White`, `Gold` oder `SkyBlue` gesetzt. Bei hellem Systemtheme ist der Kontrast nicht gesichert.
+6. **WinUI 3 interface without a design system**  
+   `App.xaml` only sets `XamlControlsResources`. There is no `RequestedTheme="Dark"`, no color tokens, no typography scale and no consistent spacing logic. Some texts are hard-coded to `LightGray`, `White`, `Gold` or `SkyBlue`. Contrast is not guaranteed with a light system theme.
 
-7. **Monolithische Code-Behind-Dateien**  
-   Die Skin-Seite enthält Ordnerprüfung, Materialzuordnung, Preview, UE-Import, Cook-Validierung, Asset-Erzeugung, AssetRegistry und Pak-Erzeugung in einer Datei. Das ist nicht unabhängig testbar.
+7. **Monolithic code-behind files**  
+   The skin page contains folder validation, material assignment, preview, UE import, cook validation, asset creation, AssetRegistry and package creation in one file. It is not independently testable.
 
-8. **Kein Testprojekt für UFMT**  
-   Im UFMT-Teil gibt es keine Unit-, Integrations- oder UI-Tests. UAssetAPI hat eigene MSTest-Tests, aber die UFMT-Pipeline wird davon nicht abgedeckt.
+8. **No test project for UFMT**  
+   The UFMT part has no unit, integration or UI tests. UAssetAPI has its own MSTest tests, but they do not cover the UFMT pipeline.
 
-### 3.4 Fehlende Funktionen für OFMT
+### 3.4 Missing Features for OFMT
 
-| OFMT-Modul | Fehlende Kernfunktionen |
+| OFMT module | Missing core features |
 |---|---|
-| Dashboard | Projektübersicht, letzte Assets, Job-Status, Schnellaktionen, Systemstatus |
-| Asset Browser | Index, Ordnerbaum, Thumbnails, Suche, Filter, Sortierung, Metadaten, Favoriten, Mehrfachauswahl, Drag-and-drop, Importstatus |
-| Mesh Studio | Echtzeit-3D-Viewport, Rotation/Zoom, Wireframe, Vertex-/Polygonzahlen, Bounding Box, Normalenprüfung, UV-Informationen, Skalierung, Rotation, Export, Batch |
-| Texture Studio | Vorschau, Auflösung, Kanalinformationen, Formatkonvertierung, Größenoptimierung, Alpha-Erhalt, Batch, Mesh-Zuordnung |
-| Material Studio | Materialbibliothek, Textur-Slots, PBR-Parameter, Emissive, Roughness, Metallic, Normal, Transparenz, Vorschau, dokumentierter UE-Export |
-| Animation Studio | Animationsvorschau, Timeline, Dauer, Frames, Skelettinformationen, Export, Batch, Formatprüfung |
-| Project Manager | Projekte erstellen/öffnen, Pfade, UE-Version, Asset-Verzeichnisse, Exportpfade, Status, Fehler, UEFN-Abgrenzung |
-| Export Center | Mehrfachauswahl, FBX-/Textur-/Material-/Metadaten-Export, Ordnerstruktur, Profile, Batch, Fehlerprotokoll |
-| Settings | Validierung, Pfaderkennung, Theme, Abhängigkeitsprüfung, Profile |
-| Logs & Diagnostics | Datei-Logging, Rotation, Filter, Job-IDs, Exportberichte, Diagnose |
+| Dashboard | Project overview, recent assets, job status, quick actions, system status |
+| Asset Browser | Index, folder tree, thumbnails, search, filters, sorting, metadata, favorites, multi-selection, drag-and-drop, import status |
+| Mesh Studio | Real-time 3D viewport, rotation/zoom, wireframe, vertex/polygon counts, bounding box, normal check, UV information, scaling, rotation, export, batch |
+| Texture Studio | Preview, resolution, channel information, format conversion, size optimization, alpha preservation, batch, mesh assignment |
+| Material Studio | Material library, texture slots, PBR parameters, emissive, roughness, metallic, normal, transparency, preview, documented UE export |
+| Animation Studio | Animation preview, timeline, duration, frames, skeleton information, export, batch, format validation |
+| Project Manager | Create/open projects, paths, UE version, asset directories, export paths, status, errors, UEFN separation |
+| Export Center | Multi-selection, FBX/texture/material/metadata export, folder structure, profiles, batch, error log |
+| Settings | Validation, path detection, theme, dependency check, profiles |
+| Logs & Diagnostics | File logging, rotation, filters, job IDs, export reports, diagnostics |
 
-### 3.5 Konkrete Mängel im Detail
+### 3.5 Specific Deficiencies in Detail
 
-**Build und Plattform**
+**Build and platform**
 
-- `dotnet build UFMT.sln -c Release` scheitert mit `NETSDK1032`: `RuntimeIdentifier 'win-x64'` und `PlatformTarget 'arm64'` sind nicht kompatibel.
-- Ursache: Die Solution enthält ARM64-Konfigurationen, und der Standardaufruf wählt eine ARM64-Plattform, während die RuntimeIdentifier auf `win-x64` stehen.
-- Ein x64-Build funktioniert: `dotnet build UFMT/UFMT.csproj -c Release -p:Platform=x64` → 0 Fehler, 5.690 Warnungen, 25,06 Sekunden.
-- Die Warnungen sind überwiegend XML-Dokumentationswarnungen in UAssetAPI und Assembly-Unification-Warnungen. Sie sind kein funktionaler Fehler, aber ein Qualitätsproblem.
+- `dotnet build UFMT.sln -c Release` fails with `NETSDK1032`: `RuntimeIdentifier 'win-x64'` and `PlatformTarget 'arm64'` are not compatible.
+- Cause: The solution contains ARM64 configurations, and the default invocation selects an ARM64 platform while the RuntimeIdentifier is set to `win-x64`.
+- An x64 build works: `dotnet build UFMT/UFMT.csproj -c Release -p:Platform=x64` → 0 errors, 5,690 warnings, 25.06 seconds.
+- The warnings are mostly XML documentation warnings in UAssetAPI and assembly unification warnings. They are not a functional error, but a quality issue.
 
-**.NET-Version**
+**.NET version**
 
-- Das Projekt zielt auf `net8.0-windows10.0.19041.0`.
-- .NET 8 ist seit November 2026 außerhalb des Supports. Für ein neues Produkt im Dezember 2026 ist .NET 10 LTS die richtige Wahl.
-- Der vorhandene Rechner hat .NET SDK 10.0.401 sowie Laufzeiten für .NET 8 und .NET 10. Der Build mit SDK 10 gegen `net8.0` funktioniert, ist aber keine tragfähige Release-Basis.
+- The project targets `net8.0-windows10.0.19041.0`.
+- .NET 8 has been out of support since November 2026. For a new product in December 2026, .NET 10 LTS is the right choice.
+- The existing machine has .NET SDK 10.0.401 as well as runtimes for .NET 8 and .NET 10. Building with SDK 10 against `net8.0` works, but is not a viable release basis.
 
-**Logging und Fehlerbehandlung**
+**Logging and error handling**
 
-- `Core/Log.cs` schreibt nur in die Konsole.
-- `MainWindow` ruft `AllocConsole()` auf und öffnet damit ein separates Debug-Konsolenfenster. Das ist keine professionelle Logs-&-Diagnostics-Seite.
-- `App.xaml.cs` schreibt bei unbehandelten Ausnahmen nach `%LocalAppData%\UFMT\crash_log.txt`. Es gibt keine Rotation, keine Struktur, keine Job-ID und keine Anzeige in der App.
-- Viele `catch`-Blöcke loggen nur `ex.Message` und verlieren den Stacktrace.
-- Es gibt `async void`-Eventhandler ohne umfassende Fehlergrenze.
-- `UnrealProcessRunner` schreibt immer nach `%TEMP%\ue_import_data.json`. Zwei parallele Importe überschreiben sich.
-- `UnrealProcessRunner` baut Argumente per String-Interpolation. Pfade mit Anführungszeichen oder Sonderzeichen können den Aufruf brechen. Für OFMT ist `ProcessStartInfo.ArgumentList` Pflicht.
+- `Core/Log.cs` writes only to the console.
+- `MainWindow` calls `AllocConsole()` and thereby opens a separate debug console window. This is not a professional Logs & Diagnostics page.
+- `App.xaml.cs` writes unhandled exceptions to `%LocalAppData%\UFMT\crash_log.txt`. There is no rotation, no structure, no job ID and no display in the app.
+- Many `catch` blocks log only `ex.Message` and lose the stack trace.
+- There are `async void` event handlers without a comprehensive error boundary.
+- `UnrealProcessRunner` always writes to `%TEMP%\ue_import_data.json`. Two parallel imports overwrite each other.
+- `UnrealProcessRunner` builds arguments via string interpolation. Paths with quotes or special characters can break the call. For OFMT, `ProcessStartInfo.ArgumentList` is mandatory.
 
 **Performance**
 
-- `U4Pak.Pack` läuft synchron und schreibt Fortschritt auf die Konsole.
-- `BlenderPreviewRenderer` startet Blender und wartet ohne Timeout; hängt Blender, hängt der Job.
-- Es gibt keine Job-Queue und keine Abbruch-Tokens für Export-/Konvertierungsjobs. Vorhanden sind nur Debounce-Tokens für Pfadeingaben. Fortschrittsanzeige, Thumbnail-Cache und Virtualisierung für große Asset-Listen fehlen.
-- Große Ordner werden vollständig synchron durchsucht.
-- `AssetRegistryHelper` und die Template-Bearbeitung laden ganze Dateien in den Speicher; bei großen Sammlungen ist das nicht skalierbar.
+- `U4Pak.Pack` runs synchronously and writes progress to the console.
+- `BlenderPreviewRenderer` starts Blender and waits without a timeout; if Blender hangs, the job hangs.
+- There is no job queue and no cancellation tokens for export/conversion jobs. Only debounce tokens for path inputs exist. Progress display, thumbnail cache and virtualization for large asset lists are missing.
+- Large folders are scanned completely synchronously.
+- `AssetRegistryHelper` and template editing load entire files into memory; this does not scale for large collections.
 
 **UI/UX**
 
-- Kein durchgängiges Dark-Theme.
-- Nur zwei Fachseiten; keine Dashboard- oder Modulstruktur.
-- Keine Statusleiste, keine Job-Anzeige, keine Toasts, keine Fehlerdialoge.
-- Die Skin-Seite ist ein langer `ScrollViewer` mit `StackPanel`; keine Inspector-Spalte, keine Werkzeugleiste, kein Viewport.
-- Die Vorschau ist ein von Blender gerendertes Bild, kein interaktives 3D-Fenster.
-- Die Navigation hat keine Icons für die zehn OFMT-Module und keine Tastaturkürzel.
+- No consistent dark theme.
+- Only two domain pages; no dashboard or module structure.
+- No status bar, no job display, no toasts, no error dialogs.
+- The skin page is a long `ScrollViewer` with a `StackPanel`; no inspector column, no toolbar, no viewport.
+- The preview is an image rendered by Blender, not an interactive 3D window.
+- The navigation has no icons for the ten OFMT modules and no keyboard shortcuts.
 
-**Projektverwaltung**
+**Project management**
 
-- Es gibt nur ein einziges UE-Projekt in den Einstellungen.
-- Es gibt keine Prüfung, ob das `.uproject` zur gewählten Engine-Version passt.
-- Es gibt keine Erkennung installierter UE-Versionen.
-- Es gibt keine UEFN-Abgrenzung.
-- Es gibt keine Projektanlage, keine Asset-Verzeichnisverwaltung und keine Exportpfad-Konfiguration pro Projekt.
+- There is only a single UE project in the settings.
+- There is no check whether the `.uproject` matches the selected engine version.
+- There is no detection of installed UE versions.
+- There is no UEFN separation.
+- There is no project creation, no asset directory management and no per-project export path configuration.
 
-**UE-4.23-Unterstützung**
+**UE 4.23 support**
 
-- Die Versionsliste enthält `UE_4.22`, `UE_4.25`, `UE_4.26` und mehrere `FnGameProj`-Varianten.
-- Ein normaler Eintrag `UE_4.23` fehlt.
-- Die 4.23-Einträge heißen `UE_4.23_FnGameProj8.51`, `UE_4.23_FnGameProj9.10` und `UE_4.23_FnGameProj9.41`. Das sind modifizierte Fortnite-Engine-Builds, keine Standard-UE-4.23.
-- Die Python-Skripte laden Fortnite-Klassen und -Pfade, zum Beispiel `/Game/CID_Template`, `/Game/Base/Head/Skeleton/Base_Head_Skeleton` und `/Game/Characters/Player/Male/Male_Avg_Base/Fortnite_M_Avg_Player_Skeleton`.
-- `UnrealDependencySetup` kopiert Fortnite-Templates in das Projekt. Das ist für eigene UE-4.23-Projekte weder nötig noch zulässig.
+- The version list contains `UE_4.22`, `UE_4.25`, `UE_4.26` and several `FnGameProj` variants.
+- A normal `UE_4.23` entry is missing.
+- The 4.23 entries are named `UE_4.23_FnGameProj8.51`, `UE_4.23_FnGameProj9.10` and `UE_4.23_FnGameProj9.41`. These are modified Fortnite engine builds, not standard UE 4.23.
+- The Python scripts load Fortnite classes and paths, for example `/Game/CID_Template`, `/Game/Base/Head/Skeleton/Base_Head_Skeleton` and `/Game/Characters/Player/Male/Male_Avg_Base/Fortnite_M_Avg_Player_Skeleton`.
+- `UnrealDependencySetup` copies Fortnite templates into the project. This is neither necessary nor permitted for custom UE 4.23 projects.
 
 ---
 
-## 4. Lizenz- und Rechtsprüfung
+## 4. License and Legal Review
 
-### 4.1 Lizenzmatrix
+### 4.1 License Matrix
 
-| Komponente | Lizenz | Wiederverwendung für OFMT | Bedingungen |
+| Component | License | Reuse for OFMT | Conditions |
 |---|---|---|---|
-| UFMT (Originalcode) | MIT, Copyright 2026 notzyron | Teilweise möglich | MIT-Hinweis mitführen; keine Rechte an Epic-Assets oder unlizenzierten Drittteilen |
-| UAssetAPI | MIT, Copyright 2020–2026 atenfyr | Ja | LICENSE und NOTICE mitführen; Apache-2.0-Anteile beachten |
-| UAssetAPI-TestAssets | Keine eigene Lizenz, überwiegend Fremdspiel-Assets | Nein | Nicht ausliefern; durch eigene Testassets ersetzen |
-| UAssetAPI `AC7Decrypt`/`AC7Key.bin` | Spielspezifischer Decrypt-Helfer | Nein | Für OFMT nicht erforderlich; nicht übernehmen |
-| QueenIO | MIT | Ja, aber nicht nötig | Attribution; Code stammt aus einem anderen Spielkontext |
-| AssetRegistryTool | Keine Lizenz hinterlegt | Nein | Ohne ausdrückliche Erlaubnis nicht verwenden |
-| JsonAsAsset | MIT | Fachlich nein | Unterstützt UE 4.26/4.27/5.x, nicht 4.23; nicht nötig |
-| panzi/u4pak | MIT | Rechtlich ja, fachlich nein | Attribution; Pak-Erzeugung für Fortnite ist ausgeschlossen |
-| BetterFBX | Kommerzielle Komponente: GPL-Python + kostenpflichtige C++-Komponente | Nein, nicht bündeln | Nutzer müsste Lizenz erwerben; keine harte Abhängigkeit |
-| io_scene_psk_psa | GPL-3.0-or-later | Nein, nicht bündeln | Bei Weitergabe GPL-Pflichten; PSK/PSA ist für OFMT nicht erforderlich |
-| Blender | GPL-3.0 | Nur als externes Werkzeug | Nicht einbetten, nicht mitliefern; Nutzer installiert Blender |
-| Unreal Engine 4.23 | Epic-EULA | Nur als externes Ziel | Nicht mitliefern; Nutzer installiert UE |
-| Burbank-Fonts | House Industries, kostenpflichtige Lizenz | Nein | Nicht nachweislich frei weiterverteilbar; durch OFL- oder Systemfont ersetzen |
-| Fortnite-Templates und -Assets | Epic Games, urheberrechtlich geschützt | Nein | Nicht ausliefern, nicht als Testdaten verwenden |
-| Windows App SDK / WinUI 3 | Microsoft-Lizenz | Ja | Lizenzbedingungen einhalten |
-| .NET | MIT | Ja | – |
+| UFMT (original code) | MIT, Copyright 2026 notzyron | Partially possible | Include MIT notice; no rights to Epic assets or unlicensed third-party parts |
+| UAssetAPI | MIT, Copyright 2020–2026 atenfyr | Yes | Include LICENSE and NOTICE; observe Apache-2.0 parts |
+| UAssetAPI test assets | No own license, mostly third-party game assets | No | Do not distribute; replace with own test assets |
+| UAssetAPI `AC7Decrypt`/`AC7Key.bin` | Game-specific decrypt helper | No | Not required for OFMT; do not include |
+| QueenIO | MIT | Yes, but not needed | Attribution; code comes from another game context |
+| AssetRegistryTool | No license provided | No | Do not use without explicit permission |
+| JsonAsAsset | MIT | Technically no | Supports UE 4.26/4.27/5.x, not 4.23; not needed |
+| panzi/u4pak | MIT | Legally yes, technically no | Attribution; package creation for Fortnite is excluded |
+| BetterFBX | Commercial component: GPL Python + paid C++ component | No, do not bundle | User would have to buy a license; no hard dependency |
+| io_scene_psk_psa | GPL-3.0-or-later | No, do not bundle | GPL obligations when redistributing; PSK/PSA is not required for OFMT |
+| Blender | GPL-3.0 | Only as an external tool | Do not embed, do not bundle; user installs Blender |
+| Unreal Engine 4.23 | Epic EULA | Only as an external target | Do not bundle; user installs UE |
+| Burbank fonts | House Industries, paid license | No | Not verifiably redistributable for free; replace with OFL or system font |
+| Fortnite templates and assets | Epic Games, copyrighted | No | Do not distribute, do not use as test data |
+| Windows App SDK / WinUI 3 | Microsoft license | Yes | Comply with license terms |
+| .NET | MIT | Yes | – |
 
-**Direkte und transitive Abhängigkeiten von UFMT:**
+**Direct and transitive dependencies of UFMT:**
 
-| Abhängigkeit | Version | Lizenz | Status für OFMT |
+| Dependency | Version | License | Status for OFMT |
 |---|---|---|---|
-| Microsoft.WindowsAppSDK | 2.0.1 | Microsoft Software License Terms | Ja, Bedingungen einhalten |
-| Microsoft.Windows.SDK.BuildTools | 10.0.28000.1839 | Microsoft | Nur Build-Werkzeug; nicht mitliefern |
-| Newtonsoft.Json | 13.0.3 | MIT | Ja, Copyright/NOTICE mitführen |
-| System.Drawing.Common | 10.0.7 | MIT | Nur für das alte Icon; im Neubau durch WinUI-Ressourcen ersetzen |
-| ZstdSharp.Port | 0.8.1 | MIT | Transitiv über UAssetAPI; NOTICE mitführen |
-| PostSharp.Patterns.Diagnostics | 2026.0.7 | Kommerziell | Nur `DebugTracing`; nicht in Release übernehmen |
-| repak | UAssetAPI-Build | MIT | In UAssetAPI-NOTICE; für OFMT nicht nötig |
-| dotmore | UAssetAPI-Build | MIT | In UAssetAPI-NOTICE; nicht direkt verwendet |
-| ZstdNet | UAssetAPI-Build | BSD | In UAssetAPI-NOTICE; nicht direkt verwendet |
-| zstd | UAssetAPI-Build | BSD | In UAssetAPI-NOTICE; nicht direkt verwendet |
-| CUE4Parse | UAssetAPI-NOTICE | Apache-2.0 | Adaptierter Code; NOTICE mitführen, wenn UAssetAPI verwendet wird |
-| UEAssetToolkitGenerator | UAssetAPI-NOTICE | Apache-2.0 | Adaptierter Code; NOTICE mitführen, wenn UAssetAPI verwendet wird |
-| Microsoft.Web.WebView2 | neu in OFMT | Microsoft | WebView2-Runtime prüfen; auf Windows 10 Evergreen installieren |
-| CommunityToolkit.Mvvm | neu in OFMT | MIT | Ja |
-| Microsoft.Extensions.Hosting | neu in OFMT | MIT | Ja |
-| Serilog | neu in OFMT | Apache-2.0 | Ja, NOTICE beachten |
-| Microsoft.Data.Sqlite | neu in OFMT | MIT | Ja |
-| Silk.NET.Assimp | neu in OFMT | MIT; Assimp BSD-3 | Ja, beide Lizenzen mitführen |
-| Magick.NET-Q8-AnyCPU | neu in OFMT | Apache-2.0 | Ja, NOTICE beachten |
-| Three.js | neu in OFMT | MIT | Ja, lokal bündeln |
-| xUnit | neu in OFMT | Apache-2.0 | Nur Tests |
+| Microsoft.WindowsAppSDK | 2.0.1 | Microsoft Software License Terms | Yes, comply with terms |
+| Microsoft.Windows.SDK.BuildTools | 10.0.28000.1839 | Microsoft | Build tool only; do not bundle |
+| Newtonsoft.Json | 13.0.3 | MIT | Yes, include copyright/NOTICE |
+| System.Drawing.Common | 10.0.7 | MIT | Only for the old icon; replace with WinUI resources in the new build |
+| ZstdSharp.Port | 0.8.1 | MIT | Transitive via UAssetAPI; include NOTICE |
+| PostSharp.Patterns.Diagnostics | 2026.0.7 | Commercial | Only `DebugTracing`; do not include in release |
+| repak | UAssetAPI build | MIT | In UAssetAPI NOTICE; not needed for OFMT |
+| dotmore | UAssetAPI build | MIT | In UAssetAPI NOTICE; not used directly |
+| ZstdNet | UAssetAPI build | BSD | In UAssetAPI NOTICE; not used directly |
+| zstd | UAssetAPI build | BSD | In UAssetAPI NOTICE; not used directly |
+| CUE4Parse | UAssetAPI NOTICE | Apache-2.0 | Adapted code; include NOTICE when using UAssetAPI |
+| UEAssetToolkitGenerator | UAssetAPI NOTICE | Apache-2.0 | Adapted code; include NOTICE when using UAssetAPI |
+| Microsoft.Web.WebView2 | new in OFMT | Microsoft | Check WebView2 runtime; install Evergreen on Windows 10 |
+| CommunityToolkit.Mvvm | new in OFMT | MIT | Yes |
+| Microsoft.Extensions.Hosting | new in OFMT | MIT | Yes |
+| Serilog | new in OFMT | Apache-2.0 | Yes, observe NOTICE |
+| Microsoft.Data.Sqlite | new in OFMT | MIT | Yes |
+| Silk.NET.Assimp | new in OFMT | MIT; Assimp BSD-3 | Yes, include both licenses |
+| Magick.NET-Q8-AnyCPU | new in OFMT | Apache-2.0 | Yes, observe NOTICE |
+| Three.js | new in OFMT | MIT | Yes, bundle locally |
+| xUnit | new in OFMT | Apache-2.0 | Tests only |
 
-### 4.2 Kritische Lizenzbefunde
+### 4.2 Critical License Findings
 
-**Befund 1: Die MIT-Lizenz von UFMT ist keine Freigabe für das gesamte Repository.**
+**Finding 1: UFMT's MIT license is not a release for the entire repository.**
 
-Die Root-`LICENSE` ist eine MIT-Lizenz. Sie kann nur Rechte an Code übertragen, die der Lizenzgeber selbst besitzt. Sie erfasst nicht:
+The root `LICENSE` is an MIT license. It can only grant rights to code that the licensor owns. It does not cover:
 
-- Epic-/Fortnite-Assets,
-- die Burbank-Fonts,
-- die Fortnite-Templates in `CookedUeAssets` und `RawUeAssets`,
-- die Fortnite-Lobbyanimationen,
-- das Fortnite-Skelett in `proper_fn_skeleton.blend`,
-- Code aus Quellen ohne Lizenz.
+- Epic/Fortnite assets,
+- the Burbank fonts,
+- the Fortnite templates in `CookedUeAssets` and `RawUeAssets`,
+- the Fortnite lobby animations,
+- the Fortnite skeleton in `proper_fn_skeleton.blend`,
+- code from sources without a license.
 
-Die Dateien liegen im Repository, aber das macht sie nicht MIT-lizenziert.
+The files are in the repository, but that does not make them MIT-licensed.
 
-**Befund 2: `AssetRegistryHelper.cs` ist als Ganzes nicht sauber wiederverwendbar.**
+**Finding 2: `AssetRegistryHelper.cs` as a whole cannot be cleanly reused.**
 
-Der Dateikopf nennt QueenIO (MIT). Ein späterer Kommentar sagt:
+The file header names QueenIO (MIT). A later comment says:
 
-> „Based on AssetRegistryInjector by Code-Vein-Tool-Hub, but with modifications to make it work“  
+> "Based on AssetRegistryInjector by Code-Vein-Tool-Hub, but with modifications to make it work"  
 > `https://github.com/Code-Vein-Tool-Hub/AssetRegistryTool`
 
-Für `AssetRegistryTool` ist laut GitHub-API keine Lizenz hinterlegt (`license: null`). Ohne ausdrückliche Erlaubnis darf dieser Code nicht weiterverwendet werden. OFMT braucht diese Funktion für eigene UE-Projekte nicht, weil der Unreal-Editor die AssetRegistry selbst erzeugt. Der einfachste und sicherste Weg ist: **nicht übernehmen**.
+According to the GitHub API, no license is provided for `AssetRegistryTool` (`license: null`). This code must not be reused without explicit permission. OFMT does not need this feature for custom UE projects because the Unreal Editor creates the AssetRegistry itself. The simplest and safest path is: **do not include it**.
 
-**Befund 3: Die mitgelieferten Fortnite-Assets sind ein Ausschlusskriterium.**
+**Finding 3: The bundled Fortnite assets are a disqualifying factor.**
 
-`UFMT/Assets` ist 116 MB groß. Enthalten sind unter anderem:
+`UFMT/Assets` is 116 MB. It contains, among other things:
 
-- Fortnite-Rarity-/Series-Icons und Locker-Grafiken,
-- die Fonts `burbankbigcondensed_black.otf` und `BurbankBigRegular-Black.otf`,
-- Lobby-PSAs,
+- Fortnite rarity/series icons and locker graphics,
+- the fonts `burbankbigcondensed_black.otf` and `BurbankBigRegular-Black.otf`,
+- lobby PSAs,
 - `proper_fn_skeleton.blend`,
-- vorgebaute `PhysicsImporter`-ZIPs,
-- UI-Grafiken.
+- prebuilt `PhysicsImporter` ZIPs,
+- UI graphics.
 
-`UFMT/CookedUeAssets` und `UFMT/RawUeAssets` enthalten zusätzlich 333 Dateien mit Fortnite-`.uasset`-/`.uexp`-Templates und AssetRegistry-Binaries.
+`UFMT/CookedUeAssets` and `UFMT/RawUeAssets` additionally contain 333 files with Fortnite `.uasset`/`.uexp` templates and AssetRegistry binaries.
 
-Diese Inhalte dürfen nicht in OFMT wandern. Sie sind keine Beispiele für „eigene oder lizenzierte Inhalte“. Sie sind Epic-Inhalte.
+This content must not move into OFMT. It is not an example of "own or licensed content". It is Epic content.
 
-**Befund 4: UAssetAPI ist nutzbar, aber nicht als Komplettpaket.**
+**Finding 4: UAssetAPI is usable, but not as a complete package.**
 
-UAssetAPI selbst ist MIT-lizenziert. Die Bibliothek enthält jedoch:
+UAssetAPI itself is MIT-licensed. However, the library contains:
 
-- `UAssetAPI.Tests/TestAssets` mit 51 MB und 176 `.uasset`/`.umap`-Dateien, überwiegend aus Fremdspielen,
-- `Resources/AC7Key.bin` und `AC7Decrypt.cs` für einen spielspezifischen Decrypt-Fall,
-- Pak- und native Repak-Bindings, die für OFMT nicht gebraucht werden.
+- `UAssetAPI.Tests/TestAssets` with 51 MB and 176 `.uasset`/`.umap` files, mostly from third-party games,
+- `Resources/AC7Key.bin` and `AC7Decrypt.cs` for a game-specific decryption case,
+- pak and native repak bindings that are not needed for OFMT.
 
-Für OFMT gilt:
+For OFMT:
 
-- UAssetAPI als NuGet-Paket referenzieren, nicht den gesamten Quellbaum forken.
-- `LICENSE` und `NOTICE.md` mitführen.
-- TestAssets, AC7-Material und nicht benötigte Pak-Bindings nicht ausliefern.
-- Zunächst nur lesend für eigene `.uasset`-Metadaten verwenden.
-- Kein Schreiben von `.uasset`-Dateien in v1.0, solange keine eigene 4.23-Testreihe existiert.
+- Reference UAssetAPI as a NuGet package, do not fork the entire source tree.
+- Include `LICENSE` and `NOTICE.md`.
+- Do not distribute test assets, AC7 material or unneeded pak bindings.
+- At first, use it only read-only for own `.uasset` metadata.
+- Do not write `.uasset` files in v1.0 as long as no own 4.23 test suite exists.
 
-**Befund 5: Der UFMT-Workflow verletzt den Scope des Briefs.**
+**Finding 5: The UFMT workflow violates the scope of the brief.**
 
-Die README beschreibt ausdrücklich:
+The README explicitly describes:
 
-- Fortnite-Assets in ältere Fortnite-Builds importieren,
-- `.pak` erzeugen,
-- `.pak` in den `Paks`-Ordner eines Fortnite-Builds kopieren,
-- eine `.sig`-Datei kopieren und umbenennen,
-- das Spiel starten.
+- importing Fortnite assets into older Fortnite builds,
+- creating `.pak` files,
+- copying `.pak` files into the `Paks` folder of a Fortnite build,
+- copying and renaming a `.sig` file,
+- starting the game.
 
-Das ist eine Veränderung eines geschützten Fortnite-Clients. Der Brief verbietet genau das:
+This modifies a protected Fortnite client. The brief explicitly forbids exactly that:
 
-> „Keine Eingriffe in geschützte Fortnite-Clients, keine Umgehung von Verschlüsselung oder Anti-Cheat und keine unautorisierte Extraktion oder Wiederverwendung von Fortnite-Inhalten.“
+> "No interference with protected Fortnite clients, no bypassing of encryption or anti-cheat, and no unauthorized extraction or reuse of Fortnite content."
 
-OFMT darf diese Pipeline daher weder übernehmen noch nachbauen. Das ist keine technische Einschränkung, sondern eine Produktgrenze.
+OFMT must therefore neither adopt nor recreate this pipeline. This is not a technical limitation, but a product boundary.
 
-**Befund 6: UFMT hat keine NOTICE-Datei für die adaptierten MIT-Komponenten.**
+**Finding 6: UFMT has no NOTICE file for the adapted MIT components.**
 
-Die README nennt QueenIO, AssetRegistryTool, JsonAsAsset und u4pak. Das ist eine Danksagung, kein Lizenztext. Bei einer Wiederverwendung müssten die MIT-Texte und Copyright-Hinweise mitgeliefert werden. Für OFMT werden diese Komponenten nicht übernommen. UAssetAPI bringt `LICENSE` und `NOTICE.md` mit; diese werden übernommen.
+The README names QueenIO, AssetRegistryTool, JsonAsAsset and u4pak. That is an acknowledgment, not a license text. On reuse, the MIT texts and copyright notices would have to be included. These components are not adopted for OFMT. UAssetAPI includes `LICENSE` and `NOTICE.md`; these are adopted.
 
-### 4.3 Was rechtmäßig wiederverwendet werden kann
+### 4.3 What Can Be Legally Reused
 
-**Ja, mit Bedingungen:**
+**Yes, with conditions:**
 
 1. **UAssetAPI (MIT)**  
-   Als allgemeine Bibliothek für eigene UE-Assets. Lizenz und NOTICE mitführen. Nur die allgemeinen Asset-Klassen verwenden, keine spielspezifischen Keys oder TestAssets.
+   As a general library for custom UE assets. Include license and NOTICE. Use only the general asset classes, no game-specific keys or test assets.
 
-2. **Allgemeine Ideen und Schnittstellenmuster**  
-   Zum Beispiel: Blender als separater Prozess starten, FBX erzeugen, UE per Python importieren. Diese Muster sind keine geschützte Codeübernahme. Der Code für OFMT wird neu geschrieben.
+2. **General ideas and interface patterns**  
+   For example: starting Blender as a separate process, generating FBX, importing into UE via Python. These patterns are not protected code reuse. The code for OFMT is written from scratch.
 
-3. **Der u4pak-Port (MIT)**  
-   Rechtlich wiederverwendbar, aber fachlich nicht nötig. Für eigene UE-Projekte ist `UnrealPak` der richtige Weg. Für Fortnite-Pak-Injection ist er ausgeschlossen.
+3. **The u4pak port (MIT)**  
+   Legally reusable, but technically not needed. For custom UE projects, `UnrealPak` is the right path. It is excluded for Fortnite pak injection.
 
-4. **QueenIO-Anteile (MIT)**  
-   Rechtlich möglich, aber nur relevant für die AssetRegistry-Injection, die OFMT nicht braucht. Nicht übernehmen.
+4. **QueenIO parts (MIT)**  
+   Legally possible, but only relevant for AssetRegistry injection, which OFMT does not need. Do not include.
 
-**Nein:**
+**No:**
 
-- Fortnite-Templates, Icons, Fonts, Lobbyanimationen, Skelett,
-- `AssetRegistryHelper.cs` als Ganzes,
-- BetterFBX als gebündelte Komponente,
-- PSK/PSA-Add-on als gebündelte Komponente,
-- UAssetAPI-TestAssets und AC7-Material,
-- die Fortnite-spezifischen Python-Importskripte,
-- die Fortnite-spezifischen `UeVersion`-/`FnVersion`-Tabellen,
-- die UFMT-UI als Grundlage.
+- Fortnite templates, icons, fonts, lobby animations, skeleton,
+- `AssetRegistryHelper.cs` as a whole,
+- BetterFBX as a bundled component,
+- PSK/PSA add-on as a bundled component,
+- UAssetAPI test assets and AC7 material,
+- the Fortnite-specific Python import scripts,
+- the Fortnite-specific `UeVersion`/`FnVersion` tables,
+- the UFMT UI as a foundation.
 
 ---
 
-## 5. Technische Kompatibilität
+## 5. Technical Compatibility
 
-### 5.1 Windows 11, .NET und WinUI 3
+### 5.1 Windows 11, .NET and WinUI 3
 
-| Punkt | Befund |
+| Point | Finding |
 |---|---|
-| Windows 10/11 | Build getestet auf Windows 11 (10.0.26200); Windows 10 1809+ ist Ziel, aber nicht getestet |
-| Ziel-Framework | `net8.0-windows10.0.19041.0`; Mindestversion Windows 10 1809 |
-| UI-Framework | WinUI 3 / Windows App SDK 2.0.1 |
-| Architektur | x64-Build erfolgreich; ARM64-Konfiguration im Solution-Standard fehlerhaft |
-| Deployment | unpackaged, self-contained, Single-File; Release-EXE laut GitHub 359 MB |
-| .NET-Support | .NET 8 ist seit November 2026 EOL; für OFMT .NET 10 LTS verwenden |
-| DPI | `PerMonitorV2` im Manifest vorhanden |
-| Long Paths | nicht im Manifest aktiviert; für tiefe Exportpfade ergänzen |
+| Windows 10/11 | Build tested on Windows 11 (10.0.26200); Windows 10 1809+ is the target, but not tested |
+| Target framework | `net8.0-windows10.0.19041.0`; minimum version Windows 10 1809 |
+| UI framework | WinUI 3 / Windows App SDK 2.0.1 |
+| Architecture | x64 build successful; ARM64 configuration in the solution default is faulty |
+| Deployment | unpackaged, self-contained, single-file; release EXE according to GitHub 359 MB |
+| .NET support | .NET 8 has been EOL since November 2026; use .NET 10 LTS for OFMT |
+| DPI | `PerMonitorV2` present in the manifest |
+| Long paths | not enabled in the manifest; add for deep export paths |
 
-**Fazit:** Windows 10 und Windows 11 sind technisch kein Hindernis. Der vorhandene Code baut unter Windows 11. Für ein neues Produkt ist .NET 8 jedoch keine zukunftsfähige Basis. Die Plattformkonfiguration muss im neuen Projekt von Anfang an sauber sein: eine Solution, eine primäre Plattform (x64), klare Publish-Profile. Auf Windows 10 muss die WebView2-Evergreen-Runtime vorhanden sein oder mitinstalliert werden.
+**Conclusion:** Windows 10 and Windows 11 are not a technical obstacle. The existing code builds on Windows 11. For a new product, however, .NET 8 is not a future-proof basis. The platform configuration must be clean from the start in the new project: one solution, one primary platform (x64), clear publish profiles. On Windows 10, the WebView2 Evergreen runtime must be present or installed with the app.
 
 ### 5.2 Unreal Engine 4.23
 
-**Was belegt ist:**
+**What is proven:**
 
-- UE 4.23 ist eine reale UE4-Version mit Python-Editor-Scripting.
-- Die UE-4.23-Release-Notes nennen „Python Import/Export FBX“ als neue Funktion.
-- UAssetAPI unterstützt UE 4.23 auf Dateiebene und hat 4.23-Testfälle.
-- UE 4.23 importiert FBX, OBJ (statisch), PNG, TGA, JPG und WAV über den Editor.
+- UE 4.23 is a real UE4 version with Python editor scripting.
+- The UE 4.23 release notes list "Python Import/Export FBX" as a new feature.
+- UAssetAPI supports UE 4.23 at file level and has 4.23 test cases.
+- UE 4.23 imports FBX, OBJ (static), PNG, TGA, JPG and WAV through the editor.
 
-**Was UFMT nicht leistet:**
+**What UFMT does not provide:**
 
-- UFMT hat keinen Eintrag für ein normales UE-4.23-Projekt.
-- Die 4.23-Pfade sind auf modifizierte `FnGameProj`-Builds und Fortnite-Klassen zugeschnitten.
-- Die Python-Skripte importieren Fortnite-Skelette und Fortnite-Templates.
-- Die Exportlogik erzeugt Fortnite-Cosmetics und eine Fortnite-`AssetRegistry.bin`, keine generischen UE-Assets.
-- Die Byte-Patches in `UeVersion.cs` sind an konkrete Cook-Versionen gebunden.
+- UFMT has no entry for a normal UE 4.23 project.
+- The 4.23 paths are tailored to modified `FnGameProj` builds and Fortnite classes.
+- The Python scripts import Fortnite skeletons and Fortnite templates.
+- The export logic creates Fortnite cosmetics and a Fortnite `AssetRegistry.bin`, not generic UE assets.
+- The byte patches in `UeVersion.cs` are tied to specific cook versions.
 
-**Was für OFMT neu bewiesen werden muss:**
+**What must be proven anew for OFMT:**
 
-1. Ein FBX aus Blender lässt sich mit UE 4.23 über `AssetImportTask` und `FbxImportUI` importieren.
-2. Die Eigenschaftsnamen und Enums (`FBXImportType`, `FbxSkeletalMeshImportData`, `FbxAnimSequenceImportData`) sind in 4.23 vorhanden und verhalten sich wie erwartet.
-3. Statische Meshes, skeletal Meshes und Animationen erhalten die richtige Skalierung, Achse und Knochenzuordnung.
-4. Texturen erhalten die richtigen Einstellungen (`TC_Default`, `TC_Normalmap`, `TC_Masks`, sRGB).
-5. Der Import läuft ohne Fortnite-Klassen und ohne Epic-Templates.
+1. An FBX from Blender can be imported with UE 4.23 via `AssetImportTask` and `FbxImportUI`.
+2. The property names and enums (`FBXImportType`, `FbxSkeletalMeshImportData`, `FbxAnimSequenceImportData`) exist in 4.23 and behave as expected.
+3. Static meshes, skeletal meshes and animations get the right scale, axis and bone mapping.
+4. Textures get the right settings (`TC_Default`, `TC_Normalmap`, `TC_Masks`, sRGB).
+5. The import runs without Fortnite classes and without Epic templates.
 
-**Wichtig:** Es gibt in dieser Umgebung keine UE-4.23-Installation. Diese Punkte sind in Phase 2 mit einem echten 4.23-Projekt zu testen. Bis dahin darf OFMT keine „getestete UE-4.23-Integration“ behaupten.
+**Important:** There is no UE 4.23 installation in this environment. These points must be tested in Phase 2 with a real 4.23 project. Until then, OFMT must not claim a "tested UE 4.23 integration".
 
-**glTF/GLB:** Eine stabile, dokumentierte native glTF-Pipeline für UE 4.23 ist nicht belegt. OFMT sollte glTF/GLB als **Eingabeformate** unterstützen, sie aber für den UE-Export nach FBX konvertieren. FBX ist der sichere, dokumentierte UE-4.23-Weg.
+**glTF/GLB:** A stable, documented native glTF pipeline for UE 4.23 is not proven. OFMT should support glTF/GLB as **input formats**, but convert them to FBX for UE export. FBX is the safe, documented UE 4.23 path.
 
-### 5.3 Blender und Dateiformate
+### 5.3 Blender and File Formats
 
-| Format | Import in OFMT | Export nach UE 4.23 | Bemerkung |
+| Format | Import into OFMT | Export to UE 4.23 | Note |
 |---|---|---|---|
-| FBX | ja, über Assimp/Three.js | ja, über Blender | Hauptformat für Meshes und Animationen |
-| OBJ | ja | ja, statisch | Kein Skelett, keine Animation |
-| glTF | ja | nein, nach FBX konvertieren | Für Vorschau und Archiv |
-| GLB | ja | nein, nach FBX konvertieren | Für Vorschau und Archiv |
-| PNG | ja | ja | Transparenz erhalten |
-| TGA | ja | ja | 32-Bit-Alpha unterstützen |
-| JPG | ja | ja | Kein Alpha |
-| WAV | ja | ja | PCM, Kanäle und Samplerate prüfen |
-| PSK/PSA | optional | nur über Blender-Add-on | Nicht Kern von OFMT, GPL-/Add-on-Abhängigkeit |
-| DDS | optional lesen | ja, wenn UE-kompatibel | Kanal-/Kompressionsprüfung nötig |
+| FBX | yes, via Assimp/Three.js | yes, via Blender | Main format for meshes and animations |
+| OBJ | yes | yes, static | No skeleton, no animation |
+| glTF | yes | no, convert to FBX | For preview and archive |
+| GLB | yes | no, convert to FBX | For preview and archive |
+| PNG | yes | yes | Preserve transparency |
+| TGA | yes | yes | Support 32-bit alpha |
+| JPG | yes | yes | No alpha |
+| WAV | yes | yes | Check PCM, channels and sample rate |
+| PSK/PSA | optional | only via Blender add-on | Not core to OFMT, GPL/add-on dependency |
+| DDS | optional read | yes, if UE-compatible | Channel/compression check required |
 
-**Blender-Strategie:**
+**Blender strategy:**
 
-- Blender ist ein externes Werkzeug, kein Bestandteil der App.
-- Keine Bündelung von Blender oder GPL-Add-ons.
-- Keine harte Abhängigkeit von BetterFBX. Blender 4.2 LTS+ und 5.x mit dem integrierten FBX-Exporter testen.
-- Der Nutzer kann BetterFBX optional selbst installieren; OFMT erkennt es, verlangt es aber nicht.
-- PSK/PSA nur als optionales Zusatzformat, nicht als Pflichtpfad.
+- Blender is an external tool, not part of the app.
+- Do not bundle Blender or GPL add-ons.
+- No hard dependency on BetterFBX. Test Blender 4.2 LTS+ and 5.x with the integrated FBX exporter.
+- The user can optionally install BetterFBX themselves; OFMT detects it but does not require it.
+- PSK/PSA only as an optional additional format, not as a mandatory path.
 
-**Skalierung und Achsen:** Blender, FBX und UE verwenden unterschiedliche Einheiten und Achsen. UFMT löst das mit `my_scale=0.01` im BetterFBX-Export. Für OFMT muss die Skalierung pro Exportprofil getestet werden: 1 Blender-Meter = 100 UE-Zentimeter. Ein falscher Faktor ist ein häufiger Fehler und muss in der Vorschau und im Exportbericht geprüft werden.
+**Scale and axes:** Blender, FBX and UE use different units and axes. UFMT solves this with `my_scale=0.01` in the BetterFBX export. For OFMT, scaling must be tested per export profile: 1 Blender meter = 100 UE centimeters. A wrong factor is a common error and must be checked in the preview and in the export report.
 
 ### 5.4 UAssetAPI
 
-| Punkt | Befund |
+| Point | Finding |
 |---|---|
 | Version | 1.1.1 |
-| Lizenz | MIT, mit NOTICE für Apache-2.0-Anteile |
-| Unterstützte Engine-Versionen | ca. 4.13 bis 5.7 |
-| UE 4.23 | eigener Testfall im UAssetAPI-Testsatz |
-| Schreiben | möglich, aber nicht für OFMT v1.0 nötig |
-| Risiko | niedrig, wenn nur lesend und mit eigenen Assets verwendet |
+| License | MIT, with NOTICE for Apache-2.0 parts |
+| Supported engine versions | approx. 4.13 to 5.7 |
+| UE 4.23 | dedicated test case in the UAssetAPI test suite |
+| Writing | possible, but not needed for OFMT v1.0 |
+| Risk | low when used read-only and with own assets |
 
-**Empfehlung:** UAssetAPI optional und schreibgeschützt einsetzen, um eigene `.uasset`-Dateien im Asset Browser zu inspizieren. Keine `.uasset`-Erzeugung und keine Binary-Injection in v1.0. Der Export erfolgt über FBX/Texturen/JSON und den UE-Editor.
+**Recommendation:** Use UAssetAPI optionally and read-only to inspect own `.uasset` files in the Asset Browser. No `.uasset` creation and no binary injection in v1.0. Export happens via FBX/textures/JSON and the UE editor.
 
-### 5.5 Weitere technische Hindernisse
+### 5.5 Additional Technical Obstacles
 
-1. **Kein Echtzeit-Viewport in UFMT.** Die Vorschau ist ein Blender-Render. OFMT braucht einen eigenen Viewport.
-2. **Skinned Meshes und Animationen.** FBX-Skelette, Bone-Mapping, Root Motion und Retargeting sind komplexer als statische Meshes. Der Prototyp muss skeletal Meshes und eine einfache Animation enthalten.
-3. **Materialexport.** UE-Materialgraphen lassen sich nicht zuverlässig als JSON serialisieren. Der sichere Weg ist ein dokumentiertes Material-JSON plus ein getesteter UE-4.23-Importskript für Material-Instanzen. Kein Versprechen eines vollautomatischen Materialgraph-Baus.
-4. **Projekterstellung.** Ein `.uproject` allein ist noch kein vollständiges UE-Projekt. OFMT kann eine Projektbeschreibung und Ordnerstruktur anlegen; die vollständige Generierung muss gegen UE 4.23 getestet werden. Bis dahin ist „Projekt registrieren/öffnen“ der sichere Weg.
-5. **Lange Pfade, Unicode, Dateisperren.** Windows-Explorer, Antivirus und UE halten Dateien teilweise offen. Exporte brauchen Retry, klare Fehlermeldungen und einen Staging-Ordner.
-6. **Kindprozesse.** Blender und UE müssen mit `ArgumentList`, Timeout, Log-Capture und `Kill(entireProcessTree: true)` gesteuert werden. UFMT macht das nicht.
-
----
-
-## 6. Abgleich mit dem OFMT-Brief
-
-### 6.1 Modulstatus
-
-| Modul | UFMT-Basis | Bewertung |
-|---|---|---|
-| Dashboard | keine | 0 % |
-| Asset Browser | keine | 0 % |
-| Mesh Studio | nur PSK→FBX und Blender-Preview | ca. 10 % |
-| Texture Studio | nur PNG-Kopieren und Fortnite-Zuordnung | ca. 5 % |
-| Material Studio | nur Fortnite-Materialinstanzen aus Templates | ca. 15 %, nicht wiederverwendbar |
-| Animation Studio | nur PSA-Länge und Blender-Konvertierung | ca. 10 % |
-| Project Manager | nur Pfadfelder in Settings | ca. 10 % |
-| Export Center | nur feste Fortnite-Pak-Pipeline | ca. 15 %, nicht wiederverwendbar |
-| Settings | Pfadfelder, keine Validierung | ca. 40 % |
-| Logs & Diagnostics | Konsole und Crash-Datei | ca. 10 % |
-
-**Gesamtbild:** Es gibt keine Seite, die die OFMT-Anforderungen erfüllt. Die Prozentwerte sind grobe Anteile an Ideen oder Einzelroutinen, kein wiederverwendbarer Produktumfang.
-
-### 6.2 Anforderungsabgleich
-
-| Anforderung | Erfüllt durch UFMT? | Kommentar |
-|---|---|---|
-| Dark UI, professionelle Optik | nein | Kein Theme, keine Design-Tokens, nur zwei Fachseiten |
-| Zehn Hauptseiten | nein | Nur Skins, Emotes, Settings |
-| Asset-Thumbnails, Suche, Filter | nein | Kein Asset Browser |
-| Mesh-Vorschau, Wireframe, BBox, Normalen, UV | nein | Nur Blender-PNG |
-| Texturkonvertierung, Kanäle, Batch | nein | Nur R/B-Swizzle und 1×1-Defaults; keine Formatkonvertierung, Auflösungsoptimierung oder Batch-Verarbeitung |
-| Materialparameter, Emissive, Roughness, Metallic | nein | Nur Fortnite-Texturslots und Skin-Boost-Farbe |
-| Animations-Timeline, Frames, Skelett | nein | Nur PSA-Länge |
-| Projektverwaltung, UE-Versionen, UEFN-Abgrenzung | nein | Nur ein Pfadfeld |
-| Batch-Export, Profile, Berichte, Ordnerstruktur | nein | Feste Fortnite-Pipeline |
-| Hintergrundjobs, Abbruch, Fortschritt | teilweise | Async/await vorhanden, aber keine Queue/Abbruch |
-| Fehlerbehandlung, Logs | teilweise | Konsole, Crash-Datei; keine strukturierten Logs |
-| Tests | nein | Keine UFMT-Tests |
-| Dokumentation | teilweise | README für Fortnite-Workflow, keine OFMT-Dokumentation |
-
-### 6.3 Was UFMT als Anschauungsmaterial liefert
-
-UFMT zeigt, wie man:
-
-- Blender als separaten Prozess startet,
-- UE per Python-Commandlet anspricht,
-- FBX/Texturen in ein UE-Projekt importiert,
-- eine Vorschau als Bild erzeugt,
-- Einstellungen in JSON speichert,
-- eine einfache WinUI-3-Navigation baut.
-
-Diese Muster sind nützlich, aber sie sind kein Produktcode für OFMT. Sie werden neu und sauber implementiert.
+1. **No real-time viewport in UFMT.** The preview is a Blender render. OFMT needs its own viewport.
+2. **Skinned meshes and animations.** FBX skeletons, bone mapping, root motion and retargeting are more complex than static meshes. The prototype must include skeletal meshes and a simple animation.
+3. **Material export.** UE material graphs cannot be reliably serialized as JSON. The safe path is a documented material JSON plus a tested UE 4.23 import script for material instances. Do not promise fully automatic material graph construction.
+4. **Project creation.** A `.uproject` alone is not a complete UE project. OFMT can create a project description and folder structure; full generation must be tested against UE 4.23. Until then, "register/open project" is the safe path.
+5. **Long paths, Unicode, file locks.** Windows Explorer, antivirus and UE sometimes keep files open. Exports need retries, clear error messages and a staging folder.
+6. **Child processes.** Blender and UE must be controlled with `ArgumentList`, timeout, log capture and `Kill(entireProcessTree: true)`. UFMT does not do this.
 
 ---
 
-## 7. Empfohlene Architektur
+## 6. Comparison with the OFMT Brief
 
-### 7.1 Grundentscheidung
+### 6.1 Module Status
 
-**Empfehlung:** Neubau als modulare .NET-10-LTS-Anwendung mit WinUI 3, WebView2/Three.js-Viewport und klaren Adaptern für Blender und UE 4.23.
+| Module | UFMT basis | Rating |
+|---|---|---|
+| Dashboard | none | 0 % |
+| Asset Browser | none | 0 % |
+| Mesh Studio | only PSK→FBX and Blender preview | approx. 10 % |
+| Texture Studio | only PNG copying and Fortnite assignment | approx. 5 % |
+| Material Studio | only Fortnite material instances from templates | approx. 15 %, not reusable |
+| Animation Studio | only PSA length and Blender conversion | approx. 10 % |
+| Project Manager | only path fields in Settings | approx. 10 % |
+| Export Center | only fixed Fortnite pak pipeline | approx. 15 %, not reusable |
+| Settings | path fields, no validation | approx. 40 % |
+| Logs & Diagnostics | console and crash file | approx. 10 % |
 
-Warum WinUI 3 und nicht Avalonia?
+**Overall picture:** There is no page that meets the OFMT requirements. The percentages are rough shares of ideas or individual routines, not reusable product scope.
 
-- Der vorhandene Code ist bereits C#/WinUI 3; das Team kennt die Plattform.
-- Windows 10 und Windows 11 sind das Ziel; Windows 11 ist die primäre Testplattform. Native Dateidialoge, Drag-and-drop und DPI-Verhalten sind wichtig. Auf Windows 10 wird die WebView2-Evergreen-Runtime geprüft.
-- Ein professionelles Dark-UI ist mit WinUI 3 und einem eigenen Designsystem gut erreichbar.
-- Der 3D-Viewport wird über WebView2/Three.js entkoppelt. Damit ist die UI nicht von einer Direct3D-Interop-Lösung abhängig.
+### 6.2 Requirements Comparison
 
-**Fallback:** Wenn WebView2 bei großen Meshes oder im Offline-Betrieb nicht überzeugt, wird der Viewport in Phase 2 auf Avalonia + OpenGL oder WinUI 3 + Direct3D/SwapChainPanel umgestellt. Die Domänenschicht bleibt davon unberührt.
+| Requirement | Met by UFMT? | Comment |
+|---|---|---|
+| Dark UI, professional look | no | No theme, no design tokens, only two domain pages |
+| Ten main pages | no | Only Skins, Emotes, Settings |
+| Asset thumbnails, search, filters | no | No Asset Browser |
+| Mesh preview, wireframe, BBox, normals, UV | no | Only Blender PNG |
+| Texture conversion, channels, batch | no | Only R/B swizzle and 1×1 defaults; no format conversion, resolution optimization or batch processing |
+| Material parameters, emissive, roughness, metallic | no | Only Fortnite texture slots and skin boost color |
+| Animation timeline, frames, skeleton | no | Only PSA length |
+| Project management, UE versions, UEFN separation | no | Only one path field |
+| Batch export, profiles, reports, folder structure | no | Fixed Fortnite pipeline |
+| Background jobs, cancellation, progress | partially | Async/await present, but no queue/cancellation |
+| Error handling, logs | partially | Console, crash file; no structured logs |
+| Tests | no | No UFMT tests |
+| Documentation | partially | README for Fortnite workflow, no OFMT documentation |
 
-### 7.2 Technologieauswahl
+### 6.3 What UFMT Provides as Reference Material
 
-| Aufgabe | Empfehlung | Lizenz | Begründung |
+UFMT shows how to:
+
+- start Blender as a separate process,
+- call UE via a Python commandlet,
+- import FBX/textures into a UE project,
+- generate a preview as an image,
+- save settings in JSON,
+- build a simple WinUI 3 navigation.
+
+These patterns are useful, but they are not product code for OFMT. They are implemented anew and cleanly.
+
+---
+
+## 7. Recommended Architecture
+
+### 7.1 Core Decision
+
+**Recommendation:** A new build as a modular .NET 10 LTS application with WinUI 3, a WebView2/Three.js viewport and clear adapters for Blender and UE 4.23.
+
+Why WinUI 3 and not Avalonia?
+
+- The existing code is already C#/WinUI 3; the team knows the platform.
+- Windows 10 and Windows 11 are the target; Windows 11 is the primary test platform. Native file dialogs, drag-and-drop and DPI behavior matter. On Windows 10, the WebView2 Evergreen runtime is checked.
+- A professional dark UI is well achievable with WinUI 3 and a custom design system.
+- The 3D viewport is decoupled via WebView2/Three.js. This keeps the UI independent of a Direct3D interop solution.
+
+**Fallback:** If WebView2 does not perform well with large meshes or in offline operation, the viewport will be switched in Phase 2 to Avalonia + OpenGL or WinUI 3 + Direct3D/SwapChainPanel. The domain layer is unaffected.
+
+### 7.2 Technology Selection
+
+| Task | Recommendation | License | Rationale |
 |---|---|---|---|
-| Runtime | .NET 10 LTS | MIT | Support bis 2028, aktueller Stand |
-| UI | WinUI 3 / Windows App SDK | Microsoft | Native Windows-App, Dark Theme, DPI |
-| MVVM | CommunityToolkit.Mvvm | MIT | Schlank, testbar, keine Magie |
-| DI/Host | Microsoft.Extensions.Hosting | MIT | Job-Queue, Logging, Konfiguration |
-| Logging | Serilog + File Sink | Apache-2.0 | Strukturierte Logs, Rotation, Filter |
-| Asset-Index | SQLite + Microsoft.Data.Sqlite | MIT | Große Sammlungen, Suche, Metadaten, FTS |
-| Mesh-Import | Assimp über Silk.NET.Assimp | MIT/BSD-3 | FBX, OBJ, glTF, GLB; Metadaten und Validierung |
-| 3D-Viewport | Three.js im WebView2 | MIT | FBX/OBJ/GLTF/GLB, Skelett, Animation, Wireframe, BBox |
-| Texturen | Magick.NET-Q8-AnyCPU | Apache-2.0 | PNG/TGA/JPG/DDS, Alpha, Kanäle, Thumbnails |
-| Materialien | Eigenes JSON-Schema `.ofmtmat` | Eigen | Dokumentiert, versionierbar, UE-unabhängig |
-| UAsset-Metadaten | UAssetAPI (nur lesen) | MIT | Eigene `.uasset`-Inspektion, optional |
-| FBX-Export | Blender CLI (extern) | GPL-3.0 | Zuverlässiger FBX-Export ohne proprietäre SDK-Bindung |
-| UE-Import | UE 4.23 Python (extern) | Epic-EULA | Dokumentierter Editor-Weg, keine Binary-Injection |
-| Tests | xUnit | Apache-2.0 | Modultests, Golden Files, Integrationstests |
+| Runtime | .NET 10 LTS | MIT | Support until 2028, current state |
+| UI | WinUI 3 / Windows App SDK | Microsoft | Native Windows app, dark theme, DPI |
+| MVVM | CommunityToolkit.Mvvm | MIT | Lean, testable, no magic |
+| DI/host | Microsoft.Extensions.Hosting | MIT | Job queue, logging, configuration |
+| Logging | Serilog + file sink | Apache-2.0 | Structured logs, rotation, filters |
+| Asset index | SQLite + Microsoft.Data.Sqlite | MIT | Large collections, search, metadata, FTS |
+| Mesh import | Assimp via Silk.NET.Assimp | MIT/BSD-3 | FBX, OBJ, glTF, GLB; metadata and validation |
+| 3D viewport | Three.js in WebView2 | MIT | FBX/OBJ/GLTF/GLB, skeleton, animation, wireframe, BBox |
+| Textures | Magick.NET-Q8-AnyCPU | Apache-2.0 | PNG/TGA/JPG/DDS, alpha, channels, thumbnails |
+| Materials | Custom JSON schema `.ofmtmat` | Own | Documented, versionable, UE-independent |
+| UAsset metadata | UAssetAPI (read-only) | MIT | Own `.uasset` inspection, optional |
+| FBX export | Blender CLI (external) | GPL-3.0 | Reliable FBX export without proprietary SDK binding |
+| UE import | UE 4.23 Python (external) | Epic EULA | Documented editor path, no binary injection |
+| Tests | xUnit | Apache-2.0 | Module tests, golden files, integration tests |
 
-**Bildpipeline-Regel:** Magick.NET ist der einzige Eigentümer für Dekodieren, Konvertieren, Kanäle und Thumbnails. SkiaSharp wird nicht als zweite Pipeline eingeführt. Wenn eine gemessene UI-Anforderung es später verlangt, darf SkiaSharp nur die Anzeige von Thumbnails übernehmen; die Bildverarbeitung bleibt bei Magick.NET.
+**Image pipeline rule:** Magick.NET is the sole owner of decoding, conversion, channels and thumbnails. SkiaSharp is not introduced as a second pipeline. If a measured UI requirement later demands it, SkiaSharp may only handle thumbnail display; image processing remains with Magick.NET.
 
-**Bewusst nicht:**
+**Deliberately not:**
 
-- keine Python-GUI,
-- kein Electron,
-- kein ImGui als Haupt-UI,
-- kein ImageSharp (Lizenzmodell),
-- kein BetterFBX als Pflicht,
-- kein CUE4Parse/FModel,
-- keine Fortnite-Pak- oder AES-Funktionen,
-- keine `.uasset`-Injection in v1.0.
+- no Python GUI,
+- no Electron,
+- no ImGui as the main UI,
+- no ImageSharp (license model),
+- no mandatory BetterFBX,
+- no CUE4Parse/FModel,
+- no Fortnite pak or AES features,
+- no `.uasset` injection in v1.0.
 
-### 7.3 Projektstruktur
+### 7.3 Project Structure
 
 ```text
 OFMT.slnx
 src/
-  Ofmt.App/                 WinUI 3 Shell, Views, ViewModels, Designsystem
-  Ofmt.Core/                Domänenmodelle, Ergebnisse, Verträge
-  Ofmt.Assets/              Asset-Index, Suche, Thumbnails, Metadaten
-  Ofmt.Mesh/                Import, Analyse, Transformation, Batch
-  Ofmt.Textures/            Dekodieren, Konvertieren, Kanäle, Optimieren
-  Ofmt.Materials/           .ofmtmat, Validierung, UE-Mapping
-  Ofmt.Animations/          Clips, Timeline, Skelettinformationen
-  Ofmt.Projects/            .uproject, UE-Versionen, Pfade, UEFN-Abgrenzung
-  Ofmt.Export/              Profile, Ordnerstruktur, Manifest, Berichte
-  Ofmt.Infrastructure/      Logging, Config, Jobs, Prozesse, Cache
-  Ofmt.Viewport/            WebView2-Host und lokale Three.js-Assets
+  Ofmt.App/                 WinUI 3 shell, views, view models, design system
+  Ofmt.Core/                Domain models, results, contracts
+  Ofmt.Assets/              Asset index, search, thumbnails, metadata
+  Ofmt.Mesh/                Import, analysis, transformation, batch
+  Ofmt.Textures/            Decode, convert, channels, optimize
+  Ofmt.Materials/           .ofmtmat, validation, UE mapping
+  Ofmt.Animations/          Clips, timeline, skeleton information
+  Ofmt.Projects/            .uproject, UE versions, paths, UEFN separation
+  Ofmt.Export/              Profiles, folder structure, manifest, reports
+  Ofmt.Infrastructure/      Logging, config, jobs, processes, cache
+  Ofmt.Viewport/            WebView2 host and local Three.js assets
 tests/
   Ofmt.Core.Tests/
   Ofmt.Assets.Tests/
@@ -663,35 +663,35 @@ tests/
   Ofmt.Projects.Tests/
   Ofmt.Export.Tests/
 assets/
-  test/                         Eigene Testmodelle, Texturen, WAVs
+  test/                         Own test models, textures, WAVs
 docs/
   PHASE1_TECHNICAL_ASSESSMENT.md
   ARCHITECTURE.md
   UE423_IMPORT.md
 ```
 
-**Regeln:**
+**Rules:**
 
-- `Ofmt.Core` referenziert keine UI, keine WinUI-Typen und keine Prozess-APIs.
-- Jedes Modul hat eine öffentliche Schnittstelle und eine interne Implementierung.
-- Blender und UE sind Adapter hinter `IBlenderRunner` und `IUnrealImporter`.
-- Die UI kennt nur ViewModels und Anwendungsdienste.
-- Keine Datei über 400 Zeilen ohne triftigen Grund.
-- Keine statischen Zustände für Einstellungen, Jobs oder Caches.
+- `Ofmt.Core` references no UI, no WinUI types and no process APIs.
+- Each module has a public interface and an internal implementation.
+- Blender and UE are adapters behind `IBlenderRunner` and `IUnrealImporter`.
+- The UI knows only view models and application services.
+- No file over 400 lines without a good reason.
+- No static state for settings, jobs or caches.
 
-**Abhängigkeitsrichtung (verbindlich):**
+**Dependency direction (mandatory):**
 
-| Projekt | Darf referenzieren | Darf nicht referenzieren |
+| Project | May reference | Must not reference |
 |---|---|---|
-| `Ofmt.App` | alle Fachmodule, `Infrastructure`, `Viewport` | nichts aus `Core`-Interna |
-| `Ofmt.Assets`, `Mesh`, `Textures`, `Materials`, `Animations`, `Projects`, `Export` | `Core`, `Infrastructure.Contracts` | `App`, WinUI, konkrete Prozess-/Dateisystem-Adapter |
-| `Ofmt.Infrastructure` | `Core` | `App`, ViewModels |
-| `Ofmt.Viewport` | `Core`, `Infrastructure.Contracts` | `App`, Fachmodule |
-| `Ofmt.Core` | nichts | alles andere |
+| `Ofmt.App` | all domain modules, `Infrastructure`, `Viewport` | nothing from `Core` internals |
+| `Ofmt.Assets`, `Mesh`, `Textures`, `Materials`, `Animations`, `Projects`, `Export` | `Core`, `Infrastructure.Contracts` | `App`, WinUI, concrete process/file system adapters |
+| `Ofmt.Infrastructure` | `Core` | `App`, view models |
+| `Ofmt.Viewport` | `Core`, `Infrastructure.Contracts` | `App`, domain modules |
+| `Ofmt.Core` | nothing | everything else |
 
-Ein Architektur-Test prüft die Assembly-Referenzen. Damit kann `Core` nicht versehentlich WinUI, Blender oder UE-Typen aufnehmen.
+An architecture test checks the assembly references. This prevents `Core` from accidentally taking on WinUI, Blender or UE types.
 
-### 7.4 Zentrale Schnittstellen
+### 7.4 Core Interfaces
 
 ```csharp
 public interface IAssetCatalog
@@ -744,9 +744,9 @@ public interface IUnrealImporter
 }
 ```
 
-`Result<T>` oder `OperationResult` trägt Fehlercode, Benutzermeldung und technische Details. Erwartete Fehler werden nicht als Exception durch die UI geworfen.
+`Result<T>` or `OperationResult` carries the error code, user message and technical details. Expected errors are not thrown through the UI as exceptions.
 
-### 7.5 Datenmodell
+### 7.5 Data Model
 
 **Asset**
 
@@ -773,7 +773,7 @@ ImportStatus (Unknown/Ready/Missing/Invalid), Favorite, Tags, LastPreviewUtc
 }
 ```
 
-**Export-Manifest**
+**Export manifest**
 
 ```text
 ExportId, CreatedUtc, ProfileName, ProjectPath, SourceAssets[], Outputs[]
@@ -782,320 +782,320 @@ Warnings[], Errors[], ToolVersions{ Blender, UE, Ofmt }, ContentHashes{}
 
 ### 7.6 Viewport
 
-Der Viewport ist eine lokale WebView2-Seite mit gebündeltem Three.js. Kein CDN, keine Remote-Navigation, keine Telemetrie.
+The viewport is a local WebView2 page with bundled Three.js. No CDN, no remote navigation, no telemetry.
 
-Funktionen:
+Features:
 
-- Orbit, Pan, Zoom,
-- Grid und Achsen,
-- Wireframe,
-- Bounding Box,
-- Normalen-Helfer,
-- UV-Checker,
-- Skelett-Helfer,
-- Animation-Mixer mit Timeline,
-- Kamera-Presets,
-- Hintergrund und Lichtprofile.
+- orbit, pan, zoom,
+- grid and axes,
+- wireframe,
+- bounding box,
+- normal helper,
+- UV checker,
+- skeleton helper,
+- animation mixer with timeline,
+- camera presets,
+- background and light profiles.
 
-Die C#-Seite übergibt nur lokale Dateipfade und Einstellungen. Die WebView2-Seite lädt die Datei über einen lokalen virtuellen Host. Bei WebView2-Fehler zeigt die App eine klare Meldung und eine statische Vorschau.
+The C# side passes only local file paths and settings. The WebView2 page loads the file via a local virtual host. On WebView2 failure, the app shows a clear message and a static preview.
 
-**Viewport-Vertrag (C# ↔ JavaScript):**
+**Viewport contract (C# ↔ JavaScript):**
 
-| Richtung | Nachricht | Inhalt |
+| Direction | Message | Content |
 |---|---|---|
-| C# → JS | `loadAsset` | lokale URL, Asset-Art, optionale Kamera |
+| C# → JS | `loadAsset` | local URL, asset kind, optional camera |
 | C# → JS | `setWireframe` | boolean |
 | C# → JS | `setBoundingBox` | boolean |
-| C# → JS | `playClip` | Clip-Index, Zeit, Loop |
-| C# → JS | `setCamera` | Preset oder Orbit-Parameter |
-| C# → JS | `dispose` | Ressourcen freigeben |
-| JS → C# | `ready` | Viewport initialisiert |
-| JS → C# | `loaded` | Vertex-/Dreieckszahl, Bounding Box, Clip-Liste |
-| JS → C# | `error` | Code, Benutzermeldung, technische Details |
-| JS → C# | `selectionChanged` | optionales Unterobjekt |
+| C# → JS | `playClip` | clip index, time, loop |
+| C# → JS | `setCamera` | preset or orbit parameters |
+| C# → JS | `dispose` | release resources |
+| JS → C# | `ready` | viewport initialized |
+| JS → C# | `loaded` | vertex/triangle count, bounding box, clip list |
+| JS → C# | `error` | code, user message, technical details |
+| JS → C# | `selectionChanged` | optional sub-object |
 
-Es werden nur lokale `https://ofmt.local/...`-URLs geladen. Navigation, Pop-ups, Downloads und Remote-Ressourcen sind blockiert. Die WebView2-Seite hat keinen Netzwerkzugriff.
+Only local `https://ofmt.local/...` URLs are loaded. Navigation, pop-ups, downloads and remote resources are blocked. The WebView2 page has no network access.
 
-### 7.7 Job- und Performance-Modell
+### 7.7 Job and Performance Model
 
-- `Channel<JobRequest>` als Queue.
-- Ein Worker für Blender/UE (maximale Parallelität 1), mehrere Worker für CPU-Jobs.
-- Jeder Job hat `JobId`, `CancellationToken`, `IProgress<JobProgress>` und einen eigenen Temp-Ordner.
-- Abbruch tötet den gesamten Kindprozessbaum und räumt den Temp-Ordner auf.
-- Thumbnails werden in `%LocalAppData%\OFMT\cache\thumbs` gespeichert.
-- SQLite im WAL-Modus; Schreibzugriffe serialisiert.
-- Asset-Listen sind virtualisiert; Metadaten werden seitenweise geladen.
-- Große Dateien werden gestreamt, nicht vollständig in den Speicher geladen.
-- Exporte laufen in einen Staging-Ordner und werden erst nach Erfolg atomar verschoben.
-- Berichte werden auch bei Abbruch geschrieben.
+- `Channel<JobRequest>` as queue.
+- One worker for Blender/UE (maximum parallelism 1), multiple workers for CPU jobs.
+- Each job has `JobId`, `CancellationToken`, `IProgress<JobProgress>` and its own temp folder.
+- Cancellation kills the entire child process tree and cleans up the temp folder.
+- Thumbnails are stored in `%LocalAppData%\OFMT\cache\thumbs`.
+- SQLite in WAL mode; write access serialized.
+- Asset lists are virtualized; metadata is loaded page by page.
+- Large files are streamed, not loaded fully into memory.
+- Exports run into a staging folder and are moved atomically only after success.
+- Reports are written even on cancellation.
 
-### 7.8 Fehler- und Logging-Modell
+### 7.8 Error and Logging Model
 
-- Serilog-Rolling-Datei: `%LocalAppData%\OFMT\logs\ofmt-YYYYMMDD.log`, 14 Tage, 10 MB pro Datei.
-- UI-Log-Ansicht mit Filter nach Level, Modul und JobId.
-- Jeder Job hat eine CorrelationId; Blender-/UE-Ausgaben werden mit dieser ID geloggt.
-- Benutzermeldungen sind kurz und konkret; technische Details stehen im Log und im Exportbericht.
-- Keine `catch (Exception) { }`-Blöcke ohne Log und ohne Benutzermeldung.
-- Kein `async void` außer UI-Eventhandlern mit vollständigem `try/catch`.
+- Serilog rolling file: `%LocalAppData%\OFMT\logs\ofmt-YYYYMMDD.log`, 14 days, 10 MB per file.
+- UI log view with filters by level, module and JobId.
+- Each job has a CorrelationId; Blender/UE output is logged with this ID.
+- User messages are short and concrete; technical details are in the log and export report.
+- No `catch (Exception) { }` blocks without logging and without a user message.
+- No `async void` except UI event handlers with a complete `try/catch`.
 
-### 7.9 Sicherheit und Datenschutz
+### 7.9 Security and Privacy
 
-- Keine Netzwerkverbindung im Normalbetrieb.
-- Keine Telemetrie, keine Cloud-Uploads.
-- WebView2 nur mit lokalen Inhalten; Navigation und DevTools in Release deaktiviert.
-- Kindprozesse mit `ArgumentList`, nicht mit verketteten Strings.
-- Pfade validieren: keine `..`-Ausbrüche, keine reservierten Windows-Namen, keine ungültigen Zeichen.
-- Exportziele prüfen: Schreibrechte, freier Speicher, gleiche Quelle/Ziel, Long-Path.
-- Keine Admin-Rechte anfordern.
-- Keine Fortnite-Client-Interaktion, keine Pak-/Sig-Manipulation, keine AES-Schlüssel.
+- No network connection in normal operation.
+- No telemetry, no cloud uploads.
+- WebView2 with local content only; navigation and DevTools disabled in release.
+- Child processes with `ArgumentList`, not concatenated strings.
+- Validate paths: no `..` escapes, no reserved Windows names, no invalid characters.
+- Check export targets: write permissions, free space, same source/target, long path.
+- Do not request admin rights.
+- No Fortnite client interaction, no pak/sig manipulation, no AES keys.
 
 ---
 
-## 8. Qualitäts-, Performance- und Testplan
+## 8. Quality, Performance and Test Plan
 
-### 8.1 Teststrategie
+### 8.1 Test Strategy
 
-**Unit-Tests (schnell, kein UE/Blender):**
+**Unit tests (fast, no UE/Blender):**
 
-- Pfadnormalisierung und Dateinamen,
-- Asset-Index und Suche,
-- Material-JSON-Schema,
-- Projektversion und UEFN-Erkennung,
-- Export-Manifest und Ordnerstruktur,
-- Textur-Metadaten und Alpha-Erhalt,
-- Fehlercodes und Benutzermeldungen.
+- path normalization and file names,
+- asset index and search,
+- material JSON schema,
+- project version and UEFN detection,
+- export manifest and folder structure,
+- texture metadata and alpha preservation,
+- error codes and user messages.
 
-**Golden-File-Tests:**
+**Golden-file tests:**
 
-- Exportbericht JSON,
-- Manifest,
-- konvertierte PNG/TGA-Hashes,
-- Thumbnail-Größen.
+- export report JSON,
+- manifest,
+- converted PNG/TGA hashes,
+- thumbnail sizes.
 
-**Integrationstests (optional, nur wenn Blender installiert):**
+**Integration tests (optional, only when Blender is installed):**
 
 - OBJ → FBX,
-- FBX → GLB für die Vorschau,
-- Skalierung und Achsen,
-- Animationsclip.
+- FBX → GLB for preview,
+- scaling and axes,
+- animation clip.
 
-**Manuelle UE-4.23-Tests (Pflicht vor Release):**
+**Manual UE 4.23 tests (mandatory before release):**
 
-- statisches Mesh importieren,
-- skeletal Mesh importieren,
-- Animation importieren,
-- Texturen mit Alpha importieren,
-- Material-Instanz erzeugen,
-- Materialparameter setzen,
-- Exportordner installieren,
-- Fehler bei fehlendem Skelett und falscher Skalierung.
+- import static mesh,
+- import skeletal mesh,
+- import animation,
+- import textures with alpha,
+- create material instance,
+- set material parameters,
+- install export folder,
+- errors for missing skeleton and wrong scaling.
 
-### 8.2 Fehlerfälle, die getestet werden müssen
+### 8.2 Failure Cases That Must Be Tested
 
-- beschädigte FBX/OBJ/GLTF/GLB-Datei,
-- fehlende Textur,
-- falsche Skalierung,
-- fehlerhafte Normalen,
-- ungültiger Exportpfad,
-- keine Schreibrechte,
-- abgebrochene Konvertierung,
-- großer Mesh (mindestens 1 Mio. Dreiecke),
-- große Textur (8K),
-- doppelte Asset-Namen,
-- Unicode-Pfade,
-- Pfad über 260 Zeichen,
-- Blender fehlt,
-- UE 4.23 fehlt,
-- UE-Projekt ist UEFN statt 4.23,
-- Abbruch während Blender/UE,
-- Prozess hängt und muss beendet werden.
+- damaged FBX/OBJ/GLTF/GLB file,
+- missing texture,
+- wrong scaling,
+- faulty normals,
+- invalid export path,
+- no write permissions,
+- canceled conversion,
+- large mesh (at least 1 million triangles),
+- large texture (8K),
+- duplicate asset names,
+- Unicode paths,
+- path over 260 characters,
+- Blender missing,
+- UE 4.23 missing,
+- UE project is UEFN instead of 4.23,
+- cancellation during Blender/UE,
+- process hangs and must be terminated.
 
-### 8.3 Performance-Ziele
+### 8.3 Performance Targets
 
-- App-Start unter 3 Sekunden auf einem typischen Windows-11-Rechner.
-- Asset-Index von 10.000 Dateien in unter 30 Sekunden, mit Fortschritt und Abbruch.
-- Thumbnail-Erzeugung im Hintergrund; UI bleibt bedienbar.
-- Keine UI-Blockade über 100 ms.
-- Speicherverbrauch bei 1 Mio. Dreiecken und 20 Texturen im kontrollierten Rahmen; Prototyp messen, keine erfundenen Zahlen.
-- Batch-Export mit maximal einem Blender- und einem UE-Prozess gleichzeitig.
+- App start under 3 seconds on a typical Windows 11 machine.
+- Asset index of 10,000 files in under 30 seconds, with progress and cancellation.
+- Thumbnail generation in the background; UI remains responsive.
+- No UI blocking over 100 ms.
+- Memory usage with 1 million triangles and 20 textures within a controlled range; measure the prototype, no invented numbers.
+- Batch export with at most one Blender and one UE process at a time.
 
-### 8.4 Release-Kriterien für v1.0.0
+### 8.4 Release Criteria for v1.0.0
 
-Die Release-Kriterien aus dem Brief bleiben unverändert. Zusätzlich für OFMT:
+The release criteria from the brief remain unchanged. In addition for OFMT:
 
-- Alle zehn Seiten sind funktional, nicht leer.
-- Jede Seite hat einen getesteten Happy Path und mindestens einen Fehlerpfad.
-- Der Export ist mit UE 4.23 end-to-end getestet.
-- Der Exportbericht ist vollständig und verständlich.
-- Keine Fortnite-Assets, keine Fonts ohne Lizenz, keine unlizenzierten Drittquellen.
-- Lizenz- und NOTICE-Dateien sind vollständig.
-- Ein frischer Build auf einem sauberen Windows-10- und Windows-11-Rechner funktioniert; die App startet und die Navigation funktioniert.
-- Die Dokumentation beschreibt Installation, UE-4.23-Import, bekannte Grenzen und Fehlerbehebung.
+- All ten pages are functional, not empty.
+- Each page has a tested happy path and at least one error path.
+- Export is tested end-to-end with UE 4.23.
+- The export report is complete and understandable.
+- No Fortnite assets, no unlicensed fonts, no unlicensed third-party sources.
+- License and NOTICE files are complete.
+- A fresh build works on a clean Windows 10 and Windows 11 machine; the app starts and navigation works.
+- The documentation describes installation, UE 4.23 import, known limits and troubleshooting.
 
 ---
 
-## 9. Phasenplan und nächster Schritt
+## 9. Phase Plan and Next Step
 
-### 9.1 Anpassung des Phasenplans
+### 9.1 Adjustment of the Phase Plan
 
-Der Brief nennt elf Phasen. Für OFMT ist die Reihenfolge sinnvoll, aber Phase 2 muss zuerst die drei größten Risiken beweisen:
+The brief names eleven phases. The order makes sense for OFMT, but Phase 2 must first prove the three biggest risks:
 
-1. UE-4.23-Import via Python,
-2. Blender-FBX-Export mit korrekter Skalierung,
-3. interaktiver 3D-Viewport mit eigenen Assets.
+1. UE 4.23 import via Python,
+2. Blender FBX export with correct scaling,
+3. interactive 3D viewport with own assets.
 
-Erst danach lohnt sich der Ausbau aller Module. Sonst entstehen viele schöne Seiten ohne funktionierende Pipeline.
+Only after that is it worth building out all modules. Otherwise many nice pages appear without a working pipeline.
 
-### 9.2 Phase 2 – Foundation und vertikaler Prototyp
+### 9.2 Phase 2 – Foundation and Vertical Prototype
 
-**Ziel:** Eine startfähige App mit Designsystem, Logging, Job-Queue und einem vollständigen Vertical Slice.
+**Goal:** A launchable app with a design system, logging, job queue and a complete vertical slice.
 
-**Aufgaben:**
+**Tasks:**
 
-1. `OFMT.slnx` mit den Modulen aus Abschnitt 7.3 anlegen.
-2. WinUI-3-Shell mit den zehn Navigationspunkten bauen. Jede Seite zeigt ihren echten Status; keine fake-fertigen Buttons.
-3. Dark-Designsystem: Farb-Tokens, Typografie, Abstände, Fokusrahmen, Icons.
-4. Serilog, Konfiguration, DI, Job-Queue und Fehlergrenze.
-5. SQLite-Asset-Index mit einem eigenen Testordner.
-6. Mesh-Import für OBJ und FBX; Metadaten, Bounding Box, Normalen- und UV-Status.
-7. Three.js-Viewport mit Orbit, Zoom, Wireframe und Bounding Box.
-8. FBX-Export über Blender mit einem eigenen Testmodell.
-9. Export-Manifest und Bericht.
-10. Tests für Index, Pfade, Manifest und Skalierung.
+1. Create `OFMT.slnx` with the modules from section 7.3.
+2. Build the WinUI 3 shell with the ten navigation items. Each page shows its real status; no fake-ready buttons.
+3. Dark design system: color tokens, typography, spacing, focus outlines, icons.
+4. Serilog, configuration, DI, job queue and error boundary.
+5. SQLite asset index with an own test folder.
+6. Mesh import for OBJ and FBX; metadata, bounding box, normal and UV status.
+7. Three.js viewport with orbit, zoom, wireframe and bounding box.
+8. FBX export via Blender with an own test model.
+9. Export manifest and report.
+10. Tests for index, paths, manifest and scaling.
 
-**Definition of Done für Phase 2:**
+**Definition of Done for Phase 2:**
 
-- Die App startet auf Windows 10 und Windows 11; die Startzeit ist gemessen.
-- Die zehn Seiten sind erreichbar; die nicht implementierten Funktionen sind klar als „in Arbeit“ markiert, nicht als fertig.
-- Ein eigenes OBJ/FBX wird importiert, angezeigt und als FBX exportiert.
-- Der Exportbericht ist vollständig.
-- Die Unit-Tests laufen grün.
-- Ein UE-4.23-Spike ist dokumentiert: entweder erfolgreich oder mit klarer Fallback-Entscheidung.
+- The app starts on Windows 10 and Windows 11; startup time is measured.
+- The ten pages are reachable; unimplemented features are clearly marked as "in progress", not as finished.
+- An own OBJ/FBX is imported, displayed and exported as FBX.
+- The export report is complete.
+- The unit tests pass.
+- A UE 4.23 spike is documented: either successful or with a clear fallback decision.
 
-### 9.3 Phasenübersicht (Kurzfassung)
+### 9.3 Phase Overview (Summary)
 
-| Phase | Ergebnis | Harte Abhängigkeit |
+| Phase | Result | Hard dependency |
 |---|---|---|
-| 3 – Asset Browser | Index, Suche, Filter, Thumbnails, Favoriten, Drag-and-drop | SQLite, Magick.NET, Viewport |
-| 4 – Mesh Studio | Viewport, Transformationen, Normalen/UV, statisch/skeletal, Batch | Assimp, Three.js, Blender |
-| 5 – Texture Studio | Konvertierung, Kanäle, Alpha, Optimierung, Batch | Magick.NET |
-| 6 – Material Studio | `.ofmtmat`, PBR-Parameter, Vorschau, UE-Export | Viewport, UE-4.23-Spike |
-| 7 – Animation Studio | FBX-Clips, Timeline, Skelett, Export | Assimp, Three.js, Blender |
-| 8 – Project Manager | `.uproject`, UE-Version, UEFN-Abgrenzung, Status | keine |
-| 9 – Export Center | Profile, Ordnerstruktur, Manifest, Berichte | Phase 3–7, UE-4.23-Spike |
-| 10 – Polish | Performance, Logs, UI, Barrierefreiheit | alle Module |
-| 11 – Release | Installer/MSIX, Signierung, SBOM, Doku | Phase 10 |
+| 3 – Asset Browser | Index, search, filters, thumbnails, favorites, drag-and-drop | SQLite, Magick.NET, viewport |
+| 4 – Mesh Studio | Viewport, transformations, normals/UV, static/skeletal, batch | Assimp, Three.js, Blender |
+| 5 – Texture Studio | Conversion, channels, alpha, optimization, batch | Magick.NET |
+| 6 – Material Studio | `.ofmtmat`, PBR parameters, preview, UE export | Viewport, UE 4.23 spike |
+| 7 – Animation Studio | FBX clips, timeline, skeleton, export | Assimp, Three.js, Blender |
+| 8 – Project Manager | `.uproject`, UE version, UEFN separation, status | none |
+| 9 – Export Center | Profiles, folder structure, manifest, reports | Phases 3–7, UE 4.23 spike |
+| 10 – Polish | Performance, logs, UI, accessibility | all modules |
+| 11 – Release | Installer/MSIX, signing, SBOM, docs | Phase 10 |
 
-Die Detailanforderungen stehen im Brief. Sie werden pro Phase in einer eigenen Spezifikation präzisiert, nicht in diesem Phase-1-Bericht.
+The detailed requirements are in the brief. They are refined per phase in a separate specification, not in this Phase 1 report.
 
-### 9.12 Konkreter nächster Schritt
+### 9.12 Concrete Next Step
 
-**Nächster Schritt:** Phase 2 starten, aber nur mit dem Vertical Slice.
+**Next step:** Start Phase 2, but only with the vertical slice.
 
-Die erste Aufgabe ist **nicht** „alle zehn Seiten bauen“. Die erste Aufgabe ist:
+The first task is **not** "build all ten pages". The first task is:
 
-> Ein eigenes Testmodell (Würfel mit Textur und einfacher Animation) durch die gesamte Kette schicken: Import → Vorschau → FBX-Export → UE-4.23-Import → Bericht.
+> Send an own test model (cube with texture and simple animation) through the entire chain: import → preview → FBX export → UE 4.23 import → report.
 
-Wenn diese Kette funktioniert, ist die Architektur bewiesen. Wenn sie nicht funktioniert, wird die Architektur korrigiert, bevor UI und Module wachsen.
+If this chain works, the architecture is proven. If it does not work, the architecture is corrected before the UI and modules grow.
 
-**Empfohlene erste Entscheidungspunkte:**
+**Recommended first decision points:**
 
-| Entscheidung | Test | Fallback |
+| Decision | Test | Fallback |
 |---|---|---|
-| WinUI 3 + WebView2/Three.js | 1 Mio. Dreiecke, Orbit, Animation | Avalonia + OpenGL oder WinUI + Direct3D |
-| Blender integrierter FBX-Exporter | Skalierung, Achsen, Skelett | Blender mit konfigurierbarem Add-on; BetterFBX optional |
-| UE-4.23-Python-Import | statisch, skeletal, Animation, Texturen | Dokumentierte manuelle Importanleitung + Manifest |
-| UAssetAPI 4.23 | eigene `.uasset` lesen | UAssetAPI aus v1.0 entfernen; nur Dateimetadaten |
-| SQLite-Index | 10.000 Dateien | Dateisystem-Scan mit Cache |
+| WinUI 3 + WebView2/Three.js | 1 million triangles, orbit, animation | Avalonia + OpenGL or WinUI + Direct3D |
+| Blender integrated FBX exporter | scaling, axes, skeleton | Blender with configurable add-on; BetterFBX optional |
+| UE 4.23 Python import | static, skeletal, animation, textures | Documented manual import guide + manifest |
+| UAssetAPI 4.23 | read own `.uasset` | Remove UAssetAPI from v1.0; file metadata only |
+| SQLite index | 10,000 files | File system scan with cache |
 
 ---
 
-## 10. Offene Punkte und was nicht geprüft wurde
+## 10. Open Items and What Was Not Tested
 
-### 10.1 Offene technische Punkte
+### 10.1 Open Technical Items
 
-1. UE-4.23-Python-API: konkrete Eigenschaftsnamen und Enums sind noch nicht gegen eine echte 4.23-Installation geprüft.
-2. Blender-Versionen: 4.2 LTS, 4.5 LTS und 5.x sind noch nicht verglichen.
-3. FBX-Skalierung und Achsen: nur aus UFMT-Code abgeleitet, nicht gemessen.
-4. Three.js-Performance bei großen skelettalen Meshes: nicht gemessen.
-5. Material-Instanz-Erzeugung in UE 4.23: nicht getestet.
-6. Projektanlage in UE 4.23: nicht getestet.
-7. UAssetAPI-Schreibpfad für 4.23: nicht getestet; für v1.0 nicht geplant.
-8. Windows-Long-Path-Verhalten: nicht getestet.
-9. Windows 10 und WebView2-Evergreen-Runtime: nicht getestet.
-10. Installer/Signierung: nicht geplant, nur empfohlen.
+1. UE 4.23 Python API: concrete property names and enums have not yet been checked against a real 4.23 installation.
+2. Blender versions: 4.2 LTS, 4.5 LTS and 5.x have not yet been compared.
+3. FBX scaling and axes: derived only from UFMT code, not measured.
+4. Three.js performance with large skeletal meshes: not measured.
+5. Material instance creation in UE 4.23: not tested.
+6. Project creation in UE 4.23: not tested.
+7. UAssetAPI write path for 4.23: not tested; not planned for v1.0.
+8. Windows long path behavior: not tested.
+9. Windows 10 and WebView2 Evergreen runtime: not tested.
+10. Installer/signing: not planned, only recommended.
 
-### 10.2 Nicht geprüfte UFMT-Funktionen
+### 10.2 Untested UFMT Features
 
-- Fortnite-Skin-Export,
-- Fortnite-Emote-Export,
-- Blender-Preview,
-- UE-Cook,
-- AssetRegistry-Injection,
-- Pak-Erzeugung,
-- Verhalten mit beschädigten Assets.
+- Fortnite skin export,
+- Fortnite emote export,
+- Blender preview,
+- UE cook,
+- AssetRegistry injection,
+- package creation,
+- behavior with damaged assets.
 
-Diese Funktionen wurden nur gelesen, nicht ausgeführt. Die README beschreibt sie, aber die README ist kein Testergebnis.
+These features were only read, not executed. The README describes them, but the README is not a test result.
 
-### 10.3 Rechtliche offene Punkte
+### 10.3 Open Legal Items
 
-- Die genaue Lizenz der gebündelten `PhysicsImporter`-ZIPs wurde nicht geprüft. Sie werden für OFMT nicht benötigt.
-- Die Herkunft einzelner Fortnite-Assets ist nicht dokumentiert. Sie werden nicht übernommen.
-- Die Marken- und Font-Lizenzen von Burbank wurden nicht im Detail geprüft. Die Fonts werden nicht übernommen.
-- Für den Release ist eine juristische Prüfung der eigenen Lizenz, der Drittlizenzen und der Markennutzung erforderlich.
+- The exact license of the bundled `PhysicsImporter` ZIPs was not checked. They are not needed for OFMT.
+- The origin of individual Fortnite assets is not documented. They are not adopted.
+- The trademark and font licenses of Burbank were not checked in detail. The fonts are not adopted.
+- A legal review of the own license, third-party licenses and trademark use is required for release.
 
 ---
 
-## Anhang A: Nachweise
+## Appendix A: Evidence
 
 ### A.1 Build
 
 ```text
 dotnet build UFMT.sln -c Release
-→ FEHLER NETSDK1032
-  RuntimeIdentifier 'win-x64' und PlatformTarget 'arm64' sind nicht kompatibel.
+→ ERROR NETSDK1032
+  RuntimeIdentifier 'win-x64' and PlatformTarget 'arm64' are not compatible.
 
 dotnet build UFMT/UFMT.csproj -c Release -p:Platform=x64
-→ 0 Fehler
-→ 5.690 Warnungen
-→ 25,06 Sekunden
-→ UAssetAPI.dll und UFMT-Ausgabe erzeugt
+→ 0 errors
+→ 5,690 warnings
+→ 25.06 seconds
+→ UAssetAPI.dll and UFMT output generated
 ```
 
-### A.2 Umgebung
+### A.2 Environment
 
 ```text
 Windows: 10.0.26200 (Windows 11)
 .NET SDK: 10.0.401
 .NET Runtimes: 8.0.31, 10.0.12
-Projekt: C:\Users\junis\Downloads\Ultimate-Fortnite-Modding-Tool-1.6.2
+Project: C:\Users\junis\Downloads\Ultimate-Fortnite-Modding-Tool-1.6.2
 ```
 
-### A.3 Dateigrößen
+### A.3 File Sizes
 
 ```text
 UFMT/Assets:          116 MB
-UFMT/CookedUeAssets:  2,7 MB
-UFMT/RawUeAssets:     7,3 MB
+UFMT/CookedUeAssets:  2.7 MB
+UFMT/RawUeAssets:     7.3 MB
 UAssetAPI:            177 MB
 UAssetAPI TestAssets: 51 MB
 ```
 
-### A.4 Quellcode-Umfang
+### A.4 Source Code Scope
 
 ```text
-UFMT C#/XAML: 8.113 Zeilen
-UFMT C#-Dateien: 36
-UFMT XAML-Dateien: 5
-SkinsPage.xaml.cs: 1.479 Zeilen
-EmotesPage.xaml.cs: 740 Zeilen
-AssetRegistryHelper.cs: 1.210 Zeilen
-UeVersion.cs: 448 Zeilen
+UFMT C#/XAML: 8,113 lines
+UFMT C# files: 36
+UFMT XAML files: 5
+SkinsPage.xaml.cs: 1,479 lines
+EmotesPage.xaml.cs: 740 lines
+AssetRegistryHelper.cs: 1,210 lines
+UeVersion.cs: 448 lines
 ```
 
-### A.5 Versions-Hashes
+### A.5 Version Hashes
 
-Die folgenden Dateien sind byte-identisch mit `zyron999/Ultimate-Fortnite-Modding-Tool` Tag `v1.6.2`:
+The following files are byte-identical to `zyron999/Ultimate-Fortnite-Modding-Tool` tag `v1.6.2`:
 
 ```text
 README.md                               d0e31880d3ba8d279df5a8c1f7d16c1cfc567f0e91318a5fa0f5ff446a47c90a
@@ -1108,64 +1108,64 @@ UFMT/Assets/PythonScripts/UE_Import_Skin.py  9bd7020817226e130bf8ec368d76d345bdc
 
 ---
 
-## Anhang B: Zentrale Dateien für die weitere Arbeit
+## Appendix B: Key Files for Further Work
 
-| Datei | Bedeutung |
+| File | Meaning |
 |---|---|
-| `UFMT/UFMT.csproj` | Ziel-Framework, Pakete, Plattformen |
-| `UFMT/UI/MainWindow.xaml` | aktuelle Navigation (nur Skins/Emotes) |
-| `UFMT/UI/SkinsPage.xaml.cs` | Skin-Pipeline, Export, UE-Aufrufe |
-| `UFMT/UI/EmotesPage.xaml.cs` | Emote-Pipeline |
-| `UFMT/UnrealEngine/UeVersion.cs` | UE-/Fortnite-Versionen, Byte-Patches |
-| `UFMT/FnAssetsLogic/FnVersions.cs` | Fortnite-Versionsparameter |
-| `UFMT/UnrealEngine/UnrealProcessRunner.cs` | UE-Prozessaufruf, Temp-JSON |
+| `UFMT/UFMT.csproj` | Target framework, packages, platforms |
+| `UFMT/UI/MainWindow.xaml` | Current navigation (only Skins/Emotes) |
+| `UFMT/UI/SkinsPage.xaml.cs` | Skin pipeline, export, UE calls |
+| `UFMT/UI/EmotesPage.xaml.cs` | Emote pipeline |
+| `UFMT/UnrealEngine/UeVersion.cs` | UE/Fortnite versions, byte patches |
+| `UFMT/FnAssetsLogic/FnVersions.cs` | Fortnite version parameters |
+| `UFMT/UnrealEngine/UnrealProcessRunner.cs` | UE process invocation, temp JSON |
 | `UFMT/Blender/FbxConverter.cs` | PSK/PSA → FBX |
-| `UFMT/Blender/BlenderPreviewRenderer.cs` | Blender-Preview |
-| `UFMT/AssetRegistry/AssetRegistryHelper.cs` | AssetRegistry-Injection (nicht übernehmen) |
-| `UFMT/u4Pak/u4Pak.cs` | Pak-v3-Port (nicht für OFMT nötig) |
+| `UFMT/Blender/BlenderPreviewRenderer.cs` | Blender preview |
+| `UFMT/AssetRegistry/AssetRegistryHelper.cs` | AssetRegistry injection (do not adopt) |
+| `UFMT/u4Pak/u4Pak.cs` | Pak v3 port (not needed for OFMT) |
 | `UAssetAPI/UAssetAPI/UAssetAPI.csproj` | UAssetAPI 1.1.1, net8.0 |
-| `UAssetAPI/UAssetAPI.Tests/AssetUnitTests.cs` | 4.23-Testfälle |
-| `UAssetAPI/NOTICE.md` | Apache-2.0-Anteile |
+| `UAssetAPI/UAssetAPI.Tests/AssetUnitTests.cs` | 4.23 test cases |
+| `UAssetAPI/NOTICE.md` | Apache-2.0 parts |
 
 ---
 
-## Anhang C: Quellen
+## Appendix C: Sources
 
-- UFMT-Repository: `https://github.com/zyron999/Ultimate-Fortnite-Modding-Tool`
-- UFMT-Release v1.6.2: `https://github.com/zyron999/Ultimate-Fortnite-Modding-Tool/releases/tag/v1.6.2`
+- UFMT repository: `https://github.com/zyron999/Ultimate-Fortnite-Modding-Tool`
+- UFMT release v1.6.2: `https://github.com/zyron999/Ultimate-Fortnite-Modding-Tool/releases/tag/v1.6.2`
 - UAssetAPI: `https://github.com/atenfyr/UAssetAPI`
-- UAssetAPI-Lizenz: `https://github.com/atenfyr/UAssetAPI/blob/master/LICENSE`
+- UAssetAPI license: `https://github.com/atenfyr/UAssetAPI/blob/master/LICENSE`
 - QueenIO: `https://github.com/Code-Vein-Tool-Hub/QueenIO`
 - AssetRegistryTool: `https://github.com/Code-Vein-Tool-Hub/AssetRegistryTool`
 - JsonAsAsset: `https://github.com/JsonAsAsset/JsonAsAsset`
 - u4pak: `https://github.com/panzi/u4pak`
-- UE 4.23 Release Notes: `https://www.unrealengine.com/blog/unreal-engine-4-23-released`
-- Blender PSK/PSA-Add-on: `https://extensions.blender.org/add-ons/io-scene-psk-psa/`
+- UE 4.23 release notes: `https://www.unrealengine.com/blog/unreal-engine-4-23-released`
+- Blender PSK/PSA add-on: `https://extensions.blender.org/add-ons/io-scene-psk-psa/`
 - BetterFBX: `https://blendermarket.com/products/better-fbx-importer--exporter`
-- House Industries Font-Lizenz: `https://houseindustries.com/license/`
+- House Industries font license: `https://houseindustries.com/license/`
 - ZstdSharp.Port (MIT): `https://www.nuget.org/packages/ZstdSharp.Port`
-- .NET-Supportrichtlinie: `https://dotnet.microsoft.com/platform/support/policy/dotnet-core`
+- .NET support policy: `https://dotnet.microsoft.com/platform/support/policy/dotnet-core`
 
 ---
 
-## Anhang D: Entscheidungsvorlage für Phase 2
+## Appendix D: Decision Template for Phase 2
 
-**Frage 1:** Soll OFMT auf WinUI 3 + WebView2/Three.js oder auf Avalonia + OpenGL setzen?
+**Question 1:** Should OFMT use WinUI 3 + WebView2/Three.js or Avalonia + OpenGL?
 
-**Empfehlung:** WinUI 3 + WebView2/Three.js. Grund: vorhandene C#/WinUI-Erfahrung, natives Windows-Verhalten, schneller professioneller Viewport. Fallback nach dem Prototyp, falls Performance oder Offline-Verhalten nicht reichen.
+**Recommendation:** WinUI 3 + WebView2/Three.js. Reason: existing C#/WinUI experience, native Windows behavior, fast professional viewport. Fall back after the prototype if performance or offline behavior is insufficient.
 
-**Frage 2:** Soll UAssetAPI in v1.0 enthalten sein?
+**Question 2:** Should UAssetAPI be included in v1.0?
 
-**Empfehlung:** Nur optional und schreibgeschützt für eigene `.uasset`-Metadaten. Kein Schreiben, keine Templates, keine Fortnite-Assets.
+**Recommendation:** Only optional and read-only for own `.uasset` metadata. No writing, no templates, no Fortnite assets.
 
-**Frage 3:** Soll PSK/PSA unterstützt werden?
+**Question 3:** Should PSK/PSA be supported?
 
-**Empfehlung:** Nicht in v1.0. Der Brief verlangt FBX/OBJ/GLTF/GLB/PNG/TGA/JPG/WAV. PSK/PSA bringt GPL-Add-on-Abhängigkeiten und Fortnite-Nähe, ohne für eigene UE-4.23-Projekte nötig zu sein.
+**Recommendation:** Not in v1.0. The brief requires FBX/OBJ/GLTF/GLB/PNG/TGA/JPG/WAV. PSK/PSA brings GPL add-on dependencies and Fortnite proximity without being necessary for custom UE 4.23 projects.
 
-**Frage 4:** Soll der Export automatisiert oder dokumentiert sein?
+**Question 4:** Should export be automated or documented?
 
-**Empfehlung:** Beides, in dieser Reihenfolge: zuerst ein getesteter, dokumentierter FBX-/Textur-/JSON-Export mit Importanleitung. Danach ein optionales UE-4.23-Python-Skript. Wenn die Automatisierung nicht zuverlässig ist, bleibt die Anleitung der offizielle Weg. Das entspricht dem Brief.
+**Recommendation:** Both, in this order: first a tested, documented FBX/texture/JSON export with import guide. Then an optional UE 4.23 Python script. If automation is not reliable, the guide remains the official path. This matches the brief.
 
-**Frage 5:** Was ist der erste sichtbare Meilenstein?
+**Question 5:** What is the first visible milestone?
 
-**Empfehlung:** Eine startfähige App mit Dark-UI, zehn Navigationspunkten, echtem Asset-Index und einem importierten, gedrehten, texturierten Testwürfel im Viewport. Keine leeren Menüs, keine fake-fertigen Buttons.
+**Recommendation:** A launchable app with a dark UI, ten navigation items, a real asset index and an imported, rotated, textured test cube in the viewport. No empty menus, no fake-ready buttons.

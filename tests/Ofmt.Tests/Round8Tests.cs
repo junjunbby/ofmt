@@ -96,7 +96,7 @@ public sealed class Round8Tests
         foreach (var token in new[]
                  {
                      "CSV", "DIFF", "replace-references-folder", "usmap-compare", "usmap-check",
-                     "Delta-Snapshot", "5.000 Zeilen", "Realistische Fixtures", "UAssetOpenGuard",
+                     "delta snapshot", "5,000 rows", "Realistic fixtures", "UAssetOpenGuard",
                      "UAssetPropertyTypeCatalog", "UAssetRefreshCoordinator",
                  })
         {
@@ -116,7 +116,7 @@ public sealed class Round8Tests
         var tutorial = File.ReadAllText(Path.Combine(root, "docs", "TUTORIAL_UASSETGUI_WORKFLOW.md"));
         foreach (var token in new[]
                  {
-                     "Runde 8", "BATCH REPLACE", "usmap-compare", "DATA TABLE TOOLS", "COMPARE WITH",
+                     "Round 8", "BATCH REPLACE", "usmap-compare", "DATA TABLE TOOLS", "COMPARE WITH",
                  })
         {
             Assert.Contains(token, tutorial);
@@ -126,7 +126,7 @@ public sealed class Round8Tests
         foreach (var token in new[]
                  {
                      "unrealistic name count", "invalid cell(s)", "usmap-check",
-                     "escapes the target folder", "Batch-Replace", "Delta-Snapshot",
+                     "escapes the target folder", "Batch replace", "delta snapshot",
                  })
         {
             Assert.Contains(token, troubleshooting);

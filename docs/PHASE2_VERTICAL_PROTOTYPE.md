@@ -1,180 +1,180 @@
 # OFMT – Phase 2: Vertical Prototype
 
-> **Hinweis (Repo-Hygiene):** `artifacts/` ist ein lokaler Arbeits- und Nachweisordner und wird nicht im Git-Repository geführt (siehe `.gitignore`). Die genannten Dateien entstehen bei den beschriebenen Läufen lokal neu; die zwei für Tests benötigten FBX-Fixtures liegen unter `assets/test/fbx/`.
+> **Note (repo hygiene):** `artifacts/` is a local working and evidence folder and is not tracked in the Git repository (see `.gitignore`). The files mentioned below are recreated locally by the described runs; the two FBX fixtures needed for tests live under `assets/test/fbx/`.
 
 **Version:** 1.0.0  
-**Datum:** 12.12.2026  
-**Status:** Prototyp läuft; UE-4.23-Import ist blockiert und nicht simuliert. Phase 2.1 stabilisiert Einheiten, FBX-Vorschau, UI-Tests und Abbruch; siehe `docs/PHASE2_1_STABILIZATION.md`.  
-**Grundlage:** Eigene Testmodelle unter `assets/test`, keine Fortnite-Inhalte.  
-**Quelle:** `docs/PHASE1_TECHNICAL_ASSESSMENT.md`, lokaler Workspace ohne `.git`.
+**Date:** 2026-12-12  
+**Status:** Prototype runs; UE 4.23 import is blocked and not simulated. Phase 2.1 stabilizes units, FBX preview, UI tests and cancellation; see `docs/PHASE2_1_STABILIZATION.md`.  
+**Basis:** Own test models under `assets/test`, no Fortnite content.  
+**Source:** `docs/PHASE1_TECHNICAL_ASSESSMENT.md`, local workspace without `.git`.
 
-> **Historischer Stand:** Dieses Dokument beschreibt den Phase-2-Prototyp. Die Phase-2.1-Korrekturen (Einheiten, FBX-Vorschau, UI-Tests, Abbruch) sind in `docs/PHASE2_1_STABILIZATION.md` dokumentiert und haben Vorrang vor den hier genannten offenen Punkten.
+> **Historical status:** This document describes the Phase 2 prototype. The Phase 2.1 fixes (units, FBX preview, UI tests, cancellation) are documented in `docs/PHASE2_1_STABILIZATION.md` and take precedence over the open items listed here.
 
 ---
 
-## 0. Kurzfassung
+## 0. Summary
 
-Die technische Kette vom Import bis zum geprüften FBX ist für vier eigene Testmodelle nachweislich gelaufen:
+The technical chain from import to verified FBX has demonstrably run for four own test models:
 
-1. OBJ auswählen und importieren.
-2. Format, Geometrie, Materialien und Texturen analysieren.
-3. Texturen prüfen und als PNG exportieren.
-4. Modell in Three.js über WebView2 anzeigen.
-5. FBX mit Blender erzeugen.
-6. FBX mit Blender erneut importieren und Geometrie prüfen.
-7. Bericht und Manifest schreiben.
+1. Select and import an OBJ.
+2. Analyze format, geometry, materials and textures.
+3. Check textures and export them as PNG.
+4. Show the model in Three.js via WebView2.
+5. Create FBX with Blender.
+6. Re-import the FBX with Blender and verify the geometry.
+7. Write report and manifest.
 
-Der WinUI-3-Prototyp startet, importiert `cube_textured.obj`, zeigt den Würfel im Viewport und führt den vollständigen Lauf aus. Der UI-Smoke-Test endet mit:
+The WinUI 3 prototype starts, imports `cube_textured.obj`, shows the cube in the viewport and runs the complete sequence. The UI smoke test ends with:
 
 `passed_with_blocked_ue423`
 
-Das bedeutet: Analyse, Viewport und FBX-Export sind erfolgreich; der UE-4.23-Import wurde **nicht** ausgeführt, weil auf diesem Rechner keine UE-4.23-Installation vorhanden ist. Dieser Status ist kein Engine-Import-Nachweis.
+This means: analysis, viewport and FBX export succeeded; UE 4.23 import was **not** executed because no UE 4.23 installation exists on this computer. This status is not proof of an engine import.
 
-**Wichtigste Einschränkungen:**
+**Main limitations:**
 
-- **UE 4.23 ist nicht installiert.** Es gibt keine Engine-Installation an den geprüften Pfaden. Der Import wurde nicht simuliert.
-- **FBX-Einheiten sind in Phase 2.1 normalisiert.** Assimp liefert die Rohgeometrie in FBX-Dateieinheiten; `FbxUnitReader` liest `UnitScaleFactor` und rechnet mit `Meter = Rohwert × UnitScaleFactor / 100`. Das Blender-Test-FBX (Faktor 1, also Zentimeter) erscheint damit als 2 × 2 × 2 m statt als 200 × 200 × 200. Ohne Metadaten wird keine automatische Skalierung angewendet, sondern eine Warnung ausgegeben.
-- **FBX wird seit Phase 2.1 direkt im bestehenden Three.js-Viewport angezeigt.** Der lokale `FBXLoader` nutzt dieselbe Render-Engine wie OBJ/GLB/glTF; die Anzeige-Skalierung kommt aus `MetersPerUnit`.
-- **Die Viewport-Werkzeugleiste wurde in Phase 2.1 über die Raw-UI-Automation betätigt.** Wireframe, Bounds, Grid, Spin und Reset wurden mit Zustandswechseln und Screenshots geprüft; Orbit und Zoom wurden über den lokalen WebView2-Debug-Port getestet.
+- **UE 4.23 is not installed.** There is no engine installation at the checked paths. The import was not simulated.
+- **FBX units are normalized in Phase 2.1.** Assimp returns the raw geometry in FBX file units; `FbxUnitReader` reads `UnitScaleFactor` and calculates with `Meter = raw value × UnitScaleFactor / 100`. The Blender test FBX (factor 1, so centimeters) therefore appears as 2 × 2 × 2 m instead of 200 × 200 × 200. Without metadata, no automatic scaling is applied; a warning is emitted instead.
+- **FBX has been displayed directly in the existing Three.js viewport since Phase 2.1.** The local `FBXLoader` uses the same render engine as OBJ/GLB/glTF; the display scale comes from `MetersPerUnit`.
+- **The viewport toolbar was operated via raw UI automation in Phase 2.1.** Wireframe, bounds, grid, spin and reset were checked with state changes and screenshots; orbit and zoom were tested via the local WebView2 debug port.
 
 ---
 
-## 1. Implementierte Funktionen
+## 1. Implemented Features
 
-### 1.1 Architektur
+### 1.1 Architecture
 
-| Projekt | Aufgabe |
+| Project | Purpose |
 |---|---|
-| `Ofmt.Core` | Modelle, Verträge, Fehler, Bounding-Box-Konvertierung |
-| `Ofmt.Mesh` | Eigener OBJ/MTL-Parser und Assimp-Import für FBX/GLB/glTF |
-| `Ofmt.Textures` | Magick.NET: PNG/TGA/JPG lesen, Alpha prüfen, PNG exportieren |
-| `Ofmt.Infrastructure` | Blender-Prozess, UE-4.23-Probe, JSON-Berichte, Logging |
-| `Ofmt.Pipeline` | Analyse- und Exportorchestrierung, Geometrievergleich |
-| `Ofmt.Cli` | `probe`, `run`, `all` für reproduzierbare Läufe |
-| `Ofmt.App` | WinUI 3, WebView2/Three.js, Import, Export, Diagnose |
-| `Ofmt.Tests` | xUnit-Tests für Parser, Texturen, Berichte, Prozesse und Pipeline |
+| `Ofmt.Core` | Models, contracts, errors, bounding box conversion |
+| `Ofmt.Mesh` | Own OBJ/MTL parser and Assimp import for FBX/GLB/glTF |
+| `Ofmt.Textures` | Magick.NET: read PNG/TGA/JPG, check alpha, export PNG |
+| `Ofmt.Infrastructure` | Blender process, UE 4.23 probe, JSON reports, logging |
+| `Ofmt.Pipeline` | Analysis and export orchestration, geometry comparison |
+| `Ofmt.Cli` | `probe`, `run`, `all` for reproducible runs |
+| `Ofmt.App` | WinUI 3, WebView2/Three.js, import, export, diagnostics |
+| `Ofmt.Tests` | xUnit tests for parsers, textures, reports, processes and pipeline |
 
-Die App ist bewusst ein vertikaler Prototyp. Es gibt keine zehn Module, keine Datenbank, kein Asset-Registry und keinen Fortnite-Client-Zugriff.
+The app is deliberately a vertical prototype. It has no ten modules, no database, no asset registry and no Fortnite client access.
 
-### 1.2 Verarbeitungskette
+### 1.2 Processing Chain
 
-- Dateiauswahl über `Browse model` und Drag-and-drop.
-- Unterstützte Formate: OBJ, FBX, GLB, glTF.
-- OBJ/MTL werden mit einem eigenen Parser gelesen; dadurch sind exakte Testzahlen und präzise Fehlermeldungen möglich.
-- AssimpNet 4.1.0 liest FBX/GLB/glTF-Metadaten.
-- Analyse erfasst Vertexzahl, Dreiecke, UV-Kanäle, Normalen, Bounding Box, Material-Slots und Texturpfade.
-- Texturen werden auf Existenz, Format, Auflösung, Alpha und transparente Pixel geprüft.
-- PNG-Export und Vorschau werden erzeugt.
-- Blender importiert das Quellmodell, exportiert FBX und importiert das Ergebnis erneut zur Kontrolle.
-- Bericht, Manifest und Logs werden geschrieben.
+- File selection via `Browse model` and drag and drop.
+- Supported formats: OBJ, FBX, GLB, glTF.
+- OBJ/MTL are read with an own parser; this enables exact test numbers and precise error messages.
+- AssimpNet 4.1.0 reads FBX/GLB/glTF metadata.
+- Analysis captures vertex count, triangles, UV channels, normals, bounding box, material slots and texture paths.
+- Textures are checked for existence, format, resolution, alpha and transparent pixels.
+- PNG export and previews are generated.
+- Blender imports the source model, exports FBX and re-imports the result for verification.
+- Report, manifest and logs are written.
 
-### 1.3 3D-Viewport
+### 1.3 3D Viewport
 
-Der Viewport liegt lokal unter `src/Ofmt.App/Viewport` und wird über einen einzigen virtuellen Host `https://ofmt.local` geladen. Es gibt keine externen Skripte oder CDNs.
+The viewport lives locally under `src/Ofmt.App/Viewport` and is loaded through a single virtual host `https://ofmt.local`. There are no external scripts or CDNs.
 
-Implementiert:
+Implemented:
 
-- Orbit-Kamera über Three.js `OrbitControls`.
-- Zoom über Mausrad.
-- Modellrotation und Pan.
+- Orbit camera via Three.js `OrbitControls`.
+- Zoom via mouse wheel.
+- Model rotation and pan.
 - Grid.
-- Wireframe-Umschaltung.
-- Bounding-Box-Helfer.
-- Automatische Kamera-Zentrierung auf die Bounding Box.
-- Reset der Kamera.
-- Drei Hintergrundmodi: `Studio`, `Graphite`, `Blue`.
-- Automatisches Drehen (`SPIN`).
-- Beleuchtung: Hemisphere-, Key-, Rim- und Fill-Licht.
-- Lokale Modell- und Textur-Staging-Kopien, damit keine Pfade außerhalb des Viewports geladen werden.
-- Blockierung externer Navigation, Downloads und neuer Fenster.
+- Wireframe toggle.
+- Bounding box helper.
+- Automatic camera centering on the bounding box.
+- Camera reset.
+- Three background modes: `Studio`, `Graphite`, `Blue`.
+- Automatic rotation (`SPIN`).
+- Lighting: hemisphere, key, rim and fill light.
+- Local model and texture staging copies so that no paths outside the viewport are loaded.
+- Blocking of external navigation, downloads and new windows.
 
-### 1.4 Texturverarbeitung
+### 1.4 Texture Processing
 
-- PNG, TGA und JPG werden von Magick.NET gelesen.
-- Auflösung, Bittiefe, Dateigröße und SHA-256 werden erfasst.
-- Alpha-Kanal und tatsächlich transparente Pixel werden getrennt geprüft.
-- Export als PNG24/PNG32; Vorschau auf maximal 256 × 256 Pixel.
-- JPG erzeugt eine Warnung zum fehlenden Alpha-Kanal.
-- Bei sehr großen Texturen (> 16 Mio. Pixel) wird die Transparenz konservativ als „vorhanden“ gemeldet, ohne vollständigen Pixelscan.
+- PNG, TGA and JPG are read by Magick.NET.
+- Resolution, bit depth, file size and SHA-256 are recorded.
+- Alpha channel and actually transparent pixels are checked separately.
+- Export as PNG24/PNG32; preview at a maximum of 256 × 256 pixels.
+- JPG produces a warning about the missing alpha channel.
+- For very large textures (> 16 million pixels), transparency is conservatively reported as "present" without a full pixel scan.
 
-### 1.5 Blender-Integration
+### 1.5 Blender Integration
 
-- Blender-Pfad ist konfigurierbar (`OFMT_BLENDER`, `--blender`, UI-Auswahl).
-- Automatische Erkennung findet Blender 5.2 LTS auf diesem Rechner.
-- Prozessstart mit `--factory-startup`, `--disable-autoexec` und Python-Exitcode.
-- stdout/stderr werden erfasst; relevante `OFMT_STAGE`-Zeilen werden als Fortschritt gemeldet.
-- Zeitlimits: 30 s Probe, 180 s Export, 120 s Verifikation.
-- Abbruch beendet den Prozessbaum (`Kill(entireProcessTree: true)`).
-- Ergebnis wird auf Existenz und Größe geprüft; FBX wird in Blender erneut importiert.
-- Es wird ausschließlich der Blender-eigene FBX-Exporter verwendet. Kein BetterFBX, kein PSK/PSA.
+- Blender path is configurable (`OFMT_BLENDER`, `--blender`, UI selection).
+- Auto-detection finds Blender 5.2 LTS on this computer.
+- Process start with `--factory-startup`, `--disable-autoexec` and Python exit code.
+- stdout/stderr are captured; relevant `OFMT_STAGE` lines are reported as progress.
+- Timeouts: 30 s probe, 180 s export, 120 s verification.
+- Cancel terminates the process tree (`Kill(entireProcessTree: true)`).
+- Result is checked for existence and size; FBX is re-imported in Blender.
+- Only Blender's built-in FBX exporter is used. No BetterFBX, no PSK/PSA.
 
-### 1.6 Benutzeroberfläche
+### 1.6 User Interface
 
-- Hauptfenster 1440 × 920, eigener Titelbereich.
-- Links: Import, Asset-Informationen, Texturen, Export und Abbruch.
-- Mitte: lokaler Three.js-Viewport mit Werkzeugleiste.
-- Rechts: Pipeline-Status, Bericht, Umgebung und Diagnose.
-- Unten: Statusleiste und Fortschritt.
-- Pipeline-Zeilen aktualisieren sich nach Import, Analyse, Viewport und Export.
-- UE 4.23 wird als `BLOCKED` angezeigt, nicht als erfolgreich.
+- Main window 1440 × 920, custom title area.
+- Left: import, asset information, textures, export and cancel.
+- Center: local Three.js viewport with toolbar.
+- Right: pipeline status, report, environment and diagnostics.
+- Bottom: status bar and progress.
+- Pipeline rows update after import, analysis, viewport and export.
+- UE 4.23 is shown as `BLOCKED`, not as successful.
 
 ---
 
-## 2. Tatsächlich getestete Funktionen
+## 2. Actually Tested Features
 
-### 2.1 Umgebung
+### 2.1 Environment
 
-| Punkt | Ergebnis |
+| Item | Result |
 |---|---|
-| OS | Windows 11, Build 10.0.26200 |
-| Architektur | x64 |
+| OS | Windows 11, build 10.0.26200 |
+| Architecture | x64 |
 | .NET SDK | 10.0.401 |
 | .NET Runtime | 10.0.12 |
 | Blender | `C:\Program Files\Blender Foundation\Blender 5.2\blender.exe`, 5.2.0 LTS |
 | WebView2 Runtime | 158.0.4370.61 |
-| UE 4.23 | nicht installiert |
+| UE 4.23 | not installed |
 
-Der frische Probe-Lauf schreibt `artifacts/phase2/probe.json`. Geprüfte UE-Pfade:
+The fresh probe run writes `artifacts/phase2/probe.json`. Checked UE paths:
 
 - `C:\Program Files\Epic Games\UE_4.23`
 - `C:\Program Files\Epic Games\UE_4.23.0`
 - `C:\Program Files\Epic Games\UE_4.23.1`
 
-Zusätzlich wird `OFMT_UE423` und die Epic-Registry geprüft. Pfade mit `Fortnite` werden ausgeschlossen. Der Fortnite-Client wurde nicht geöffnet oder verändert.
+`OFMT_UE423` and the Epic registry are checked as well. Paths containing `Fortnite` are excluded. The Fortnite client was not opened or modified.
 
-### 2.2 Vier Testmodelle
+### 2.2 Four Test Models
 
-Alle Modelle sind eigene, deterministisch erzeugte Testdaten aus `tools/Ofmt.TestAssetGenerator`. Es wurden keine Fortnite-Assets verwendet.
+All models are own, deterministically generated test data from `tools/Ofmt.TestAssetGenerator`. No Fortnite assets were used.
 
-| Modell | Eigenschaft |
+| Model | Property |
 |---|---|
-| `cube_textured` | Einfaches Static Mesh, 1 Material, Diffuse + Normal |
-| `multi_material` | Zwei Materialien und zwei Diffuse-Texturen |
-| `alpha_panel` | Flaches Mesh mit transparentem PNG |
-| `complex_sphere` | 1.625 Vertices, 3 Materialien, 3 Texturen |
+| `cube_textured` | Simple static mesh, 1 material, diffuse + normal |
+| `multi_material` | Two materials and two diffuse textures |
+| `alpha_panel` | Flat mesh with transparent PNG |
+| `complex_sphere` | 1,625 vertices, 3 materials, 3 textures |
 
-### 2.3 CLI-Lauf
+### 2.3 CLI Run
 
-Der Batch-Lauf `all` wurde für alle vier Modelle ausgeführt. Ergebnisse liegen unter `artifacts/phase2/runs/*/reports/`.
+The batch run `all` was executed for all four models. Results are under `artifacts/phase2/runs/*/reports/`.
 
-Jeder Lauf umfasst:
+Each run includes:
 
-- Import und Analyse,
-- Texturprüfung und PNG-Export,
-- UE-4.23-Probe,
-- Blender-FBX-Export,
-- Blender-Re-Import,
-- Bericht und Manifest.
+- import and analysis,
+- texture check and PNG export,
+- UE 4.23 probe,
+- Blender FBX export,
+- Blender re-import,
+- report and manifest.
 
-### 2.4 UI-Smoke-Test
+### 2.4 UI Smoke Test
 
-Der vollständige Lauf wurde mit dem WinUI-Prototyp ausgeführt:
+The complete run was executed with the WinUI prototype:
 
 ```text
 ofmt.exe --smoke-test assets/test/cube_textured/cube_textured.obj artifacts/phase2/smoke_final.json --hold-seconds 10
 ```
 
-Ergebnis `artifacts/phase2/smoke_final.json`:
+Result `artifacts/phase2/smoke_final.json`:
 
 ```json
 {
@@ -192,265 +192,265 @@ Ergebnis `artifacts/phase2/smoke_final.json`:
 
 Screenshot: `artifacts/phase2/screenshots/full_ui_cube_final.png`.
 
-Der Screenshot zeigt:
+The screenshot shows:
 
-- importierten Würfel mit Textur,
-- Grid und Bounding Box,
-- Pipeline-Zeilen `PASS` und `UE 4.23 BLOCKED`,
-- Bericht „Export complete with warnings“,
-- Diagnose ohne aktuelle Fehler.
+- imported cube with texture,
+- grid and bounding box,
+- pipeline rows `PASS` and `UE 4.23 BLOCKED`,
+- report "Export complete with warnings",
+- diagnostics without current errors.
 
-### 2.5 Grenzen und offene Punkte
+### 2.5 Limits and Open Items
 
-- **UE-4.23-Import:** keine Installation vorhanden; zuletzt am 12.12.2026 erneut geprüft.
-- **FBX-Viewport:** In Phase 2.1 für ein statisches FBX mit Texturen geprüft; Animationen, Skinning und Skeletal-Meshes bleiben außerhalb des Prototyps.
-- **Dateiauswahl-Dialog:** Der Klick auf `Browse model` öffnet den nativen Windows-Picker. Eine vollständige Dateiauswahl über diesen Dialog wurde nicht automatisiert abgeschlossen; der Importpfad selbst wurde über `--asset` und den UI-Smoke-Test geprüft. Offen für Phase 3: Picker-Automation oder ein testbarer Import-Hook.
-- **Export-Schaltfläche:** In Phase 2.1 per UI-Automation ausgelöst; ein FBX wurde aus dem FBX-Quellmodell erzeugt und mit Blender verifiziert.
-- **Orbit und Zoom:** In Phase 2.1 über echte WebView2-Mausereignisse am lokalen Debug-Port geprüft; Screenshots `artifacts/phase21/controls/cdp_before.png`, `cdp_rotated.png`, `cdp_zoomed.png`.
-- **Echter Blender-Abbruch aus der UI:** In Phase 2.1 per Klick auf `Cancel job` während eines echten Blender-Exports geprüft; der Bericht endet mit `canceled`, die UI mit `WARN`/`Pipeline canceled`.
-- **Animation, Skinning, Skeletal Meshes:** nicht Teil dieses Prototyps.
-- **Speicherverbrauch und Dauerstartzeit:** nicht profiliert.
+- **UE 4.23 import:** no installation present; re-checked on 2026-12-12.
+- **FBX viewport:** verified in Phase 2.1 for a static FBX with textures; animations, skinning and skeletal meshes remain outside the prototype.
+- **File picker dialog:** Clicking `Browse model` opens the native Windows picker. A complete file selection through this dialog was not automated to completion; the import path itself was verified via `--asset` and the UI smoke test. Open for Phase 3: picker automation or a testable import hook.
+- **Export button:** triggered via UI automation in Phase 2.1; an FBX was created from the FBX source model and verified with Blender.
+- **Orbit and zoom:** tested in Phase 2.1 via real WebView2 mouse events on the local debug port; screenshots `artifacts/phase21/controls/cdp_before.png`, `cdp_rotated.png`, `cdp_zoomed.png`.
+- **Real Blender cancel from the UI:** tested in Phase 2.1 by clicking `Cancel job` during a real Blender export; the report ends with `canceled`, the UI with `WARN`/`Pipeline canceled`.
+- **Animation, skinning, skeletal meshes:** not part of this prototype.
+- **Memory usage and cold start time:** not profiled.
 
 ---
 
-## 3. Testergebnisse
+## 3. Test Results
 
-### 3.1 Geometrie und FBX
+### 3.1 Geometry and FBX
 
-| Modell | Quelle Vertices | Quelle Dreiecke | Materialien | Texturen | FBX-Prüfung | FBX-Größe | Dauer |
+| Model | Source vertices | Source triangles | Materials | Textures | FBX check | FBX size | Duration |
 |---|---:|---:|---:|---:|---|---:|---:|
-| `cube_textured` | 24 | 12 | 1 | 2 | 24 / 12 / 1 | 20.300 B | 6.742 ms |
-| `multi_material` | 48 | 24 | 2 | 2 | 48 / 24 / 2 | 21.740 B | 6.432 ms |
-| `alpha_panel` | 4 | 2 | 1 | 1 | 4 / 2 / 1 | 19.516 B | 6.499 ms |
-| `complex_sphere` | 1.625 | 2.944 | 3 | 3 | 1.623 / 2.944 / 3 | 92.092 B | 6.340 ms |
+| `cube_textured` | 24 | 12 | 1 | 2 | 24 / 12 / 1 | 20,300 B | 6,742 ms |
+| `multi_material` | 48 | 24 | 2 | 2 | 48 / 24 / 2 | 21,740 B | 6,432 ms |
+| `alpha_panel` | 4 | 2 | 1 | 1 | 4 / 2 / 1 | 19,516 B | 6,499 ms |
+| `complex_sphere` | 1,625 | 2,944 | 3 | 3 | 1,623 / 2,944 / 3 | 92,092 B | 6,340 ms |
 
-FBX-Prüfung = Blender-Re-Import: Vertices / Dreiecke / Materialien.
+FBX check = Blender re-import: vertices / triangles / materials.
 
-Bounding Boxes:
+Bounding boxes:
 
-- Würfel: 2 × 2 × 2 Einheiten.
-- Multi-Material: 3,5 × 1 × 1 Einheiten.
-- Alpha-Panel: Quelle 2 × 2 × 0; FBX-Prüfung 2 × 0 × 2 nach Y-up→Z-up.
-- Komplexe Kugel: 3 × 3 × 3 Einheiten.
+- Cube: 2 × 2 × 2 units.
+- Multi-material: 3.5 × 1 × 1 units.
+- Alpha panel: source 2 × 2 × 0; FBX check 2 × 0 × 2 after Y-up→Z-up.
+- Complex sphere: 3 × 3 × 3 units.
 
-Der einzige Geometrieunterschied ist die Kugel: 1.625 → 1.623 Vertices. Zwei Polvertices werden beim FBX-Roundtrip zusammengeführt; die Dreieckszahl bleibt 2.944. Das wird als `fbx.vertex_split` gewarnt.
+The only geometry difference is the sphere: 1,625 → 1,623 vertices. Two pole vertices are merged during the FBX roundtrip; the triangle count remains 2,944. This is warned as `fbx.vertex_split`.
 
-### 3.2 Texturen
+### 3.2 Textures
 
-| Prüfung | Ergebnis |
+| Check | Result |
 |---|---|
-| PNG lesen | bestanden |
-| TGA lesen | bestanden |
-| JPG lesen | bestanden |
-| Alpha-Erkennung | `T_Alpha_D.png`: Alpha und transparente Pixel erkannt |
-| PNG-Export | bestanden; gültige PNG-Signatur |
-| Vorschau | bestanden |
-| JPG-Warnung | bestanden; Alpha-Verlust wird gemeldet |
+| Read PNG | Passed |
+| Read TGA | Passed |
+| Read JPG | Passed |
+| Alpha detection | `T_Alpha_D.png`: alpha and transparent pixels detected |
+| PNG export | Passed; valid PNG signature |
+| Preview | Passed |
+| JPG warning | Passed; alpha loss is reported |
 
-Alle vier Modelle erhielten exportierte PNG-Kopien und Vorschauen. Die Texturzahlen im Bericht sind eindeutige Pfade, nicht Material-Slots: Das Alpha-Panel bindet dieselbe Textur an Diffuse und Opacity und zählt deshalb einmal.
+All four models received exported PNG copies and previews. The texture counts in the report are unique paths, not material slots: the alpha panel binds the same texture to diffuse and opacity and is therefore counted once.
 
-### 3.3 Unit-Tests
+### 3.3 Unit Tests
 
 `dotnet test tests/Ofmt.Tests/Ofmt.Tests.csproj -c Release -p:Platform=x64`
 
-**Phase-2-Ergebnis: 21 von 21 bestanden, 0 fehlgeschlagen, 833 ms.**  
-**Phase-2.1-Gesamtstand: 35 von 35 bestanden, 0 fehlgeschlagen, 756 ms.**
+**Phase 2 result: 21 of 21 passed, 0 failed, 833 ms.**  
+**Phase 2.1 total: 35 of 35 passed, 0 failed, 756 ms.**
 
-Abgedeckt:
+Covered:
 
-- OBJ-Parser: exakte Zahlen, Quad-Triangulierung, fehlende Datei, Indexfehler mit Zeilennummer.
-- OBJ-Importer: Materialien, Texturbindungen, fehlende Textur als Warnung, Bounds.
-- Texturen: PNG/TGA/JPG, Alpha, PNG-Export, JPG-Alpha-Warnung.
-- Bounding Box: Y-up→Z-up, nicht-finite Punkte, leere Eingabe.
-- Bericht: Bounds als Objekt, Enum als String, Warnungscode.
-- Pipeline: vollständige Analyse des Würfels mit zwei Texturexports.
-- Assimp: FBX-Import des Blender-Ergebnisses; 36 Assimp-Vertices, 12 Dreiecke; Phase 2.1 normalisiert die Zentimeter-Einheiten auf Meter.
-- Prozess-Runner: Timeout und Abbruch mit Prozessbaum-Kill.
+- OBJ parser: exact numbers, quad triangulation, missing file, index error with line number.
+- OBJ importer: materials, texture bindings, missing texture as warning, bounds.
+- Textures: PNG/TGA/JPG, alpha, PNG export, JPG alpha warning.
+- Bounding box: Y-up→Z-up, non-finite points, empty input.
+- Report: bounds as object, enum as string, warning code.
+- Pipeline: complete analysis of the cube with two texture exports.
+- Assimp: FBX import of the Blender result; 36 Assimp vertices, 12 triangles; Phase 2.1 normalizes the centimeter units to meters.
+- Process runner: timeout and cancel with process-tree kill.
 
-### 3.4 Batch-Gesamtzeit
+### 3.4 Batch Total Time
 
-Vier Modelle: **26.013 ms** (Summe der vier Berichte). Der Batch ist sequenziell; jedes Modell startet Blender zweimal.
+Four models: **26,013 ms** (sum of the four reports). The batch is sequential; each model starts Blender twice.
 
 ---
 
-## 4. Build-Ergebnisse
+## 4. Build Results
 
-### 4.1 x64-Build
+### 4.1 x64 Build
 
 ```text
 dotnet build OFMT.slnx -c Release -p:Platform=x64
 ```
 
-**Ergebnis:** erfolgreich, **0 Warnungen, 0 Fehler** (14,30 s).
+**Result:** successful, **0 warnings, 0 errors** (14.30 s).
 
-Der WinUI-App-Build wurde zusätzlich separat geprüft:
+The WinUI app build was also checked separately:
 
 ```text
 dotnet build src/Ofmt.App/Ofmt.App.csproj -c Release -p:Platform=x64
 ```
 
-**Ergebnis:** erfolgreich, **0 Warnungen, 0 Fehler**.
+**Result:** successful, **0 warnings, 0 errors**.
 
-Der Test-Build ist ebenfalls x64 und ohne Compilerwarnungen.
+The test build is also x64 and has no compiler warnings.
 
-### 4.2 Warnungskategorien
+### 4.2 Warning Categories
 
-| Kategorie | Anzahl | Bedeutung |
+| Category | Count | Meaning |
 |---|---:|---|
-| Compilerwarnungen | 0 | keine |
-| MSBuild-/NuGet-Warnungen | 0 | keine |
-| Laufzeit-/Fachwarnungen | 1–2 pro Modell | `ue423.blocked`, bei der Kugel zusätzlich `fbx.vertex_split` |
-| UI-/Viewportfehler im aktuellen Lauf | 0 | nach den unten dokumentierten Korrekturen |
+| Compiler warnings | 0 | none |
+| MSBuild/NuGet warnings | 0 | none |
+| Runtime/domain warnings | 1–2 per model | `ue423.blocked`, plus `fbx.vertex_split` for the sphere |
+| UI/viewport errors in the current run | 0 | after the fixes documented below |
 
-Die Fachwarnungen sind beabsichtigt und werden im Bericht gespeichert. Sie sind keine Buildfehler.
+The domain warnings are intentional and are stored in the report. They are not build errors.
 
-### 4.3 Behobene Build- und Laufzeitblocker
+### 4.3 Fixed Build and Runtime Blockers
 
-- `Window.Resources` ist in WinUI 3 für `Window` nicht gültig und ließ den XAML-Compiler ohne Details scheitern. Ressourcen liegen jetzt in `App.xaml`.
-- `ExtendsContentIntoTitleBar="True"` im XAML ließ denselben Compiler scheitern. Die Eigenschaft wird jetzt im Code-behind gesetzt.
-- Die Content-Security-Policy blockierte das Inline-Importmap. `script-src` erlaubt jetzt lokales Inline-JavaScript; der Viewport bleibt auf `ofmt.local` beschränkt.
-- Modell und Texturen werden vor dem Laden in einen gemeinsamen lokalen Staging-Ordner kopiert. Dadurch entfallen Cross-Origin-Fehler zwischen zwei virtuellen Hosts.
-- `x:Bind` für Pipeline-Status war standardmäßig `OneTime`; die Statusspalten verwenden jetzt `Mode=OneWay`.
-- Frühe Toggle-Ereignisse während `InitializeComponent` werden abgefangen, bis der Viewport bereit ist.
+- `Window.Resources` is not valid for `Window` in WinUI 3 and made the XAML compiler fail without details. Resources now live in `App.xaml`.
+- `ExtendsContentIntoTitleBar="True"` in XAML made the same compiler fail. The property is now set in code-behind.
+- The Content Security Policy blocked the inline import map. `script-src` now allows local inline JavaScript; the viewport remains restricted to `ofmt.local`.
+- Model and textures are copied into a shared local staging folder before loading. This removes cross-origin errors between two virtual hosts.
+- `x:Bind` for pipeline status was `OneTime` by default; the status columns now use `Mode=OneWay`.
+- Early toggle events during `InitializeComponent` are caught until the viewport is ready.
 
 ---
 
-## 5. Bekannte Fehler und Grenzen
+## 5. Known Bugs and Limits
 
-1. **UE 4.23 fehlt.** Der Engine-Import ist nicht getestet. Siehe `docs/UE423_IMPORT.md`.
-2. **FBX-Einheiten.** Phase 2.1 normalisiert den FBX-`UnitScaleFactor` auf Meter; das Blender-Test-FBX erscheint als 2 × 2 × 2 m. Die Phase-2-Beobachtung ±100 ist damit historisch.
-3. **FBX-Viewport.** Phase 2.1 zeigt FBX direkt im bestehenden Three.js-Viewport; Animationen und Skinning bleiben offen.
-4. **Texturen im FBX.** Der Blender-Exporter erzeugt Materialnamen, aber keine eingebetteten Texturen. Die PNGs liegen separat im `textures`-Ordner. Ob UE 4.23 sie beim Import automatisch zuordnet, ist ungetestet.
-5. **Vertexzahlen sind formatabhängig.** OBJ-Quelle 24, Three.js-Viewport 36 (Split durch Normalen/UV), Blender-Re-Import 24, Assimp-FBX 36. Die Dreieckszahl bleibt in allen Fällen 12.
-6. **Transparenz bei großen Texturen.** Über 16 Mio. Pixel wird nicht vollständig gescannt; das Ergebnis ist konservativ.
-7. **Texturkanäle.** Der Prototyp verarbeitet Diffuse, Normal, Specular und Opacity. Roughness/Metalness/ORM-Packing und UDIM sind nicht implementiert.
-8. **Kein Installer.** Die App benötigt die WebView2-Runtime und Blender. Beide werden auf diesem Rechner erkannt, aber nicht gebündelt.
-9. **Keine Persistenz.** Einstellungen werden lokal gespeichert; es gibt noch keine Projektdatei, Asset-Datenbank oder Undo-Historie.
-10. **UI-Automation.** Phase 2.1 erreicht die Werkzeugleiste über die Raw-UI-Automation und prüft Wireframe, Bounds, Grid, Spin und Reset; Orbit/Zoom laufen über den lokalen WebView2-Debug-Port. Die vollständige native Picker-Auswahl bleibt offen.
+1. **UE 4.23 is missing.** Engine import is not tested. See `docs/UE423_IMPORT.md`.
+2. **FBX units.** Phase 2.1 normalizes the FBX `UnitScaleFactor` to meters; the Blender test FBX appears as 2 × 2 × 2 m. The Phase 2 observation of ±100 is therefore historical.
+3. **FBX viewport.** Phase 2.1 shows FBX directly in the existing Three.js viewport; animations and skinning remain open.
+4. **Textures in FBX.** The Blender exporter produces material names, but no embedded textures. The PNGs are stored separately in the `textures` folder. Whether UE 4.23 assigns them automatically on import is untested.
+5. **Vertex counts depend on the format.** OBJ source 24, Three.js viewport 36 (split by normals/UV), Blender re-import 24, Assimp FBX 36. The triangle count remains 12 in all cases.
+6. **Transparency for large textures.** Above 16 million pixels, no full scan is performed; the result is conservative.
+7. **Texture channels.** The prototype processes diffuse, normal, specular and opacity. Roughness/metalness/ORM packing and UDIM are not implemented.
+8. **No installer.** The app requires the WebView2 Runtime and Blender. Both are detected on this computer, but not bundled.
+9. **No persistence.** Settings are stored locally; there is no project file, asset database or undo history yet.
+10. **UI automation.** Phase 2.1 reaches the toolbar via raw UI automation and checks wireframe, bounds, grid, spin and reset; orbit/zoom run through the local WebView2 debug port. Complete native picker selection remains open.
 
 ---
 
 ## 6. Performance
 
-Gemessene Werte:
+Measured values:
 
-| Vorgang | Messwert |
+| Operation | Measurement |
 |---|---:|
-| Batch, 4 Modelle | 26.013 ms |
-| Ein Modell, Analyse + Export | 6.340–6.742 ms |
-| Blender-Exportprozess | ca. 3,08–3,33 s |
-| Blender-Verifikationsprozess | nicht separat instrumentiert; Gesamtlauf 6,34–6,74 s |
+| Batch, 4 models | 26,013 ms |
+| One model, analysis + export | 6,340–6,742 ms |
+| Blender export process | approx. 3.08–3.33 s |
+| Blender verification process | not instrumented separately; total run 6.34–6.74 s |
 | Viewport `ready` → `loaded` | 293 ms |
-| UI-Gesamtlauf (Cube, Statusleiste) | 5.704 ms (letzter Lauf; früherer Lauf 6.710 ms) |
-| Unit-Tests | 833 ms |
+| UI total run (cube, status bar) | 5,704 ms (last run; earlier run 6,710 ms) |
+| Unit tests | 833 ms |
 
-Beobachtung: Der Blender-Start dominiert den Export. Pro Modell werden zwei Blender-Prozesse gestartet (Export und Re-Import). Eine Optimierung wäre, Export und Verifikation in einem Blender-Prozess zu bündeln oder einen persistenten Worker zu verwenden. Das wurde nicht umgesetzt, weil der getrennte Re-Import eine unabhängigere Prüfung liefert.
+Observation: Blender startup dominates the export. Each model starts two Blender processes (export and re-import). One optimization would be to combine export and verification in one Blender process or to use a persistent worker. This was not implemented because the separate re-import provides a more independent check.
 
-Nicht gemessen: Kaltstart der App bis zum ersten Frame, Speicherverbrauch, Verhalten bei sehr großen Texturen oder Meshes, paralleler Batch.
+Not measured: cold start of the app to the first frame, memory usage, behavior with very large textures or meshes, parallel batch.
 
 ---
 
-## 7. Qualitätsverluste bei Konvertierungen
+## 7. Quality Loss During Conversions
 
-| Konvertierung | Verlust / Risiko | Status |
+| Conversion | Loss / risk | Status |
 |---|---|---|
-| OBJ → Blender → FBX | Zwei Polvertices der Kugel verschmelzen (1.625 → 1.623) | erkannt, gewarnt, Dreiecke unverändert |
-| OBJ → Three.js | Vertex-Splitting durch Normalen/UV (24 → 36) | kein Geometrieverlust; nur Darstellung |
-| Y-up → Z-up | Bounds werden rotiert; Alpha-Panel 2×2×0 → 2×0×2 | erwartetes Koordinatensystem, kein Verlust |
-| PNG → PNG | keine Farbänderung; Alphakanal bleibt | geprüft |
-| TGA → PNG | Formatwechsel, Alphakanal bleibt | geprüft |
-| JPG → PNG | kein Alpha vorhanden; Warnung | geprüft |
-| FBX → Assimp | 36 statt 24 Vertices; Einheiten werden seit Phase 2.1 auf Meter normalisiert | Vertex-Split bleibt erwartbar; UE-Maßstab weiterhin offen |
-| Texturen → FBX | keine Einbettung; separate PNGs | offen für UE-Import |
+| OBJ → Blender → FBX | Two pole vertices of the sphere merge (1,625 → 1,623) | detected, warned, triangles unchanged |
+| OBJ → Three.js | Vertex splitting by normals/UV (24 → 36) | no geometry loss; display only |
+| Y-up → Z-up | Bounds are rotated; alpha panel 2×2×0 → 2×0×2 | expected coordinate system, no loss |
+| PNG → PNG | no color change; alpha channel remains | verified |
+| TGA → PNG | format change, alpha channel remains | verified |
+| JPG → PNG | no alpha present; warning | verified |
+| FBX → Assimp | 36 instead of 24 vertices; units normalized to meters since Phase 2.1 | vertex split remains expected; UE scale still open |
+| Textures → FBX | no embedding; separate PNGs | open for UE import |
 
 ---
 
-## 8. UE-4.23-Kompatibilität
+## 8. UE 4.23 Compatibility
 
-**Status: nicht getestet, blockiert.**
+**Status: not tested, blocked.**
 
-Es ist keine UE-4.23-Installation vorhanden. Der Probe-Lauf hat die drei Standardpfade und die Registry geprüft. Es wurde kein Fortnite-Engine-Pfad verwendet, weil der Auftrag Fortnite-Clients ausdrücklich ausschließt.
+No UE 4.23 installation is present. The probe run checked the three default paths and the registry. No Fortnite engine path was used because the task explicitly excludes Fortnite clients.
 
-Der Pipeline-Status ist deshalb `CompletedWithWarnings`, nicht `Success`. Die Warnung lautet:
+The pipeline status is therefore `CompletedWithWarnings`, not `Success`. The warning is:
 
 `UE 4.23 is not installed in the checked locations. The FBX was not imported into an engine.`
 
-Der FBX-Export selbst wurde mit Blender verifiziert. Das ist **kein** UE-Import. Die erwarteten Prüfungen für einen späteren echten Test stehen in `docs/UE423_IMPORT.md`.
+The FBX export itself was verified with Blender. This is **not** a UE import. The expected checks for a later real test are in `docs/UE423_IMPORT.md`.
 
 ---
 
-## 9. Noch offene technische Entscheidungen
+## 9. Open Technical Decisions
 
-1. **UE-Testumgebung:** Welche konkrete UE-4.23-Version (4.23.0, 4.23.1 oder eine andere 4.23-Patchversion) wird als Referenz installiert? Wo liegt sie, und darf sie automatisiert gestartet werden?
-2. **Einheiten und Achsen:** Phase 2.1 definiert Meter/Y-up für OFMT und normalisiert FBX über `UnitScaleFactor`; UE arbeitet in Zentimetern. Der UE-Maßstab bleibt trotzdem eine offene Engine-Prüfung.
-3. **FBX-Exporter:** Blender built-in bleibt der Kandidat. BetterFBX/PSK/PSA werden erst geprüft, wenn der UE-Import mit dem Standard-FBX nachweislich Probleme zeigt.
-4. **Texturen im Engine-Import:** Werden PNGs separat importiert und Materialien in UE manuell oder per Python zugewiesen? Eine Einbettung in FBX ist mit dem aktuellen Exporter nicht vorgesehen.
-5. **Viewport-Formate:** FBX wird seit Phase 2.1 direkt über den lokalen Three.js `FBXLoader` angezeigt; kein separater Viewer.
-6. **UAssetAPI:** Wird UAssetAPI in Phase 3 für UE-Asset-Metadaten und die Registry eingesetzt? Phase 1 empfiehlt es; im Prototyp ist es noch nicht eingebunden.
-7. **Texturmodell:** Welche Kanäle und Packings werden für OFMT 1.0 benötigt (ORM, Roughness, Metalness, Emissive, UDIM)?
-8. **Persistenz:** Projektdatei, SQLite-Asset-Index und Export-Presets sind noch nicht entschieden.
-9. **Verteilung:** WebView2 Evergreen vs. Fixed Version, Blender-Bundling vs. Installation, Installer und Update-Kanal.
-10. **Lizenzierung:** Die Test-Assets sind eigenes Material. Die dauerhafte Lizenz- und Herkunftsprüfung für Nutzer-Assets ist noch nicht Teil des Prototyps.
-
----
-
-## 10. Empfehlung für Phase 3
-
-### 10.1 Zuerst: UE-4.23-Blocker schließen
-
-Vor jedem weiteren UI-Ausbau muss eine saubere, lizenzierte UE-4.23-Installation bereitstehen. Dann:
-
-1. Leeres UE-4.23-Testprojekt anlegen.
-2. Die vier FBX aus `artifacts/phase2/runs/*/mesh/` importieren.
-3. Maßstab, Dreiecke, Materialnamen und Texturzahlen prüfen.
-4. Ergebnisse mit `docs/UE423_IMPORT.md` dokumentieren.
-5. Erst danach den Status „UE-Import bestanden“ verwenden.
-
-### 10.2 Danach: Exportpfad härten
-
-- FBX-Einheiten und Achsen mit dem nicht-symmetrischen Alpha-Panel testen; die Meter-Regel ist umgesetzt, der UE-Maßstab bleibt offen.
-- Texturzuordnung für UE dokumentieren und, falls nötig, ein UE-Python-Importskript ergänzen.
-- Den Blender-Worker persisten oder Export und Re-Import in einem Prozess bündeln.
-- Fehlerfälle: fehlende Textur, beschädigtes OBJ, Blender-Crash, Timeout, Abbruch während des Exports.
-
-### 10.3 Dann: Mesh Studio ausbauen
-
-- Viewport um Materialinspektor und Texturkanäle erweitern; FBX-Preview ist seit Phase 2.1 vorhanden.
-- Werkzeugleiste weiter automatisieren; die Raw-UI-Automation- und WebView2-CDP-Grundlage ist seit Phase 2.1 vorhanden.
-- Große Meshes und Texturen mit klaren Budgets messen.
-- Export-Presets und eine Projektdatei einführen.
-- UAssetAPI für UE-Asset-Registry und spätere Materialprüfung evaluieren.
-
-### 10.4 Freigabekriterien für Phase 3
-
-Phase 3 ist erst erfolgreich, wenn:
-
-- der UE-4.23-Import mit allen vier Modellen nachweislich funktioniert,
-- Maßstab und Materialien im Engine-Ergebnis stimmen,
-- die Viewport-Funktionen automatisiert geprüft sind,
-- Fehlerfälle reproduzierbar behandelt werden,
-- und die Tests nicht nur den eigenen Mock, sondern die reale Engine und den realen Blender-Prozess abdecken.
+1. **UE test environment:** Which concrete UE 4.23 version (4.23.0, 4.23.1 or another 4.23 patch version) will be installed as the reference? Where is it located, and may it be started automatically?
+2. **Units and axes:** Phase 2.1 defines meters/Y-up for OFMT and normalizes FBX via `UnitScaleFactor`; UE works in centimeters. The UE scale still remains an open engine check.
+3. **FBX exporter:** Blender built-in remains the candidate. BetterFBX/PSK/PSA will only be checked once the UE import demonstrably has problems with the standard FBX.
+4. **Textures in engine import:** Are PNGs imported separately and materials assigned in UE manually or via Python? Embedding in FBX is not planned with the current exporter.
+5. **Viewport formats:** FBX has been shown directly via the local Three.js `FBXLoader` since Phase 2.1; no separate viewer.
+6. **UAssetAPI:** Will UAssetAPI be used in Phase 3 for UE asset metadata and the registry? Phase 1 recommends it; it is not yet integrated in the prototype.
+7. **Texture model:** Which channels and packings are needed for OFMT 1.0 (ORM, roughness, metalness, emissive, UDIM)?
+8. **Persistence:** Project file, SQLite asset index and export presets are not decided yet.
+9. **Distribution:** WebView2 Evergreen vs. fixed version, Blender bundling vs. installation, installer and update channel.
+10. **Licensing:** The test assets are own material. Permanent license and provenance checks for user assets are not yet part of the prototype.
 
 ---
 
-## Anhang A: Nachweise
+## 10. Recommendation for Phase 3
 
-| Nachweis | Pfad |
+### 10.1 First: Close the UE 4.23 Blocker
+
+Before any further UI expansion, a clean, licensed UE 4.23 installation must be available. Then:
+
+1. Create an empty UE 4.23 test project.
+2. Import the four FBX files from `artifacts/phase2/runs/*/mesh/`.
+3. Check scale, triangles, material names and texture counts.
+4. Document the results with `docs/UE423_IMPORT.md`.
+5. Only then use the status "UE import passed".
+
+### 10.2 Then: Harden the Export Path
+
+- Test FBX units and axes with the non-symmetric alpha panel; the meter rule is implemented, the UE scale remains open.
+- Document texture assignment for UE and, if needed, add a UE Python import script.
+- Make the Blender worker persistent or combine export and re-import in one process.
+- Error cases: missing texture, corrupted OBJ, Blender crash, timeout, cancel during export.
+
+### 10.3 Then: Expand Mesh Studio
+
+- Extend the viewport with a material inspector and texture channels; FBX preview has existed since Phase 2.1.
+- Automate the toolbar further; the raw UI automation and WebView2 CDP base has existed since Phase 2.1.
+- Measure large meshes and textures with clear budgets.
+- Introduce export presets and a project file.
+- Evaluate UAssetAPI for the UE asset registry and later material checks.
+
+### 10.4 Release Criteria for Phase 3
+
+Phase 3 is only successful when:
+
+- UE 4.23 import demonstrably works with all four models,
+- scale and materials in the engine result are correct,
+- viewport functions are checked automatically,
+- error cases are handled reproducibly,
+- and the tests cover not only the own mock but the real engine and the real Blender process.
+
+---
+
+## Appendix A: Evidence
+
+| Evidence | Path |
 |---|---|
-| Phase-1-Bericht | `docs/PHASE1_TECHNICAL_ASSESSMENT.md` |
-| Umgebungsprobe | `artifacts/phase2/probe.json` |
-| Batch-Zusammenfassung | `artifacts/phase2/runs/batch-summary.json` |
-| Einzelberichte | `artifacts/phase2/runs/*/reports/pipeline-report.json` |
-| Manifeste | `artifacts/phase2/runs/*/reports/manifest.json` |
-| FBX-Dateien | `artifacts/phase2/runs/*/mesh/*.fbx` |
-| UI-Screenshot | `artifacts/phase2/screenshots/full_ui_cube_final.png` |
-| UI-Smoke-Ergebnis | `artifacts/phase2/smoke_final.json` |
-| Testprojekt | `tests/Ofmt.Tests` |
-| Drittanbieter | `docs/THIRD_PARTY_NOTICES.md`, `docs/licenses/` |
-| Phase-2.1-Bericht | `docs/PHASE2_1_STABILIZATION.md` |
-| Phase-2.1-Nachweise | `artifacts/phase21/` |
+| Phase 1 report | `docs/PHASE1_TECHNICAL_ASSESSMENT.md` |
+| Environment probe | `artifacts/phase2/probe.json` |
+| Batch summary | `artifacts/phase2/runs/batch-summary.json` |
+| Individual reports | `artifacts/phase2/runs/*/reports/pipeline-report.json` |
+| Manifests | `artifacts/phase2/runs/*/reports/manifest.json` |
+| FBX files | `artifacts/phase2/runs/*/mesh/*.fbx` |
+| UI screenshot | `artifacts/phase2/screenshots/full_ui_cube_final.png` |
+| UI smoke result | `artifacts/phase2/smoke_final.json` |
+| Test project | `tests/Ofmt.Tests` |
+| Third-party | `docs/THIRD_PARTY_NOTICES.md`, `docs/licenses/` |
+| Phase 2.1 report | `docs/PHASE2_1_STABILIZATION.md` |
+| Phase 2.1 evidence | `artifacts/phase21/` |
 
-## Anhang B: Reproduktion
+## Appendix B: Reproduction
 
 ```text
 dotnet build OFMT.slnx -c Release -p:Platform=x64
@@ -464,12 +464,12 @@ UI:
 src/Ofmt.App/bin/x64/Release/net10.0-windows10.0.19041.0/win-x64/ofmt.exe --asset assets/test/cube_textured/cube_textured.obj
 ```
 
-Der UI-Pfad kann je nach Solution-Build variieren; der separat gebaute x64-App-Build liegt unter `bin/x64/Release/...`.
+The UI path may vary depending on the solution build; the separately built x64 app build is under `bin/x64/Release/...`.
 
-## Anhang C: Abgrenzung
+## Appendix C: Scope Boundaries
 
-- Keine Fortnite-Spielinhalte, keine geschützten Assets, keine Extraktion.
-- Keine Änderung am Fortnite-Client, an FnGameProj oder an Anti-Cheat.
-- Keine Verschlüsselungsumgehung.
-- Keine Behauptung eines UE-Imports ohne echte UE-4.23-Installation.
-- Testmaterial ist ausschließlich eigenes, generiertes Material.
+- No Fortnite game content, no protected assets, no extraction.
+- No modification of the Fortnite client, FnGameProj or anti-cheat.
+- No encryption bypass.
+- No claim of a UE import without a real UE 4.23 installation.
+- Test material is exclusively own, generated material.

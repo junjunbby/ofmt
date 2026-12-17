@@ -1,311 +1,311 @@
-# OFMT – Universelle Asset-Conversion-Pipeline
+# OFMT – Universal Asset Conversion Pipeline
 
-**Status:** Entwurf, keine Implementierung  
-**Stand:** 12. Dezember 2026  
-**Geltung:** Dieses Dokument beschreibt die geplante Character- und Conversion-Pipeline. Es ändert keinen Produktcode und keine Datei aus Phase 3.  
-**Arbeitstitel:** Phase 4 – Universal Character Import
+**Status:** Draft, no implementation  
+**Date:** December 12, 2026  
+**Scope:** This document describes the planned character and conversion pipeline. It does not change any product code or any Phase 3 file.  
+**Working title:** Phase 4 – Universal Character Import
 
 ---
 
-## 0. Kurzfassung
+## 0. Summary
 
-OFMT soll einen vollständigen, vom Benutzer bereitgestellten Asset-Exportordner annehmen und daraus möglichst automatisch ein vollständiges, wiederöffnbares Character-Projekt erzeugen:
+OFMT should accept a complete asset export folder provided by the user and use it to generate, as automatically as possible, a complete, reopenable character project:
 
 ```text
-Ordner auswählen oder hineinziehen
-  → rekursiv scannen
-  → Dateien, Formate und Metadaten erfassen
-  → Beziehungen und Abhängigkeiten ableiten
-  → Character-Teile, Skelett, Materialien, Texturen und Animationen gruppieren
-  → Unsicherheiten sichtbar machen
-  → validieren und konvertieren
-  → CharacterProject schreiben
-  → in Three.js/WebView2 anzeigen
-  → optional in ein Unreal-Projekt exportieren
+Select a folder or drag it in
+  → scan recursively
+  → record files, formats and metadata
+  → derive relationships and dependencies
+  → group character parts, skeleton, materials, textures and animations
+  → make uncertainties visible
+  → validate and convert
+  → write CharacterProject
+  → display in Three.js/WebView2
+  → optionally export to an Unreal project
 ```
 
-Das ist eine allgemeine Asset-Verarbeitungssoftware. Sie ist **keine** Fortnite-Client-Modifikationssoftware, kein Cosmetic-ID-Resolver und kein Werkzeug zum Entschlüsseln oder Extrahieren geschützter Spieldateien.
+This is general-purpose asset processing software. It is **not** Fortnite client modification software, not a cosmetic ID resolver, and not a tool for decrypting or extracting protected game files.
 
-### 0.1 Geprüfte technische Befunde
+### 0.1 Verified technical findings
 
-Diese Befunde stammen aus dem vorhandenen Code und aus temporären, synthetischen Proben. Die Proben liegen nicht im Repository und verwenden keine Spieldaten.
+These findings come from the existing code and from temporary synthetic samples. The samples are not in the repository and do not use game data.
 
-| Befund | Ergebnis | Konsequenz |
+| Finding | Result | Consequence |
 |---|---|---|
-| AssimpNetter 6.0.6 Importformate | 71 Formate, darunter FBX, GLB, glTF, OBJ; **kein PSK, PSA oder DDS** | PSK/PSA brauchen einen eigenen oder externen Pfad. DDS gehört in die Textur-, nicht in die Mesh-Pipeline. |
-| Assimp mit `Triangulate` auf synthetischem FBX | 1 Mesh, 2 Bones, 24 Vertex-Gewichte, 1 Animation, 19 Ticks bei 24 fps, 3 Animationskanäle | Assimp kann Skelett- und Animationsdaten liefern, wenn die Daten nicht vorher entfernt werden. |
-| Assimp mit `Triangulate \| PreTransformVertices` auf demselben FBX | 0 Bones, 0 Gewichte, 0 Animationen | Der heutige `AssimpMeshImporter` löscht genau die Daten, die für Characters nötig sind. |
-| Assimp auf synthetischem GLB | 1 Mesh, 2 Bones, 25 Gewichte, 1 Animation | GLB ist als kanonisches Zwischenformat technisch plausibel. |
-| Assimp-GLB-Export und erneuter Import | Bones und Animation erhalten; Materialanzahl im Test von 1 auf 2 verändert | Jede Konvertierung braucht eine unabhängige Prüfung; ein erfolgreicher Export allein genügt nicht. |
-| Assimp-FBX-Export und erneuter Import | Bones und Animation im synthetischen Test erhalten | Assimp-FBX ist als Zwischenformat möglich, aber die UE-Kompatibilität ist damit noch **nicht** bewiesen. |
-| Magick.NET 15.1.2 | DDS wurde als 16×8-Bild geschrieben und wieder gelesen | DDS kann für die Vorschau nach PNG dekodiert werden. Komprimierte DDS-Varianten und Cubemaps brauchen eigene Tests. |
-| Three.js r170 im lokalen Vendor | `GLTFLoader` und `FBXLoader` vorhanden; `viewport.js` übergibt bei glTF nur `gltf.scene` und ignoriert `gltf.animations` | Der bestehende Viewport zeigt statische Meshes. Für Characters braucht er einen neuen, additiven Character-Viewer mit `AnimationMixer`, `SkeletonHelper` und Timeline. |
-| Blender 5.2 LTS | vorhanden; der bestehende Export importiert nur Mesh und exportiert `object_types={"MESH"}` | Der bestehende Blender-Pfad ist statisch. Für Skelett und Animationen ist ein neuer, armaturbewusster Export nötig. |
-| UE 4.23 | auf diesem Rechner nicht installiert | Es wird kein Engine-Import behauptet. Der UE-Export bleibt bis zur Installation und zu einem echten Importtest blockiert. |
-| UFMT-Referenz | verlangt Body und Head, feste Teiletypen, PSK/PSA, `_D/_M/_N/_S`-Texturen und Fortnite-Basisskelette | UFMT ist eine Referenz für den Exportvertrag, keine zu übernehmende Architektur und keine Assetquelle. |
+| AssimpNetter 6.0.6 import formats | 71 formats, including FBX, GLB, glTF, OBJ; **no PSK, PSA or DDS** | PSK/PSA need a dedicated or external path. DDS belongs in the texture pipeline, not the mesh pipeline. |
+| Assimp with `Triangulate` on synthetic FBX | 1 mesh, 2 bones, 24 vertex weights, 1 animation, 19 ticks at 24 fps, 3 animation channels | Assimp can provide skeleton and animation data when the data is not removed beforehand. |
+| Assimp with `Triangulate \| PreTransformVertices` on the same FBX | 0 bones, 0 weights, 0 animations | Today's `AssimpMeshImporter` removes exactly the data needed for characters. |
+| Assimp on synthetic GLB | 1 mesh, 2 bones, 25 weights, 1 animation | GLB is technically plausible as a canonical intermediate format. |
+| Assimp GLB export and re-import | Bones and animation preserved; material count in the test changed from 1 to 2 | Every conversion needs an independent check; a successful export alone is not enough. |
+| Assimp FBX export and re-import | Bones and animation preserved in the synthetic test | Assimp FBX is possible as an intermediate format, but UE compatibility is **not** proven by it. |
+| Magick.NET 15.1.2 | DDS was written and read back as a 16×8 image | DDS can be decoded to PNG for preview. Compressed DDS variants and cubemaps need dedicated tests. |
+| Three.js r170 in the local vendor tree | `GLTFLoader` and `FBXLoader` present; `viewport.js` passes only `gltf.scene` for glTF and ignores `gltf.animations` | The existing viewport shows static meshes. For characters it needs a new, additive character viewer with `AnimationMixer`, `SkeletonHelper` and timeline. |
+| Blender 5.2 LTS | present; the existing export imports only meshes and exports `object_types={"MESH"}` | The existing Blender path is static. A new armature-aware export is needed for skeletons and animations. |
+| UE 4.23 | not installed on this machine | No engine import is claimed. The UE export remains blocked until installation and a real import test. |
+| UFMT reference | requires body and head, fixed part types, PSK/PSA, `_D/_M/_N/_S` textures and Fortnite base skeletons | UFMT is a reference for the export contract, not an architecture to adopt and not an asset source. |
 
-### 0.2 Empfehlung
+### 0.2 Recommendation
 
-1. **Zuerst einen ehrlichen, testbaren Kern bauen:** Scanner, Dependency Graph, Character-Modell und Projektformat.
-2. **FBX und glTF/GLB als erste vollständige Character-Pfade** implementieren, inklusive Skelett, Gewichten, Animationen und Materialien.
-3. **OBJ/MTL und die vorhandenen Texturpfade** für statische Assets weiterverwenden.
-4. **DDS** über Magick.NET lesen und für Vorschau/UE nach PNG wandeln; Originaldatei immer erhalten.
-5. **PSK/PSA** erst nach einem eigenen Test mit lizenzierten Fixtures freischalten. Zwei Optionen:
-   - eigener, defensiver Reader auf Basis der öffentlichen Chunk-Spezifikation;
-   - externer, vom Benutzer installierter Blender-Importeur, ohne GPL-Code zu bündeln.
-6. **Blender** als isolierte externe Komponente für armaturbewussten FBX-Export und als unabhängige Prüfinstanz einsetzen, nicht als einzige Wahrheitsquelle.
-7. **Unreal-Export** als separaten, versionsgebundenen Adapter planen. Ohne installierte Engine und ohne echten Importtest bleibt er ausdrücklich „nicht verfügbar“.
+1. **First build an honest, testable core:** scanner, dependency graph, character model and project format.
+2. **Implement FBX and glTF/GLB as the first complete character paths**, including skeleton, weights, animations and materials.
+3. **Reuse OBJ/MTL and the existing texture paths** for static assets.
+4. **Read DDS** via Magick.NET and convert it to PNG for preview/UE; always keep the original file.
+5. **Enable PSK/PSA only after a dedicated test with licensed fixtures.** Two options:
+   - a dedicated defensive reader based on the public chunk specification;
+   - an external Blender importer installed by the user, without bundling GPL code.
+6. **Use Blender** as an isolated external component for armature-aware FBX export and as an independent verification instance, not as the sole source of truth.
+7. **Plan the Unreal export** as a separate, version-bound adapter. Without an installed engine and a real import test, it explicitly remains "not available".
 
 ---
 
-## 1. Geltungsbereich und rechtliche Grenzen
+## 1. Scope and legal boundaries
 
-### 1.1 Produktumfang
+### 1.1 Product scope
 
-Die Pipeline verarbeitet ausschließlich Dateien, die der Benutzer selbst erstellt hat oder für die er eine ausreichende Lizenz besitzt. Typische zulässige Quellen sind:
+The pipeline processes only files that the user created themselves or for which they hold a sufficient license. Typical permitted sources are:
 
-- eigene Blender-/Maya-/3ds-Max-/Substance-Exporte;
-- lizenzierte Asset-Packs mit FBX-, glTF-, OBJ-, PSK-/PSA- oder Texturdateien;
-- eigene Character-Projekte mit Materialdefinitionen, Skelett-Metadaten und Animationen;
-- freie oder kommerzielle Assets, deren Lizenz die Weiterverarbeitung erlaubt.
+- their own Blender/Maya/3ds Max/Substance exports;
+- licensed asset packs with FBX, glTF, OBJ, PSK/PSA or texture files;
+- their own character projects with material definitions, skeleton metadata and animations;
+- free or commercial assets whose license permits further processing.
 
-Die Anwendung dokumentiert für jedes Projekt die Herkunft und die vom Benutzer angegebene Lizenz. Sie trifft keine automatische Lizenzentscheidung. Vor dem Import bestätigt der Benutzer ausdrücklich, dass er die erforderlichen Rechte besitzt. Ohne diese Bestätigung ist nur ein Scan/Report möglich; Konvertierung und Projektfreigabe bleiben gesperrt.
+For each project, the application documents the origin and the license specified by the user. It does not make an automatic license decision. Before import, the user explicitly confirms that they hold the required rights. Without this confirmation, only a scan/report is possible; conversion and project release remain locked.
 
-### 1.2 Ausdrücklich nicht im Umfang
+### 1.2 Explicitly out of scope
 
-- Kein Umgehen von Verschlüsselung, Signierung, Pak-Schutz oder Zugriffskontrollen.
-- Kein Lesen, Entschlüsseln, Extrahieren oder Konvertieren von geschützten Fortnite-Client-Dateien.
-- Kein UAssetAPI-/Cooked-Asset-/Pak-/AssetRegistry-Pfad zum Auslesen von Spieldaten.
-- Kein automatisches Herunterladen von Fortnite-Assets, Cosmetic-IDs, Icons oder Skins.
-- Keine mitgelieferten Epic-/Fortnite-Assets, Skelette, Templates oder Blueprints.
-- Keine Fortnite-spezifischen Basis-Skelettpfade oder Character-Templates.
-- Keine Ausführung von Skripten aus dem Importordner.
-- Keine Behauptung, ein FBX sei in Unreal importierbar, bevor ein echter Importtest mit der Zielversion erfolgreich war.
+- No circumvention of encryption, signing, pak protection or access controls.
+- No reading, decrypting, extracting or converting protected Fortnite client files.
+- No UAssetAPI/cooked asset/pak/AssetRegistry path for reading game data.
+- No automatic downloading of Fortnite assets, cosmetic IDs, icons or skins.
+- No bundled Epic/Fortnite assets, skeletons, templates or blueprints.
+- No Fortnite-specific base skeleton paths or character templates.
+- No execution of scripts from the import folder.
+- No claim that an FBX can be imported into Unreal before a real import test with the target version has succeeded.
 
-### 1.3 Blockierte Formate und Pfade
+### 1.3 Blocked formats and paths
 
-Folgende Dateien werden erkannt, aber **nicht geparst** und im Bericht als blockiert geführt:
+The following files are detected but **not parsed** and are listed as blocked in the report:
 
 - `.uasset`, `.uexp`, `.ubulk`, `.pak`, `.sig`, `.utoc`, `.ucas`;
-- verschlüsselte oder anderweitig geschützte Behälter;
-- Dateien aus bekannten Spieleinstallationsverzeichnissen, insbesondere `FortniteGame/Content/Paks`, `Fortnite/Binaries` und vergleichbaren Layouts;
-- ausführbare Dateien und Skripte, die als Asset getarnt sind.
+- encrypted or otherwise protected containers;
+- files from known game installation directories, especially `FortniteGame/Content/Paks`, `Fortnite/Binaries` and comparable layouts;
+- executable files and scripts disguised as assets.
 
-Ein blockierter Pfad ist kein „unbekanntes Asset“, sondern ein klar dokumentierter Ablehnungsgrund. Die bestehende Schutzlogik in `AssetPathGuard` bleibt erhalten; die neue Pipeline ergänzt eine strengere Format- und Pfadprüfung.
+A blocked path is not an "unknown asset" but a clearly documented rejection reason. The existing protection logic in `AssetPathGuard` is retained; the new pipeline adds stricter format and path checks.
 
 ---
 
-## 2. Antworten auf die neun Untersuchungsfragen
+## 2. Answers to the nine research questions
 
-### 2.1 Welche Dateiformate kann die Software tatsächlich verarbeiten?
+### 2.1 Which file formats can the software actually process?
 
-**Heute, also in Phase 3:**
+**Today, i.e. in Phase 3:**
 
-- Meshes: FBX, OBJ, glTF, GLB – ausschließlich statisch.
-- Texturen: PNG, TGA, JPG, JPEG.
-- Keine Skelette, keine Animationen, keine Morph Targets, kein DDS, kein PSK, kein PSA, keine Materialdefinitionen als eigene Asset-Klasse.
+- Meshes: FBX, OBJ, glTF, GLB – static only.
+- Textures: PNG, TGA, JPG, JPEG.
+- No skeletons, no animations, no morph targets, no DDS, no PSK, no PSA, no material definitions as a separate asset class.
 
-**Nach der geplanten Phase 4:**
+**After the planned Phase 4:**
 
-| Format | Lesen | Schreiben | Zeitpunkt | Bemerkung |
+| Format | Read | Write | Timing | Note |
 |---|---|---|---|---|
-| FBX | ja, Scene-Import mit Bones und Animationen | ja, armaturbewusst | 4.2/4.4 | Assimp-Probe erfolgreich; UE-Kompatibilität separat prüfen |
-| glTF 2.0 | ja, inklusive Skins und Animationen | ja, kanonisches GLB | 4.2 | Kern-Spec unterstützt Skins, Animationen, Morph Targets und PBR |
-| GLB | ja | ja | 4.2 | Bevorzugtes internes Vorschauformat |
-| OBJ + MTL | ja | ja | vorhanden | statisch; keine Skelette/Animationen |
-| PNG | ja | ja | vorhanden | Vorschau und UE-Textur |
-| TGA | ja | ja, nach PNG | vorhanden | Original erhalten |
-| JPG/JPEG | ja | ja, nach PNG | vorhanden | Original erhalten |
-| DDS | ja, Default-DDS verifiziert; BC/Cubemap test-gated | ja, als PNG | 4.4 | Original erhalten; jede Kompressionsvariante separat testen |
-| PSK | geplant | nein als Primärziel | 4.5, gated | eigener Reader oder externer Blender-Addon |
-| PSA | geplant | nein als Primärziel | 4.5, gated | Animationen; Skeleton-Kompatibilität prüfen |
-| JSON | ja, schema-/größenbegrenzt | ja | 4.1 | Material-, Physik-, Skeleton-Metadaten |
-| XML | ja, DTD/Entities deaktiviert | ja, nur Berichte | 4.1 | Metadaten, keine Skriptausführung |
-| unbekannt | erkennen und dokumentieren | nein | 4.1 | niemals stillschweigend verwerfen |
-| `.uasset`, `.pak` usw. | nur als blockiert erkennen | nein | 4.1 | kein Parser, kein Umgehungspfad |
+| FBX | yes, scene import with bones and animations | yes, armature-aware | 4.2/4.4 | Assimp sample successful; check UE compatibility separately |
+| glTF 2.0 | yes, including skins and animations | yes, canonical GLB | 4.2 | Core spec supports skins, animations, morph targets and PBR |
+| GLB | yes | yes | 4.2 | Preferred internal preview format |
+| OBJ + MTL | yes | yes | existing | static; no skeletons/animations |
+| PNG | yes | yes | existing | preview and UE texture |
+| TGA | yes | yes, to PNG | existing | original preserved |
+| JPG/JPEG | yes | yes, to PNG | existing | original preserved |
+| DDS | yes, default DDS verified; BC/cubemap test-gated | yes, as PNG | 4.4 | original preserved; test each compression variant separately |
+| PSK | planned | no as primary target | 4.5, gated | dedicated reader or external Blender add-on |
+| PSA | planned | no as primary target | 4.5, gated | animations; check skeleton compatibility |
+| JSON | yes, schema/size-limited | yes | 4.1 | material, physics, skeleton metadata |
+| XML | yes, DTD/entities disabled | yes, reports only | 4.1 | metadata, no script execution |
+| unknown | detect and document | no | 4.1 | never silently discard |
+| `.uasset`, `.pak`, etc. | detect as blocked only | no | 4.1 | no parser, no bypass path |
 
-Wichtig: Die Tabelle beschreibt den **geplanten** Funktionsumfang. „Geplant“ ist keine Implementierungsbehauptung. Jede Zeile erhält in Phase 4 einen eigenen Fixture-Test.
+Important: The table describes the **planned** feature set. "Planned" is not an implementation claim. Each row gets its own fixture test in Phase 4.
 
-### 2.2 Wie verarbeitet UFMT seine Character-Dateien?
+### 2.2 How does UFMT process its character files?
 
-UFMT ist eine Fortnite-spezifische Referenz und wird nicht übernommen. Die relevante Kette ist:
+UFMT is a Fortnite-specific reference and is not adopted. The relevant chain is:
 
-1. **Ordnerlayout:** `Meshes/<PartType>/*.psk`, `Textures/`, `Physics/<PartType>/*.json`, Lobby-Animationen als `.psa`.
-2. **Feste Teile:** `SkinFolderScanner` sucht unter anderem `Body`, `Head`, `Faceacc`, `Hat`, `Charm`. Body und Head sind Pflicht; ohne beide bricht UFMT ab.
-3. **PSK/PSA:** eigene, einfache Chunk-Leser; PSK liefert Punkte, Faces, Materialien, Bones und Gewichte; PSA liefert Animationsinformationen und Keys.
-4. **Materialien:** `MaterialTextureAssigner` ordnet Texturen anhand von Suffixen `_D`, `_M`, `_N`, `_S` und Namens-/Fallback-Heuristiken zu. Das ist eine Fortnite-spezifische Heuristik, keine allgemeine PBR-Rekonstruktion.
-5. **Blender:** PSK/PSA-Import über ein Blender-Addon, danach FBX-Konvertierung; teils BetterFBX.
-6. **Unreal:** Python-Import mit festen Fortnite-Basisskeletten und Zielpfaden; `FbxImportUI.import_as_skeletal`, `FBXIT_SKELETAL_MESH`, optional `FBXIT_ANIMATION`.
-7. **Zusatzdaten:** Physik-JSON, Material-JSON, Icons, Templates, AssetRegistry und Pak-Erzeugung.
+1. **Folder layout:** `Meshes/<PartType>/*.psk`, `Textures/`, `Physics/<PartType>/*.json`, lobby animations as `.psa`.
+2. **Fixed parts:** `SkinFolderScanner` looks for, among others, `Body`, `Head`, `Faceacc`, `Hat`, `Charm`. Body and head are mandatory; without both, UFMT aborts.
+3. **PSK/PSA:** dedicated, simple chunk readers; PSK provides points, faces, materials, bones and weights; PSA provides animation information and keys.
+4. **Materials:** `MaterialTextureAssigner` assigns textures based on suffixes `_D`, `_M`, `_N`, `_S` and name/fallback heuristics. This is a Fortnite-specific heuristic, not general PBR reconstruction.
+5. **Blender:** PSK/PSA import via a Blender add-on, then FBX conversion; sometimes BetterFBX.
+6. **Unreal:** Python import with fixed Fortnite base skeletons and target paths; `FbxImportUI.import_as_skeletal`, `FBXIT_SKELETAL_MESH`, optionally `FBXIT_ANIMATION`.
+7. **Additional data:** physics JSON, material JSON, icons, templates, AssetRegistry and pak creation.
 
-Für OFMT nicht geeignet:
+Not suitable for OFMT:
 
-- feste Teilegrenze und Pflicht-Body/Head;
-- Fortnite-Skelette und Fortnite-Paketpfade;
-- UAssetAPI und eingebettete Cooked-/Raw-Assets;
-- `_D/_M/_N/_S` als einzige Materiallogik;
-- keine belastbare allgemeine Skeleton-Kompatibilitätsprüfung.
+- fixed part boundary and mandatory body/head;
+- Fortnite skeletons and Fortnite pak paths;
+- UAssetAPI and embedded cooked/raw assets;
+- `_D/_M/_N/_S` as the only material logic;
+- no robust general skeleton compatibility check.
 
-UFMT dient nur als **Exportvertrags-Referenz**: Welche Bestandteile typischerweise in einem Character-Export liegen und welche Reihenfolge bei Konvertierung und Prüfung sinnvoll ist.
+UFMT serves only as an **export contract reference**: which components typically exist in a character export and which order makes sense for conversion and verification.
 
-### 2.3 Welche Bestandteile aus externen Exportordnern können übernommen werden?
+### 2.3 Which components from external export folders can be adopted?
 
-| Bestandteil | Übernahme | Behandlung |
+| Component | Adopt | Handling |
 |---|---|---|
-| Meshes | ja | FBX/OBJ/glTF/GLB; PSK später; Geometrie, UVs, Normalen, Material-Slots |
-| Texturen | ja | PNG/TGA/JPG/JPEG/DDS; Originale unverändert |
-| Materialdefinitionen | ja, soweit lesbar | MTL, glTF-Materialien, FBX-Materialien, JSON/XML-Metadaten |
-| Skelette | ja, soweit im Mesh/Format enthalten | Bones, Hierarchie, Bind Pose, Gewichte |
-| Animationen | ja, soweit im Format enthalten | FBX/glTF/PSA; Bone-Mapping und Kompatibilität |
-| Morph Targets/Shape Keys | nur wenn der Importer sie liefert | sonst explizit „nicht unterstützt“, nicht als vorhanden melden |
-| Physik-Metadaten | ja, als Metadaten | JSON/XML; keine Physiksimulation in Phase 4.1–4.4 |
-| Icons | ja | als zusätzliche Bilder, nicht als Character-Mesh |
-| LODs | ja | Gruppierung und Validierung, nicht als separate Character-Teile zählen |
-| unbekannte Dateien | ja, aber nicht verarbeiten | kopieren/registrieren, Hashes und Grund im Bericht |
-| blockierte Dateien | nein | nur erkennen, ablehnen, dokumentieren |
+| Meshes | yes | FBX/OBJ/glTF/GLB; PSK later; geometry, UVs, normals, material slots |
+| Textures | yes | PNG/TGA/JPG/JPEG/DDS; originals unchanged |
+| Material definitions | yes, if readable | MTL, glTF materials, FBX materials, JSON/XML metadata |
+| Skeletons | yes, if included in the mesh/format | bones, hierarchy, bind pose, weights |
+| Animations | yes, if included in the format | FBX/glTF/PSA; bone mapping and compatibility |
+| Morph targets/shape keys | only if the importer provides them | otherwise explicitly "not supported", do not report as present |
+| Physics metadata | yes, as metadata | JSON/XML; no physics simulation in Phase 4.1–4.4 |
+| Icons | yes | as additional images, not as character meshes |
+| LODs | yes | grouping and validation, do not count as separate character parts |
+| Unknown files | yes, but do not process | copy/register, hashes and reason in the report |
+| Blocked files | no | detect, reject, document only |
 
-### 2.4 Welche Bibliotheken sind erforderlich?
+### 2.4 Which libraries are required?
 
-**Bereits vorhanden und wiederverwendbar:**
+**Already present and reusable:**
 
-- **AssimpNetter 6.0.6** – Scene-Import für FBX/glTF/GLB/OBJ; Scene-Export für GLB und FBX. Die Probe zeigt, dass Bones und Animationen ohne `PreTransformVertices` erhalten bleiben.
-- **Magick.NET 15.1.2** – Texturen, DDS-Dekodierung, PNG-Ausgabe.
-- **Three.js r170** – Vorschau, GLTFLoader, FBXLoader, OrbitControls; AnimationMixer und SkeletonHelper sind in Three.js vorhanden, aber im bestehenden Viewport noch nicht genutzt.
-- **Microsoft.Data.Sqlite** – vorhandene SQLite-Infrastruktur; neue Tabellen in einer additiven Character-Datenbank.
-- **System.Text.Json / System.Xml.Linq** – Metadaten, Manifeste, Berichte; XML mit deaktivierten DTDs und Entities.
+- **AssimpNetter 6.0.6** – scene import for FBX/glTF/GLB/OBJ; scene export for GLB and FBX. The sample shows that bones and animations are preserved without `PreTransformVertices`.
+- **Magick.NET 15.1.2** – textures, DDS decoding, PNG output.
+- **Three.js r170** – preview, GLTFLoader, FBXLoader, OrbitControls; AnimationMixer and SkeletonHelper exist in Three.js but are not yet used in the existing viewport.
+- **Microsoft.Data.Sqlite** – existing SQLite infrastructure; new tables in an additive character database.
+- **System.Text.Json / System.Xml.Linq** – metadata, manifests, reports; XML with DTDs and entities disabled.
 
-**Optional, aber nicht für den ersten MVP nötig:**
+**Optional, but not needed for the first MVP:**
 
-- **SharpGLTF.Core (MIT)** – falls der Assimp-GLB-Writer Materialien oder Skinning nicht zuverlässig genug abbildet. Er würde hinter derselben `ICanonicalSceneWriter`-Schnittstelle eingesetzt, nicht als paralleler zweiter Pfad. Morph-Target-Schreiben ist damit nicht automatisch garantiert und braucht einen eigenen Test.
-- **Blender 5.2 LTS** – externe Verarbeitung und unabhängige Prüfung; kein Bestandteil der Laufzeitumgebung.
-- **Blender-Addon `io_scene_psk_psa`** – **GPL-3.0-or-later**, derzeit 9.1.3. Es darf nicht ohne Lizenzentscheidung in OFMT gebündelt werden. Zulässig ist zunächst nur die Nutzung einer vom Benutzer installierten, externen Blender-Instanz. Ein eigener PSK/PSA-Reader ist die lizenzsaubere Alternative, braucht aber Fixtures und Formatvarianten-Tests.
+- **SharpGLTF.Core (MIT)** – if the Assimp GLB writer does not represent materials or skinning reliably enough. It would be used behind the same `ICanonicalSceneWriter` interface, not as a parallel second path. Morph target writing is not automatically guaranteed by it and needs its own test.
+- **Blender 5.2 LTS** – external processing and independent verification; not part of the runtime environment.
+- **Blender add-on `io_scene_psk_psa`** – **GPL-3.0-or-later**, currently 9.1.3. It must not be bundled into OFMT without a license decision. Initially, only use of a user-installed external Blender instance is permitted. A dedicated PSK/PSA reader is the license-clean alternative but needs fixtures and format variant tests.
 
-**Nicht erforderlich:**
+**Not required:**
 
-- UAssetAPI, FModel, Pak-Parser, Fortnite-APIs, Cosmetic-Resolver.
-- Ein neuer Skeleton-/Animations-Stack, solange Assimp die benötigten Daten liefert.
-- Eine zweite Three.js-Engine; der bestehende Vendor-Stack wird wiederverwendet.
+- UAssetAPI, FModel, pak parsers, Fortnite APIs, cosmetic resolvers.
+- A new skeleton/animation stack as long as Assimp provides the required data.
+- A second Three.js engine; the existing vendor stack is reused.
 
-### 2.5 Wie funktionieren Materialzuordnungen?
+### 2.5 How do material assignments work?
 
-Nicht nur über Dateinamen. Die geplante Reihenfolge:
+Not just by file name. The planned order:
 
-1. **Explizite Referenzen** aus dem Format: MTL `map_Kd`, glTF-`textures`/`images`, FBX-Texturreferenzen, PSK-Materialnamen, JSON/XML-Materialpfade.
-2. **Material-Slot-Namen** aus dem Mesh mit Kandidaten für Base Color, Normal, Roughness, Metallic, Specular, Opacity, Emissive und AO.
-3. **Textur-Kanalanalyse** mit Suffix- und Metadatenhinweisen: `_D`, `_BaseColor`, `_Albedo`, `_N`, `_Normal`, `_R`, `_Roughness`, `_M`, `_Metallic`, `_ORM`, `_AO`, `_S`, `_Specular`, `_E`, `_Emissive`, `_O`, `_Opacity`.
-4. **Gepackte Maps** nur bei explizitem Hinweis oder erkannter Namenskonvention: ORM = R/AO, G/Roughness, B/Metallic; MRAO-Varianten separat.
-5. **Farbraumzuordnung:** Base Color, Emissive und die Specular-Color-**Textur** (RGB) sind sRGB; Normal, Roughness, Metallic, AO, Specular-Strength und der Specular-Color-Faktor sind linear. Specular-Color und Specular-Strength sind getrennte Kanäle. Das ist keine reine Namensheuristik, sondern eine PBR-Regel.
-6. **Konfidenz und Review:** Jede Zuordnung erhält Evidenz und Konfidenz. Namensalleinige Zuordnungen werden nie automatisch bestätigt.
-7. **Benutzerkorrektur:** Jede automatische Zuordnung ist später überschreibbar; Overrides werden im CharacterProject gespeichert und bei erneuter Assemblierung angewandt.
+1. **Explicit references** from the format: MTL `map_Kd`, glTF `textures`/`images`, FBX texture references, PSK material names, JSON/XML material paths.
+2. **Material slot names** from the mesh with candidates for base color, normal, roughness, metallic, specular, opacity, emissive and AO.
+3. **Texture channel analysis** with suffix and metadata hints: `_D`, `_BaseColor`, `_Albedo`, `_N`, `_Normal`, `_R`, `_Roughness`, `_M`, `_Metallic`, `_ORM`, `_AO`, `_S`, `_Specular`, `_E`, `_Emissive`, `_O`, `_Opacity`.
+4. **Packed maps** only with an explicit hint or a recognized naming convention: ORM = R/AO, G/Roughness, B/Metallic; MRAO variants separately.
+5. **Color space assignment:** base color, emissive and the specular color **texture** (RGB) are sRGB; normal, roughness, metallic, AO, specular strength and the specular color factor are linear. Specular color and specular strength are separate channels. This is not a pure name heuristic but a PBR rule.
+6. **Confidence and review:** every assignment gets evidence and confidence. Name-only assignments are never confirmed automatically.
+7. **User correction:** every automatic assignment can be overridden later; overrides are stored in CharacterProject and applied on reassembly.
 
-Die Engine rekonstruiert ein **portables PBR-Material**, keine exakte Unreal-Shader-Graph-Kopie. Ein Unreal-Materialgraph wird nur über einen explizit konfigurierten Master-Material-Pfad erzeugt; ohne diesen bleibt das Material als PBR-Manifest und Textursatz erhalten.
+The engine reconstructs a **portable PBR material**, not an exact copy of an Unreal shader graph. An Unreal material graph is created only through an explicitly configured master material path; without it, the material remains as a PBR manifest and texture set.
 
-### 2.6 Wie können Skeletal Meshes verarbeitet werden?
+### 2.6 How can skeletal meshes be processed?
 
-- Scene-Import **ohne** `PreTransformVertices`; stattdessen `Triangulate` und eine kontrollierte Nachbearbeitung.
-- Bones, Parent-Hierarchie, Offset-/Bind-Matrizen, Vertex-Gewichte, Material-Slots und LODs aus dem Scene-Graph lesen.
-- Skelett-Fingerprint aus Bone-Namen, Parent-Indizes und quantisierten Bind-Transforms bilden.
-- Validator prüft Zyklen, doppelte Namen, fehlende Parents, NaN-Werte, Gewichtssummen, maximale Influences, Bind Pose, Material-Slots und LOD-Konsistenz.
-- Kompatible Skelette werden nur bei expliziter, nachvollziehbarer Übereinstimmung zusammengeführt. Inkompatible Skelette werden nie stillschweigend gemerged.
-- Retargeting ist ein eigener, expliziter Benutzerschritt mit Bone-Mapping; keine automatische Umbenennung.
-- Morph Targets werden nur übernommen, wenn der Importer sie tatsächlich liefert; sonst lautet der Bericht „nicht unterstützt“.
+- Scene import **without** `PreTransformVertices`; instead `Triangulate` and controlled post-processing.
+- Read bones, parent hierarchy, offset/bind matrices, vertex weights, material slots and LODs from the scene graph.
+- Build a skeleton fingerprint from bone names, parent indices and quantized bind transforms.
+- The validator checks cycles, duplicate names, missing parents, NaN values, weight sums, maximum influences, bind pose, material slots and LOD consistency.
+- Compatible skeletons are merged only with explicit, traceable agreement. Incompatible skeletons are never merged silently.
+- Retargeting is a separate, explicit user step with bone mapping; no automatic renaming.
+- Morph targets are adopted only if the importer actually provides them; otherwise the report says "not supported".
 
-### 2.7 Wie können Animationen verarbeitet werden?
+### 2.7 How can animations be processed?
 
-- FBX/glTF-Animationen über Assimp einlesen: Clipname, Dauer, Ticks/sec, Kanäle, Keyframes und Interpolation.
-- PSA später über eigenen Reader oder externen Blender-Addon.
-- Jeden Animationskanal gegen das Ziel-Skelett prüfen: fehlende Bones sind Fehler oder Warnungen, niemals automatisch umbenennen.
-- Vorschau mit Three.js `AnimationMixer`, Timeline, Scrubbing, Frame-Auswahl, Geschwindigkeit und `SkeletonHelper`.
-- Export als armaturbewusstes FBX oder als GLB; anschließend unabhängig re-importieren und Dauer/Kanäle/Bones prüfen.
-- Facial Animations, Morph-Target-Animationen und Shape-Key-Kurven werden im Datenmodell vorgesehen, aber erst nach einem funktionierenden Körper-/Skelett-Pfad implementiert.
+- Read FBX/glTF animations via Assimp: clip name, duration, ticks/sec, channels, keyframes and interpolation.
+- PSA later via a dedicated reader or external Blender add-on.
+- Check every animation channel against the target skeleton: missing bones are errors or warnings, never renamed automatically.
+- Preview with Three.js `AnimationMixer`, timeline, scrubbing, frame selection, speed and `SkeletonHelper`.
+- Export as armature-aware FBX or as GLB; then independently re-import and check duration/channels/bones.
+- Facial animations, morph target animations and shape key curves are provided for in the data model but implemented only after a working body/skeleton path.
 
-### 2.8 Wie soll Character Assembly funktionieren?
+### 2.8 How should character assembly work?
 
-1. Alle Dateien scannen und klassifizieren.
-2. Skeleton-Cluster bilden.
-3. Meshes über Skin-Referenzen, Material-Slots, Ordner und Evidenz den Clustern zuordnen.
-4. Rollen wie Body, Head, Hair, Accessory, Custom ableiten – ohne feste Obergrenze und ohne Pflicht-Body/Head.
-5. LODs gruppieren, nicht als zusätzliche Teile zählen.
-6. Materialien und Texturen an die Slots binden.
-7. Animationen nur bei kompatiblem Skelett zuordnen.
-8. Physik, Icons und Metadaten über explizite Referenzen oder nachvollziehbare Evidenz anhängen.
-9. Validieren und **Kandidaten** erzeugen. Bei Mehrdeutigkeit wird nicht geraten, sondern ein Review angezeigt.
-10. Erst nach bestandener Validierung ein CharacterProject schreiben.
+1. Scan and classify all files.
+2. Build skeleton clusters.
+3. Assign meshes to clusters via skin references, material slots, folders and evidence.
+4. Derive roles such as body, head, hair, accessory, custom – without a fixed upper limit and without mandatory body/head.
+5. Group LODs, do not count them as additional parts.
+6. Bind materials and textures to slots.
+7. Assign animations only with a compatible skeleton.
+8. Attach physics, icons and metadata via explicit references or traceable evidence.
+9. Validate and create **candidates**. In case of ambiguity, do not guess; show a review.
+10. Write a CharacterProject only after validation passes.
 
-### 2.9 Wie muss die vorhandene OFMT-Architektur erweitert werden?
+### 2.9 How must the existing OFMT architecture be extended?
 
-Additiv, ohne Phase-3-Dateien zu ändern:
+Additively, without changing Phase 3 files:
 
-- `Ofmt.Characters` – Domain, Scanner, Graph, Assembly, Projekt, Berichte.
-- `Ofmt.Scene` – Scene-IR, Skeletal-/Animationsimport, Skeleton-Validator, kanonischer Scene-Writer.
-- `Ofmt.Conversion` – Batch-Engine, Textur-/FBX-/GLB-Konvertierung, Verifikation, Blender-Bridge, UE-Adapter.
-- `Ofmt.App` – neue Character-Workspace-UI und ein separater Character-Viewport; bestehende Seiten bleiben unverändert.
-- `Ofmt.Cli` – neue Befehle `scan`, `assemble`, `convert`, `report`; bestehende Befehle bleiben kompatibel.
+- `Ofmt.Characters` – domain, scanner, graph, assembly, project, reports.
+- `Ofmt.Scene` – scene IR, skeletal/animation import, skeleton validator, canonical scene writer.
+- `Ofmt.Conversion` – batch engine, texture/FBX/GLB conversion, verification, Blender bridge, UE adapter.
+- `Ofmt.App` – new character workspace UI and a separate character viewport; existing pages remain unchanged.
+- `Ofmt.Cli` – new commands `scan`, `assemble`, `convert`, `report`; existing commands remain compatible.
 
-Wiederverwendet werden `Core`-Modelle und Utilities, `Assets` für Hashing/Thumbnails, `Mesh` für den statischen Schnellpfad, `Textures` für Bildprüfung, `Infrastructure` für Prozessausführung, Logging und SQLite-Muster sowie der Three.js-Vendor und die WebView2-Staging-Architektur.
+Reused are `Core` models and utilities, `Assets` for hashing/thumbnails, `Mesh` for the static fast path, `Textures` for image checks, `Infrastructure` for process execution, logging and SQLite patterns, as well as the Three.js vendor and the WebView2 staging architecture.
 
 ---
 
-## 3. Ist-Zustand der OFMT-Architektur
+## 3. Current state of the OFMT architecture
 
-| Komponente | Heute | Wiederverwendung | Grenze für Characters |
+| Component | Today | Reuse | Limit for characters |
 |---|---|---|---|
-| `AssetCatalog` | SQLite-Tabellen für `assets`, `projects`, `project_roots`, `import_runs` | Asset-Datensätze, Suche, Thumbnails, Projektzuordnung | Keine Graph-, Skeleton-, Material- oder Animationsentitäten; unbekannte Dateien werden nicht katalogisiert |
-| `AssetImportService` | Hashen, Duplikaterkennung, Analyse, Thumbnails | Hash-/Dedupe-/Thumbnail-Muster | `DiscoverFiles` filtert auf unterstützte Endungen; für den neuen Scanner nicht als Ordnerwahrheit verwenden |
-| `AssetPathGuard` | FBX/OBJ/GLTF/GLB und PNG/TGA/JPG/JPEG; Fortnite-Schutz | Pfadnormalisierung, Schutzprüfung | Kein DDS, keine Material-/Skelett-/Animationsklassen, keine Magic-Erkennung |
-| `AssimpMeshImporter` | `Triangulate \| PreTransformVertices`; Animationen werden verworfen | Schnellpfad für statische Assets, Bounds, Materialnamen | Für Characters ungeeignet; ein neuer Scene-Importer ist Pflicht |
-| `MeshInfo` | Statische Zusammenfassung: Vertices, Triangles, UVs, Normalen, Materialien, Bounds | Anzeige und Bericht für statische Assets | Keine Bones, Gewichte, Bind Pose, Animationen, Morph Targets |
-| `CompositeMeshImporter` | OBJ + Assimp, statisch | OBJ/MTL-Schnellpfad | Keine Skeletal-Pipeline |
-| `ViewportHost` / `viewport.js` | Three.js, OrbitControls, statische OBJ/FBX/GLB/glTF-Vorschau; `gltf.animations` wird ignoriert | WebView2, Vendor, Staging, Beleuchtung, Picking-Grundlagen | Kein AnimationMixer, kein SkeletonHelper, keine Bones/Timeline |
-| `BlenderService` / `export_fbx.py` | Blender-Import von OBJ/FBX; Export nur `MESH`; anschließende FBX-Prüfung | Prozessausführung, Timeout, Logs, Re-Import-Muster | Keine Armatur, keine Animationen, keine PSK/PSA |
-| `ThumbnailStore` | Hashbasierte PNG-Thumbnails | Character-/Material-/Teil-Thumbnails | Muss um Preview-Szenen und Material-Renderings ergänzt werden |
-| SQLite-Infrastruktur | kurze Verbindungen, WAL | gleiche Technik für Character-Katalog | Keine Migration der Phase-3-Tabellen in diesem Schritt |
-| Tests | 54 Phase-3-Tests, statisch | Testinfrastruktur, Fixtures, Build | Keine Skeletal-/Animationsabdeckung |
+| `AssetCatalog` | SQLite tables for `assets`, `projects`, `project_roots`, `import_runs` | asset records, search, thumbnails, project assignment | no graph, skeleton, material or animation entities; unknown files are not cataloged |
+| `AssetImportService` | hashing, duplicate detection, analysis, thumbnails | hash/dedupe/thumbnail patterns | `DiscoverFiles` filters by supported extensions; do not use it as folder truth for the new scanner |
+| `AssetPathGuard` | FBX/OBJ/GLTF/GLB and PNG/TGA/JPG/JPEG; Fortnite protection | path normalization, protection check | no DDS, no material/skeleton/animation classes, no magic detection |
+| `AssimpMeshImporter` | `Triangulate \| PreTransformVertices`; animations are discarded | fast path for static assets, bounds, material names | unsuitable for characters; a new scene importer is mandatory |
+| `MeshInfo` | static summary: vertices, triangles, UVs, normals, materials, bounds | display and report for static assets | no bones, weights, bind pose, animations, morph targets |
+| `CompositeMeshImporter` | OBJ + Assimp, static | OBJ/MTL fast path | no skeletal pipeline |
+| `ViewportHost` / `viewport.js` | Three.js, OrbitControls, static OBJ/FBX/GLB/glTF preview; `gltf.animations` is ignored | WebView2, vendor, staging, lighting, picking basics | no AnimationMixer, no SkeletonHelper, no bones/timeline |
+| `BlenderService` / `export_fbx.py` | Blender import of OBJ/FBX; export `MESH` only; subsequent FBX check | process execution, timeout, logs, re-import pattern | no armature, no animations, no PSK/PSA |
+| `ThumbnailStore` | hash-based PNG thumbnails | character/material/part thumbnails | must be extended with preview scenes and material renderings |
+| SQLite infrastructure | short-lived connections, WAL | same technique for the character catalog | no migration of Phase 3 tables in this step |
+| Tests | 54 Phase 3 tests, static | test infrastructure, fixtures, build | no skeletal/animation coverage |
 
-**Phase 3 bleibt unverändert.** Die neuen Module referenzieren die vorhandenen Projekte, statt sie zu kopieren oder ihre Datenbank zu verändern.
+**Phase 3 remains unchanged.** The new modules reference the existing projects instead of copying them or changing their database.
 
 ---
 
-## 4. Zielarchitektur
+## 4. Target architecture
 
-### 4.1 Schichten
+### 4.1 Layers
 
 ```text
 ┌──────────────────────────────────────────────────────────────┐
-│ Ofmt.App                                                 │
+│ Ofmt.App                                                     │
 │ Asset Browser · Character Workspace · Review · Preview       │
 └───────────────┬───────────────────────────────┬──────────────┘
                 │                               │
 ┌───────────────▼──────────────┐   ┌────────────▼──────────────┐
-│ Ofmt.Characters          │   │ Ofmt.Conversion       │
+│ Ofmt.Characters              │   │ Ofmt.Conversion           │
 │ Scanner · Graph · Assembly   │   │ Batch · Writer · Verify   │
 │ CharacterProject · Reports   │   │ Blender · UE Adapter      │
 └───────────────┬──────────────┘   └────────────┬──────────────┘
                 │                               │
 ┌───────────────▼───────────────────────────────▼──────────────┐
-│ Ofmt.Scene                                               │
-│ SceneIR · Skeletal Import · Skeleton Validator · Animations   │
-│ Material Reconstruction · Canonical GLB/FBX                   │
+│ Ofmt.Scene                                                   │
+│ SceneIR · Skeletal Import · Skeleton Validator · Animations  │
+│ Material Reconstruction · Canonical GLB/FBX                  │
 └───────────────┬──────────────────────────────────────────────┘
                 │
 ┌───────────────▼──────────────────────────────────────────────┐
-│ Vorhanden: Core · Assets · Mesh · Textures · Infrastructure   │
+│ Existing: Core · Assets · Mesh · Textures · Infrastructure   │
 └──────────────────────────────────────────────────────────────┘
 ```
 
-### 4.2 Neue Projekte
+### 4.2 New projects
 
-| Projekt | Verantwortung | Referenzen |
+| Project | Responsibility | References |
 |---|---|---|
-| `Ofmt.Characters` | Datei-Scan, Format-Metadaten, Beziehungsgraph, Character-Kandidaten, Assembly, Projektdateien, Berichte, **ImportCoordinator** | `Core`, `Assets`, `Scene` |
-| `Ofmt.Scene` | `SceneIR`, Assimp-Scene-Import, Skeleton-/Animationsdaten, Validierung, Materialrekonstruktion, **alleiniger Eigentümer der kanonischen Writer-Schnittstellen und -Implementierungen** | `Core`, `AssimpNetter`, `Magick.NET` |
-| `Ofmt.Conversion` | Batch-Jobs, Fortschritt, Abbruch, Texturkonvertierung, Verifikation, Blender-/UE-Bridges; **ruft die Writer aus `Scene` auf und implementiert sie nicht selbst** | `Core`, `Scene`, `Infrastructure` |
-| `Ofmt.App` (Erweiterung) | Character-Workspace, Review-Oberfläche, eigener Character-Viewport | `Characters`, `Conversion` |
-| `Ofmt.Cli` (Erweiterung) | Headless-Scan/Assembly/Conversion für Tests und Automatisierung | `Characters`, `Conversion` |
+| `Ofmt.Characters` | file scan, format metadata, relationship graph, character candidates, assembly, project files, reports, **ImportCoordinator** | `Core`, `Assets`, `Scene` |
+| `Ofmt.Scene` | `SceneIR`, Assimp scene import, skeleton/animation data, validation, material reconstruction, **sole owner of the canonical writer interfaces and implementations** | `Core`, `AssimpNetter`, `Magick.NET` |
+| `Ofmt.Conversion` | batch jobs, progress, cancellation, texture conversion, verification, Blender/UE bridges; **calls the writers from `Scene` and does not implement them itself** | `Core`, `Scene`, `Infrastructure` |
+| `Ofmt.App` (extension) | character workspace, review UI, dedicated character viewport | `Characters`, `Conversion` |
+| `Ofmt.Cli` (extension) | headless scan/assembly/conversion for tests and automation | `Characters`, `Conversion` |
 
-Keine dieser Erweiterungen ändert Phase-3-Dateien. Der bestehende Asset Browser bleibt der Einstiegspunkt; die neue Character-Aktion wird später additiv ergänzt.
+None of these extensions changes Phase 3 files. The existing asset browser remains the entry point; the new character action will be added later as an additive feature.
 
-### 4.3 Zustandsmodell eines Imports
+### 4.3 State model of an import
 
 ```text
 Received
@@ -314,121 +314,122 @@ Received
   → Graphed
   → Grouped
   → Validated
-      ├── Phase 4.2: SourceProjectReady (nur Quelle + Vorschau, Converted leer)
+      ├── Phase 4.2: SourceProjectReady (source + preview only, Converted empty)
       └── Phase 4.4+: Converted → Verified → ProjectReady
 
-Fehlerzweige:
-  ReviewRequired   (mehrdeutige oder unvollständige Zuordnung)
-  Blocked          (unzulässiges Format/Pfad)
-  Failed           (Parser-, Validierungs- oder Konvertierungsfehler)
+Error branches:
+
+  ReviewRequired   (ambiguous or incomplete assignment)
+  Blocked          (disallowed format/path)
+  Failed           (parser, validation or conversion error)
   Canceled
 ```
 
-Jeder Übergang wird mit Zeitstempel, Anzahl, Dauer und Fehlercode protokolliert. `SourceProjectReady` ist ein bewusst begrenzter Zwischenstand für Phase 4.2: Quelle und Vorschau sind nutzbar, aber es gibt kein verifiziertes `Converted/`. Ein vollständiges CharacterProject wird erst bei `ProjectReady` sichtbar; unvollständige Zwischenstände bleiben als Scan-Session erhalten, aber nicht als fertiges CharacterProject.
+Every transition is logged with timestamp, count, duration and error code. `SourceProjectReady` is a deliberately limited intermediate state for Phase 4.2: source and preview are usable, but there is no verified `Converted/`. A complete CharacterProject becomes visible only at `ProjectReady`; incomplete intermediate states remain as a scan session, but not as a finished CharacterProject.
 
-#### Wer besitzt den Ablauf?
+#### Who owns the flow?
 
-| Verantwortung | Eigentümer | Regel |
+| Responsibility | Owner | Rule |
 |---|---|---|
-| Dateien finden, Pfade prüfen, hashen, Duplikate | additiver `FileInventoryService` in `Ofmt.Assets` | nutzt vorhandenen `FileHasher` und `AssetPathGuard`; ersetzt keine Phase-3-Datei |
-| Format erkennen, Metadaten und Graph | `Ofmt.Characters` | Scanner klassifiziert; Inventar liefert nur Dateien und Hashes |
-| Import-Zustandsmaschine und Transaktion | `CharacterImportCoordinator` in `Ofmt.Characters` | einziger Eigentümer von `Received` bis `ProjectReady`; kein UI-Code setzt Zustände |
-| Scene-IR, Validierung, kanonischer Writer | `Ofmt.Scene` | `ICanonicalSceneWriter` und Implementierungen liegen ausschließlich hier |
-| Batch, Konvertierung, Verifikation | `Ofmt.Conversion` | erzeugt Jobs und ruft `ICanonicalSceneWriter`; schreibt nie direkt ein fertiges Projekt |
-| Projektdateien schreiben | `CharacterProjectStore` in `Ofmt.Characters` | nur nach bestandener Validierung; atomare Finalisierung |
-| Anzeige | `Ofmt.App` | beobachtet Fortschritt und Review-Zustand; keine fachliche Zustandsänderung |
+| Find files, check paths, hash, find duplicates | additive `FileInventoryService` in `Ofmt.Assets` | uses the existing `FileHasher` and `AssetPathGuard`; does not replace any Phase 3 file |
+| Detect format, metadata and graph | `Ofmt.Characters` | scanner classifies; inventory provides only files and hashes |
+| Import state machine and transaction | `CharacterImportCoordinator` in `Ofmt.Characters` | sole owner from `Received` to `ProjectReady`; no UI code sets states |
+| Scene IR, validation, canonical writer | `Ofmt.Scene` | `ICanonicalSceneWriter` and implementations live exclusively here |
+| Batch, conversion, verification | `Ofmt.Conversion` | creates jobs and calls `ICanonicalSceneWriter`; never writes a finished project directly |
+| Write project files | `CharacterProjectStore` in `Ofmt.Characters` | only after validation passes; atomic finalization |
+| Display | `Ofmt.App` | observes progress and review state; does not change domain state |
 
-Der Coordinator besitzt die Transaktion. Schlägt eine Phase fehl, markiert er die Scan-Session als `Failed` oder `ReviewRequired` und entfernt ein temporäres Projekt. `Converted/` wird erst ab Phase 4.4 von der Conversion-Engine gefüllt; bis dahin bleibt es leer.
+The coordinator owns the transaction. If a phase fails, it marks the scan session as `Failed` or `ReviewRequired` and removes a temporary project. `Converted/` is filled by the conversion engine only from Phase 4.4 onward; until then it stays empty.
 
 ---
 
-## 5. Formatstrategie im Detail
+## 5. Format strategy in detail
 
 ### 5.1 FBX
 
-**Rollen:** statische Meshes, skinned Meshes, Skelette, Animationen, Morph Targets, eingebettete/externe Material- und Texturreferenzen.
+**Roles:** static meshes, skinned meshes, skeletons, animations, morph targets, embedded/external material and texture references.
 
-**Lesen:**
+**Reading:**
 
-- Assimp `ImportFile` mit `Triangulate`; **kein** `PreTransformVertices`.
-- Scene-Graph, Meshes, Bones, Offset-Matrizen, Animationsstacks und Materialien auslesen.
-- FBX-Einheiten über den vorhandenen `FbxUnitReader` lesen und im SceneIR speichern.
-- Achsen und Forward/Up aus Metadaten übernehmen; fehlende Angaben als Warnung.
-- Eingebettete Texturen nur extrahieren, wenn der Parser die Bytes verlustfrei liefert; sonst als `not-extractable` markieren, nicht als vorhanden vortäuschen.
-- Animationstakes: Namen, Dauer, Ticks/sec und Kanäle erfassen; fehlende Ziel-Bones validieren.
+- Assimp `ImportFile` with `Triangulate`; **no** `PreTransformVertices`.
+- Read scene graph, meshes, bones, offset matrices, animation stacks and materials.
+- Read FBX units through the existing `FbxUnitReader` and store them in SceneIR.
+- Take axes and forward/up from metadata; missing values become a warning.
+- Extract embedded textures only if the parser provides the bytes losslessly; otherwise mark them as `not-extractable` instead of pretending they are present.
+- Animation takes: record names, duration, ticks/sec and channels; validate missing target bones.
 
-**Schreiben:**
+**Writing:**
 
-- Primär: armaturbewusstes FBX über einen neuen Blender-Skriptpfad.
-- Fallback: Assimp-FBX-Export, nur nach erfolgreicher UE-Importprüfung.
-- Kein `object_types={"MESH"}` für Characters; Armature und Mesh müssen gemeinsam exportiert werden.
-- Keine stillschweigende Reduktion der Bone-Anzahl oder Gewichte.
+- Primary: armature-aware FBX via a new Blender script path.
+- Fallback: Assimp FBX export, only after a successful UE import check.
+- No `object_types={"MESH"}` for characters; armature and mesh must be exported together.
+- No silent reduction of bone count or weights.
 
-**Risiken:** FBX-Versionen, Einheiten, Achsen, unterschiedliche Animationstakes, fehlerhafte Gewichte, Materialverluste. Jede dieser Eigenschaften braucht ein Fixture.
+**Risks:** FBX versions, units, axes, different animation takes, broken weights, material loss. Each of these properties needs a fixture.
 
 ### 5.2 glTF 2.0 / GLB
 
-**Rollen:** kanonisches Vorschauformat, Skin-/Animations-/Morph-Transport, PBR-Materialien.
+**Roles:** canonical preview format, skin/animation/morph transport, PBR materials.
 
-**Lesen:**
+**Reading:**
 
-- GLB-Header und JSON-Chunk validieren; externe `.bin`- und Bildpfade ausschließlich innerhalb des Import-Roots auflösen.
-- `skins`, `animations`, `meshes`, `materials`, `textures`, `images`, `nodes`, `scenes` auswerten.
+- Validate GLB header and JSON chunk; resolve external `.bin` and image paths only within the import root.
+- Evaluate `skins`, `animations`, `meshes`, `materials`, `textures`, `images`, `nodes`, `scenes`.
 - PBR: `baseColorTexture`, `metallicRoughnessTexture` (G=Roughness, B=Metallic), `normalTexture`, `occlusionTexture` (R=AO), `emissiveTexture`, `alphaMode`, `alphaCutoff`.
-- Specular nur über `KHR_materials_specular`: `specularTexture` liegt im Alpha-Kanal (Stärke, linear); `specularColorTexture` liegt in RGB und ist **sRGB**. Ohne diese Trennung wird Specular-Color fälschlich linear behandelt.
-- Erweiterungen nur übernehmen, wenn der Loader sie unterstützt; unbekannte required extensions blockieren die Konvertierung mit klarer Meldung.
-- Draco/KTX2/meshopt nur mit explizit vorhandenem Decoder; sonst nicht als unterstützt melden.
+- Specular only via `KHR_materials_specular`: `specularTexture` is in the alpha channel (strength, linear); `specularColorTexture` is in RGB and is **sRGB**. Without this separation, specular color is incorrectly treated as linear.
+- Adopt extensions only if the loader supports them; unknown required extensions block conversion with a clear message.
+- Draco/KTX2/meshopt only with an explicitly available decoder; otherwise do not report them as supported.
 
-**Schreiben:**
+**Writing:**
 
-- GLB als kanonisches Austausch- und Vorschauformat.
-- Assimp-GLB-Writer zuerst verwenden; wenn Materialduplikate oder Skin-Abweichungen die Prüfung nicht bestehen, `ICanonicalSceneWriter` mit SharpGLTF.Core (MIT) neu implementieren.
-- Kein unnötiges Zusammenführen von Meshes oder Material-Slots.
-- Nach dem Schreiben immer unabhängig re-importieren.
+- GLB as the canonical exchange and preview format.
+- Use the Assimp GLB writer first; if material duplicates or skin deviations fail verification, reimplement `ICanonicalSceneWriter` with SharpGLTF.Core (MIT).
+- No unnecessary merging of meshes or material slots.
+- After writing, always re-import independently.
 
 ### 5.3 OBJ + MTL
 
-- Bestehender statischer Pfad bleibt erhalten.
-- MTL-Referenzen (`map_Kd`, `map_Bump`, `map_Ns`, `map_d`) als explizite Materialevidenz lesen.
-- Keine Skelette, Animationen oder Morph Targets.
-- Ein OBJ-Character ist ein statischer Character und wird als solcher markiert; Animationen sind dann nicht verfügbar.
+- The existing static path is retained.
+- Read MTL references (`map_Kd`, `map_Bump`, `map_Ns`, `map_d`) as explicit material evidence.
+- No skeletons, animations or morph targets.
+- An OBJ character is a static character and is marked as such; animations are then unavailable.
 
 ### 5.4 PSK
 
-- ActorX-Chunkformat: `ACTRHEAD`, Punkte, Wedges, Faces, Materialien, Referenz-Bones, Influences.
-- 64-Byte-Namen, Little-Endian, Material- und Bone-Records mit fester Größe.
-- Defensiv lesen: Chunk-Grenzen, Counts, Größenüberläufe, maximal erlaubte Werte, keine Blind-Allokation.
-- Nur Varianten unterstützen, die getestet sind. PSKX/Extra-UV-/Normal-Varianten benötigen eigene Parser und Fixtures.
-- Kein stilles Auffüllen fehlender Bones oder Gewichte.
+- ActorX chunk format: `ACTRHEAD`, points, wedges, faces, materials, reference bones, influences.
+- 64-byte names, little-endian, fixed-size material and bone records.
+- Read defensively: chunk boundaries, counts, size overflows, maximum permitted values, no blind allocation.
+- Support only variants that are tested. PSKX/extra-UV/normal variants require dedicated parsers and fixtures.
+- No silent padding of missing bones or weights.
 
 ### 5.5 PSA
 
-- `ANIMHEAD`, Bone-Liste, `AnimInfo`, `QuatAnimKey`.
-- Jede Animation gegen das zugeordnete PSK-Skelett prüfen.
-- Zeitbasis aus `AnimRate`, `NumRawFrames` und Key-Zeit ableiten; Rundungsfehler tolerieren, aber im Bericht ausweisen.
-- PSA ohne passendes PSK ist eine fehlende Abhängigkeit, keine eigenständige Character-Datei.
+- `ANIMHEAD`, bone list, `AnimInfo`, `QuatAnimKey`.
+- Check every animation against the assigned PSK skeleton.
+- Derive the time base from `AnimRate`, `NumRawFrames` and key time; tolerate rounding errors but report them.
+- A PSA without a matching PSK is a missing dependency, not a standalone character file.
 
-### 5.6 Texturen
+### 5.6 Textures
 
-- PNG/TGA/JPG/JPEG wie vorhanden lesen.
-- DDS über Magick.NET lesen; für Vorschau und UE als PNG ausgeben.
-- Originaldatei nie überschreiben, nie unnötig neu komprimieren.
-- Verifiziert ist bisher nur ein einfaches DDS (16×8, Magick.NET schreiben/lesen). BC1/BC3/BC5/BC7, DX10-Header, Cubemaps, Arrays und Volume Textures sind **Ziel-/Testfälle, noch nicht freigegeben**. Jede Variante braucht ein eigenes Fixture; bis dahin lautet der Status `test-gated`, nicht `supported`. Cubemaps/Arrays/Volumes werden erkannt und als „nicht unterstützt“ gemeldet, nicht falsch als 2D behandelt.
-- Alpha, Auflösung, Farbraum und Hashes im Manifest speichern.
-- Keine automatische Hochskalierung, kein stilles Downscaling.
+- Read PNG/TGA/JPG/JPEG as before.
+- Read DDS via Magick.NET; output as PNG for preview and UE.
+- Never overwrite the original file, never recompress unnecessarily.
+- So far only a simple DDS has been verified (16×8, Magick.NET write/read). BC1/BC3/BC5/BC7, DX10 headers, cubemaps, arrays and volume textures are **target/test cases, not yet enabled**. Each variant needs its own fixture; until then the status is `test-gated`, not `supported`. Cubemaps/arrays/volumes are detected and reported as "not supported", not incorrectly treated as 2D.
+- Store alpha, resolution, color space and hashes in the manifest.
+- No automatic upscaling, no silent downscaling.
 
 ### 5.7 JSON/XML
 
-- JSON mit Größen-, Tiefen- und Tokenlimits; keine unkontrollierte Deserialisierung beliebiger Typen.
-- XML mit `DtdProcessing = Prohibit`, `XmlResolver = null`; keine External Entities.
-- Schemas nur für bekannte Profile (Material, Physik, Skeleton-Metadaten); unbekannte Schlüssel bleiben als `extras` erhalten.
-- Keine Skripte, keine Makros, keine URLs aus Metadaten ausführen.
+- JSON with size, depth and token limits; no uncontrolled deserialization of arbitrary types.
+- XML with `DtdProcessing = Prohibit`, `XmlResolver = null`; no external entities.
+- Schemas only for known profiles (material, physics, skeleton metadata); unknown keys are preserved as `extras`.
+- Do not execute scripts, macros or URLs from metadata.
 
 ---
 
-## 6. Domänenmodell
+## 6. Domain model
 
-Das folgende Modell ist ein Entwurf, keine bereits implementierte API.
+The following model is a draft, not an already implemented API.
 
 ```csharp
 enum AssetClass
@@ -457,13 +458,13 @@ enum RelationState
 sealed record Evidence(
     string Kind,          // parser-reference, material-slot, skeleton-hash, folder-token, image-analysis, ...
     string Value,
-    double Strength,      // 0..1, nachvollziehbar
-    string Source);       // Datei + JSON-Pointer/Chunk/Offset
+    double Strength,      // 0..1, traceable
+    string Source);       // file + JSON pointer/chunk/offset
 
 sealed record AssetNode(
     string Id,
     string SourcePath,
-    string? Sha256,              // null bei nicht extrahierbarem Embedded-Asset
+    string? Sha256,              // null for a non-extractable embedded asset
     long SizeBytes,
     AssetClass Class,
     string? Format,
@@ -513,7 +514,7 @@ sealed record MaterialChannel(
     string Name,          // BaseColor, Normal, Roughness, Metallic, SpecularStrength, SpecularColor, Opacity, Emissive, AO
     string? TextureId,
     Vector4? Factor,
-    string ColorSpace,    // srgb oder linear
+    string ColorSpace,    // srgb or linear
     double Confidence,
     IReadOnlyList<Evidence> Evidence);
 
@@ -539,11 +540,11 @@ sealed record CharacterCandidate(
     IReadOnlyList<string> BlockingIssues);
 ```
 
-IDs werden aus Inhalt und stabilen Pfadanteilen abgeleitet, nicht aus der Reihenfolge im Ordner. Ein erneuter Scan desselben Inhalts soll dieselben IDs erzeugen, solange keine strukturelle Änderung vorliegt.
+IDs are derived from content and stable path segments, not from the order in the folder. A repeated scan of the same content should produce the same IDs as long as there is no structural change.
 
-### 6.1 SceneIR – verbindlicher Zwischenstand
+### 6.1 SceneIR – authoritative intermediate state
 
-`SceneIR` ist die zentrale, verlustarme Repräsentation zwischen Import und Konvertierung. `MeshInfo` bleibt die statische Zusammenfassung für den Asset Browser und wird **nicht** zum Character-Modell erweitert. Das SceneIR wird als `Dependencies/scene-ir.json` gespeichert und aus dem kanonischen GLB ableitbar gehalten.
+`SceneIR` is the central, low-loss representation between import and conversion. `MeshInfo` remains the static summary for the asset browser and is **not** extended into the character model. The SceneIR is stored as `Dependencies/scene-ir.json` and kept derivable from the canonical GLB.
 
 ```csharp
 sealed record SceneDocument(
@@ -634,128 +635,128 @@ sealed record PhysicsMetadata(
     IReadOnlyList<string> Warnings);
 ```
 
-Regeln:
+Rules:
 
-- Meshes werden nicht unnötig zusammengeführt; SubMeshes erhalten ihre Material-Slot-Zuordnung.
-- Skin-Gewichte bleiben pro Vertex erhalten; das Zielprofil (4 oder 8 Influences) wird erst bei der Konvertierung angewandt und validiert.
-- Animationen speichern echte Tracks und Keys, nicht nur Zähler. `AnimationClip` aus dem Domänenmodell ist die Zusammenfassung; `AnimationData` ist die Nutzlast.
-- Morph Targets werden nur angelegt, wenn der Importer echte Deltas liefert.
-- Physik bleibt in Phase 4.1–4.4 **Metadaten**. Es gibt keine Simulation und keine erfundene Physik-Asset-Erzeugung.
-- Das SceneIR enthält keine Dateipfade als Wahrheit; Assets werden über IDs referenziert.
+- Meshes are not merged unnecessarily; SubMeshes keep their material slot assignment.
+- Skin weights remain per vertex; the target profile (4 or 8 influences) is applied and validated only during conversion.
+- Animations store real tracks and keys, not just counts. `AnimationClip` from the domain model is the summary; `AnimationData` is the payload.
+- Morph targets are created only if the importer provides real deltas.
+- In Phase 4.1–4.4, physics remains **metadata**. There is no simulation and no invented physics asset creation.
+- The SceneIR does not contain file paths as truth; assets are referenced by IDs.
 
-### 6.2 Eingebettete Sub-Assets und Materialisierung
+### 6.2 Embedded sub-assets and materialization
 
-Skelette, Materialien, Animationen und Texturen können in einer FBX-/glTF-/PSK-Datei eingebettet sein. Sie werden als logische `AssetNode`s modelliert, auch wenn sie keine eigene Datei haben:
+Skeletons, materials, animations and textures can be embedded in an FBX/glTF/PSK file. They are modeled as logical `AssetNode`s even if they do not have their own file:
 
 ```text
 embedded:<parentSha256>:<class>:<stableFragmentNameOrIndex>
 ```
 
-Zusätzliche Felder am `AssetNode`:
+Additional fields on `AssetNode`:
 
 ```csharp
 bool IsEmbedded;
 string? ParentAssetId;
-string? Fragment;            // z. B. skeleton:0, animation:Idle, material:Body
-string? MaterializedPath;    // Pfad im Projekt, falls als Sidecar/Datei geschrieben
+string? Fragment;            // e.g. skeleton:0, animation:Idle, material:Body
+string? MaterializedPath;    // path in the project if written as sidecar/file
 string ExtractionState;      // sidecar, extracted, not-extractable
 ```
 
-Materialisierung:
+Materialization:
 
-- Die übergeordnete Datei bleibt unverändert in `Source/Meshes/`.
-- Ein eingebettetes Skelett erhält einen Sidecar `Source/Skeletons/<id>.json` mit Bones, Bind Pose, Fingerprint und `embeddedFrom`.
-- Ein eingebettetes Material erhält `Source/Materials/<id>.json` mit Kanälen, Quellen und `embeddedFrom`.
-- Eine eingebettete Animation erhält `Source/Animations/<id>.json` mit Tracks/Keys und `embeddedFrom`; die Originalanimation bleibt zusätzlich in der Eltern-FBX/GLB.
-- Eine eingebettete Textur wird nur dann als Binärdatei extrahiert, wenn der Parser die Bytes verlustfrei liefert (`Source/Textures/embedded/<id>.<ext>`); sonst bleibt sie `not-extractable` und wird als fehlende Abhängigkeit gemeldet.
-- Es werden **keine** FBX-/GLB-Binärteile erfunden, die der Quellparser nicht liefert.
-- `Sha256` eines Sidecars ist der Hash des Sidecar-Inhalts, nicht der Eltern-Datei. Die Elternbeziehung steht in `ParentAssetId` und `Fragment`.
+- The parent file remains unchanged in `Source/Meshes/`.
+- An embedded skeleton gets a sidecar `Source/Skeletons/<id>.json` with bones, bind pose, fingerprint and `embeddedFrom`.
+- An embedded material gets `Source/Materials/<id>.json` with channels, sources and `embeddedFrom`.
+- An embedded animation gets `Source/Animations/<id>.json` with tracks/keys and `embeddedFrom`; the original animation also remains in the parent FBX/GLB.
+- An embedded texture is extracted as a binary file only if the parser provides the bytes losslessly (`Source/Textures/embedded/<id>.<ext>`); otherwise it remains `not-extractable` and is reported as a missing dependency.
+- **No** FBX/GLB binary parts are invented that the source parser does not provide.
+- `Sha256` of a sidecar is the hash of the sidecar content, not of the parent file. The parent relationship is stored in `ParentAssetId` and `Fragment`.
 
-Der Bericht zählt Dateien und logische Assets getrennt: `files.*` kommt aus dem Inventar, `meshes.found`/`materials.found` usw. zählen logische Assets inklusive eingebetteter Sub-Assets. `meshes.files` und `materials.embedded` machen die Differenz sichtbar.
+The report counts files and logical assets separately: `files.*` comes from the inventory, `meshes.found`/`materials.found` etc. count logical assets including embedded sub-assets. `meshes.files` and `materials.embedded` make the difference visible.
 
 ---
 
 ## 7. Automatic Asset Scanner
 
-### 7.1 Ablauf
+### 7.1 Flow
 
-1. **Intake:** Ordner oder Mehrfachauswahl; Quellordner read-only behandeln; Zielprojekt separat.
-2. **Enumerate:** rekursiv, deterministisch sortiert; Dateien und Verzeichnisse mit Fehlern erfassen; versteckte/systemische Dateien nicht stillschweigend auslassen, sondern mit Grund führen.
-3. **Probe:** Magic Bytes, Header, Endung und optional Parser-Sonde. Die Endung ist nur ein Hinweis.
-4. **Hash:** SHA-256 und Größe; exakte Duplikate gruppieren.
-5. **Metadata:** formatspezifische Parser; Referenzen und Asset-IDs extrahieren.
-6. **Classify:** AssetClass, Format, Rolle, Unterstützungsstatus.
-7. **Graph:** Knoten und Kanten mit Evidenz; fehlende Ziele als `Missing`.
-8. **Report:** jeder gefundene Pfad erhält einen Eintrag; nichts verschwindet.
+1. **Intake:** folder or multi-selection; treat source folders as read-only; target project separately.
+2. **Enumerate:** recursively, deterministically sorted; record files and directories with errors; do not silently omit hidden/systemic files, but record them with a reason.
+3. **Probe:** magic bytes, header, extension and optionally a parser probe. The extension is only a hint.
+4. **Hash:** SHA-256 and size; group exact duplicates.
+5. **Metadata:** format-specific parsers; extract references and asset IDs.
+6. **Classify:** AssetClass, format, role, support status.
+7. **Graph:** nodes and edges with evidence; missing targets as `Missing`.
+8. **Report:** every discovered path gets an entry; nothing disappears.
 
-#### Gemeinsame Inventarisierung statt zweitem Scanner
+#### Shared inventory instead of a second scanner
 
-Die Dateisuche, Pfadprüfung, Hash- und Duplikaterkennung werden in einem additiven `FileInventoryService` in `Ofmt.Assets` gekapselt. Er nutzt den vorhandenen `FileHasher` und `AssetPathGuard`; bestehende Phase-3-Dateien werden nicht verändert. Der neue Character-Scanner konsumiert das Inventar und ergänzt nur Klassifikation, Metadaten und Graph. Damit entstehen keine zwei unabhängigen Hash-/Dedupe-Implementierungen.
+File discovery, path validation, hashing and duplicate detection are encapsulated in an additive `FileInventoryService` in `Ofmt.Assets`. It uses the existing `FileHasher` and `AssetPathGuard`; existing Phase 3 files are not changed. The new character scanner consumes the inventory and adds only classification, metadata and graph. This avoids two independent hash/dedupe implementations.
 
-### 7.2 Dateierkennung
+### 7.2 File detection
 
-Mindestens prüfen:
+Check at least:
 
-| Format | Signatur / Erkennung |
+| Format | Signature / detection |
 |---|---|
-| FBX | `Kaydara FBX Binary  \0` oder ASCII-Header |
-| glTF | JSON mit `asset.version` |
-| GLB | `glTF`-Magic, Version, Chunk-Längen |
-| OBJ | Textstruktur mit `v`, `f`, `mtllib` |
-| MTL | Textstruktur mit `newmtl`, `map_*` |
+| FBX | `Kaydara FBX Binary  \0` or ASCII header |
+| glTF | JSON with `asset.version` |
+| GLB | `glTF` magic, version, chunk lengths |
+| OBJ | text structure with `v`, `f`, `mtllib` |
+| MTL | text structure with `newmtl`, `map_*` |
 | PNG | `89 50 4E 47 0D 0A 1A 0A` |
 | JPEG | `FF D8 FF` |
 | DDS | `DDS ` |
-| TGA | kein zuverlässiger Magic; Footer/Header und Parser-Sonde |
+| TGA | no reliable magic; footer/header and parser probe |
 | PSK | `ACTRHEAD` |
 | PSA | `ANIMHEAD` |
-| JSON | UTF-8/UTF-16-Text mit gültigem Root |
-| XML | XML-Deklaration/Parse |
-| ZIP | `PK\x03\x04` – in Phase 4.1 **nicht** automatisch entpacken |
-| UAsset/Pak | blockiert; nicht parsen |
+| JSON | UTF-8/UTF-16 text with a valid root |
+| XML | XML declaration/parse |
+| ZIP | `PK\x03\x04` – in Phase 4.1 **not** unpacked automatically |
+| UAsset/Pak | blocked; do not parse |
 
-### 7.3 Metadaten und Referenzen
+### 7.3 Metadata and references
 
-- **FBX:** Header-Version, Einheiten, Achsen, Materialnamen, Texturpfade, Animationsstacks, Bones, Morph Targets (soweit Assimp sie liefert).
-- **glTF/GLB:** Buffer-/Bildreferenzen, Material-Slots, Skins, Animationsnamen, Node-Namen, Extensions, `extras`.
-- **OBJ/MTL:** `mtllib`, `usemtl`, `map_*`, Materialparameter.
-- **PSK:** Materialnamen, Bone-Namen, Bone-Hierarchie, Gewichte, Referenzpose.
-- **PSA:** Animationsname, Gruppe, Bone-Liste, Frame-/Zeitdaten.
-- **Texturen:** Dimension, Alpha, Format, Farbraumhinweis, DDS-Kompressionsformat.
-- **JSON/XML:** nur bekannte Schlüssel; unbekannte Daten bleiben als `extras`.
+- **FBX:** header version, units, axes, material names, texture paths, animation stacks, bones, morph targets (as far as Assimp provides them).
+- **glTF/GLB:** buffer/image references, material slots, skins, animation names, node names, extensions, `extras`.
+- **OBJ/MTL:** `mtllib`, `usemtl`, `map_*`, material parameters.
+- **PSK:** material names, bone names, bone hierarchy, weights, reference pose.
+- **PSA:** animation name, group, bone list, frame/time data.
+- **Textures:** dimensions, alpha, format, color space hint, DDS compression format.
+- **JSON/XML:** known keys only; unknown data remains as `extras`.
 
-### 7.4 Duplikate
+### 7.4 Duplicates
 
-- Exakte Duplikate: gleicher SHA-256 und gleiche Größe.
-- Kein Löschen, kein Überschreiben. Ein kanonischer Knoten wird bestimmt; alle Pfade bleiben im Graph und im Bericht.
-- Ähnliche, aber nicht identische Dateien (andere Kompression, andere Metadaten) werden als „near duplicate“ geführt, nicht automatisch zusammengeführt.
-- Texturen mit gleichem Bildinhalt, aber unterschiedlicher Farbreduktion, gelten nicht automatisch als identisch.
+- Exact duplicates: same SHA-256 and same size.
+- No deleting, no overwriting. One canonical node is determined; all paths remain in the graph and in the report.
+- Similar but non-identical files (different compression, different metadata) are listed as "near duplicate" and not merged automatically.
+- Textures with the same image content but different color reduction are not automatically considered identical.
 
-### 7.5 Unbekannte und blockierte Dateien
+### 7.5 Unknown and blocked files
 
-Jede unbekannte Datei erhält:
+Every unknown file gets:
 
-- Pfad, Größe, SHA-256;
-- erkannte Signatur oder „keine Signatur“;
-- Grund der Nichtunterstützung;
-- optional einen Vorschau-Hinweis (nur wenn sicher lesbar);
-- Status `Unknown`, nie `Ignored`.
+- path, size, SHA-256;
+- detected signature or "no signature";
+- reason for non-support;
+- optionally a preview hint (only if safely readable);
+- status `Unknown`, never `Ignored`.
 
-Blockierte Dateien erhalten zusätzlich den Grund `protected-format`, `protected-path` oder `unsafe-content`. Sie werden nicht in die Konvertierung gegeben.
+Blocked files additionally get the reason `protected-format`, `protected-path` or `unsafe-content`. They are not passed to conversion.
 
-### 7.6 Grenzen und Sicherheit
+### 7.6 Limits and security
 
-- Maximale Rekursionstiefe, Dateianzahl und Dateigröße konfigurierbar; Standardwerte werden dokumentiert.
-- Symlinks, Junctions und Reparse Points nicht verfolgen; als Warnung erfassen.
-- Lange Windows-Pfade unterstützen; Pfadnormalisierung und Root-Enthaltsamkeit prüfen.
-- Keine Archive automatisch entpacken (ZIP-Bomben, Zip-Slip). Archive sind in Phase 4.1 nur „unknown“, später optional mit sicherem Extractor.
-- Keine Datei aus dem Importordner ausführen.
-- Keine Netzwerkzugriffe beim Scannen.
-- Abbruch an jeder Datei; keine halben Projekte.
+- Maximum recursion depth, file count and file size are configurable; defaults are documented.
+- Do not follow symlinks, junctions and reparse points; record them as a warning.
+- Support long Windows paths; check path normalization and root containment.
+- Do not automatically unpack archives (ZIP bombs, zip slip). Archives are only "unknown" in Phase 4.1, optionally with a safe extractor later.
+- Do not execute any file from the import folder.
+- No network access during scanning.
+- Cancellation at any file; no half-finished projects.
 
 ### 7.7 Dependency Graph
 
-Gespeichert als JSON im Projekt und optional als SQLite-Index:
+Stored as JSON in the project and optionally as a SQLite index:
 
 ```json
 {
@@ -780,26 +781,26 @@ Gespeichert als JSON im Projekt und optional als SQLite-Index:
 }
 ```
 
-Jede Kante ist nachvollziehbar. Eine Kante ohne Evidenz ist ungültig; sie wird nicht geschrieben. Die Graph-Validierung prüft zusätzlich fehlende Ziele, Zyklen und doppelte Kanten und meldet sie als Review- oder Fehlerfall.
+Every edge is traceable. An edge without evidence is invalid; it is not written. Graph validation additionally checks for missing targets, cycles and duplicate edges and reports them as a review or error case.
 
 ---
 
-## 8. Beziehungsinferenz und Konfidenz
+## 8. Relationship inference and confidence
 
-### 8.1 Evidenzgewichte
+### 8.1 Evidence weights
 
-| Evidenz | Basisgewicht | Anmerkung |
+| Evidence | Base weight | Note |
 |---|---:|---|
-| Explizite Parser-Referenz | 0.98 | z. B. glTF-Texture-Index, MTL-Pfad |
-| Skeleton-Fingerprint | 0.95 | Names-/Hierarchie-/Bind-Pose-Hash |
-| Material-Slot-Name exakt | 0.88 | Mesh-Slot zu Materialname |
-| Asset-ID/Metadaten-ID | 0.90 | nur wenn wirklich im Format vorhanden |
-| Eindeutiger Ordner-/Dateiname | 0.65 | allein nie ausreichend |
-| Nachbarschaft im Ordner | 0.55 | nur unterstützend |
-| Bildanalyse (Alpha, Normalenverteilung) | 0.50 | nur unterstützend |
-| Fuzzy-Namensähnlichkeit | 0.45 | nur Vorschlag |
+| Explicit parser reference | 0.98 | e.g. glTF texture index, MTL path |
+| Skeleton fingerprint | 0.95 | name/hierarchy/bind-pose hash |
+| Exact material slot name | 0.88 | mesh slot to material name |
+| Asset ID/metadata ID | 0.90 | only if actually present in the format |
+| Unique folder/file name | 0.65 | never sufficient on its own |
+| Folder neighborhood | 0.55 | supporting only |
+| Image analysis (alpha, normal distribution) | 0.50 | supporting only |
+| Fuzzy name similarity | 0.45 | suggestion only |
 
-### 8.2 Kombination
+### 8.2 Combination
 
 ```text
 base = max(evidence.strength × evidence.weight)
@@ -808,158 +809,158 @@ conflictPenalty = 0.20 × number of conflicting strong relations
 score = clamp(base + corroboration - conflictPenalty, 0, 0.99)
 ```
 
-Schwellen:
+Thresholds:
 
-- **Confirmed:** `score >= 0.85` und keine Konflikte.
-- **Probable:** `0.65 <= score < 0.85`; automatisch übernehmen, aber im Bericht als Prüfhinweis führen.
-- **Ambiguous:** `0.45 <= score < 0.65`; Review erforderlich.
-- **Rejected:** `< 0.45`; nicht übernehmen.
+- **Confirmed:** `score >= 0.85` and no conflicts.
+- **Probable:** `0.65 <= score < 0.85`; adopt automatically, but list as a review note in the report.
+- **Ambiguous:** `0.45 <= score < 0.65`; review required.
+- **Rejected:** `< 0.45`; do not adopt.
 
-Zusätzliche harte Regeln:
+Additional hard rules:
 
-- Eine Beziehung, die ausschließlich auf Dateinamen beruht, erreicht höchstens 0.65 und ist damit nie automatisch bestätigt.
-- Zwei Kandidaten innerhalb von 0.08 gelten als mehrdeutig.
-- Skelett-Kompatibilität ist ein Gate, keine Konfidenz: Ein hoher Namensscore darf ein inkompatibles Skelett nicht überschreiben.
-- Material-/Textur-Zuordnungen mit Widerspruch zwischen expliziter Referenz und Kanalanalyse werden zugunsten der expliziten Referenz aufgelöst und als Warnung geführt.
+- A relationship based solely on file names reaches at most 0.65 and is therefore never confirmed automatically.
+- Two candidates within 0.08 are considered ambiguous.
+- Skeleton compatibility is a gate, not a confidence: a high name score must not override an incompatible skeleton.
+- Material/texture assignments with a conflict between an explicit reference and channel analysis are resolved in favor of the explicit reference and reported as a warning.
 
-### 8.3 Beispiel
+### 8.3 Example
 
-`Body.fbx` enthält ein Skelett `Root/Hips/Spine`, eine Material-Slot `Body`, und referenziert `Body_D.png`. Zusätzlich liegt `Body_N.png` im selben Ordner:
+`Body.fbx` contains a skeleton `Root/Hips/Spine`, a material slot `Body`, and references `Body_D.png`. `Body_N.png` also exists in the same folder:
 
-- Mesh → Skelett: expliziter Skin-Referenz + Skeleton-Fingerprint = bestätigt.
-- Mesh → `Body_D.png`: Material-Slot und Parser-Referenz = bestätigt.
-- Mesh → `Body_N.png`: nur Ordner-/Namensnähe = wahrscheinlich, Review-Hinweis.
-- `Body_M.png` ohne Materialreferenz und ohne Kanalhinweis = mehrdeutig; nicht automatisch als Metallic zuweisen.
+- Mesh → skeleton: explicit skin reference + skeleton fingerprint = confirmed.
+- Mesh → `Body_D.png`: material slot and parser reference = confirmed.
+- Mesh → `Body_N.png`: folder/name proximity only = probable, review note.
+- `Body_M.png` with no material reference and no channel hint = ambiguous; do not automatically assign it as metallic.
 
 ---
 
-## 9. Character Detection und Assembly Engine
+## 9. Character Detection and Assembly Engine
 
-### 9.1 Keine feste Teilegrenze
+### 9.1 No fixed part boundary
 
-Ein Character besteht aus **mindestens einem Mesh**. Ist das Mesh skinned, ist ein konsistentes Skelett erforderlich. Body und Head sind empfohlen, aber keine Pflicht. Die Anzahl der Teile ist unbegrenzt. Rollen sind Hinweise, keine geschlossene Aufzählung.
+A character consists of **at least one mesh**. If the mesh is skinned, a consistent skeleton is required. Body and head are recommended, but not mandatory. The number of parts is unlimited. Roles are hints, not a closed enumeration.
 
-### 9.2 Skeleton-Cluster
+### 9.2 Skeleton clusters
 
-1. Alle Skelette aus Scene-Daten und Metadaten sammeln.
-2. Fingerprint berechnen.
-3. Gleiche Fingerprints = ein Cluster.
-4. Abweichende Namen bei gleicher Topologie = eigener Cluster mit `topology-only`; explizites Mapping nötig.
-5. Unterschiedliche Bind Poses = eigener Cluster; niemals stillschweigend mischen.
+1. Collect all skeletons from scene data and metadata.
+2. Compute the fingerprint.
+3. Equal fingerprints = one cluster.
+4. Different names with the same topology = separate cluster with `topology-only`; explicit mapping required.
+5. Different bind poses = separate cluster; never mix them silently.
 
-### 9.3 Mesh-Zuordnung
+### 9.3 Mesh assignment
 
-Priorität:
+Priority:
 
-1. Skin-Referenz im Mesh (Bones/Weights).
-2. Skeleton-Fingerprint.
-3. Explizite Material-/Metadatenreferenz.
-4. Ordner- und Namenskontext.
-5. Geometrie-/Bounds-Nähe nur als schwache Unterstützung.
+1. Skin reference in the mesh (bones/weights).
+2. Skeleton fingerprint.
+3. Explicit material/metadata reference.
+4. Folder and name context.
+5. Geometry/bounds proximity only as weak support.
 
-Ein Mesh ohne Skelett kann ein starres Anbauteil sein. Es wird als `unskinned` markiert und einem Character nur angehängt, wenn eine explizite Referenz oder eine starke, nachvollziehbare Evidenz besteht.
+A mesh without a skeleton can be a rigid attachment. It is marked as `unskinned` and attached to a character only if there is an explicit reference or strong, traceable evidence.
 
-### 9.4 Rollen
+### 9.4 Roles
 
-Rollen werden aus mehreren Signalen abgeleitet:
+Roles are derived from several signals:
 
-- Ordnernamen (`Body`, `Head`, `Hair`, `Accessory`, `Weapon`, ...);
-- Mesh-/Materialnamen;
-- Position und Bounds relativ zum Skelett;
-- Slot-Namen;
-- optionale Benutzerprofile.
+- folder names (`Body`, `Head`, `Hair`, `Accessory`, `Weapon`, ...);
+- mesh/material names;
+- position and bounds relative to the skeleton;
+- slot names;
+- optional user profiles.
 
-Die Tokenliste ist konfigurierbar und mehrsprachig erweiterbar. Ein unbekannter Teil bleibt `Unknown`, wird aber nicht verworfen. Es gibt keine Regel „höchstens N Teile“.
+The token list is configurable and can be extended across languages. An unknown part remains `Unknown` but is not discarded. There is no rule of "at most N parts".
 
 ### 9.5 LODs
 
-LOD-Muster:
+LOD patterns:
 
-- `_LOD0`, `_LOD1`, `.LOD1`, `_0`/`_1` nur bei eindeutigem Kontext;
-- gleicher logischer Basisname;
-- gleiches Skelett und kompatible Material-Slots;
-- überlappende Bounds.
+- `_LOD0`, `_LOD1`, `.LOD1`, `_0`/`_1` only with unambiguous context;
+- same logical base name;
+- same skeleton and compatible material slots;
+- overlapping bounds.
 
-LODs werden zu einem CharacterPart zusammengefasst. LOD0 ist die Vorschau; weitere LODs bleiben im Projekt und im Bericht. Ein LOD darf nicht als zusätzlicher Body oder als separates Character-Teil erscheinen. Widersprüchliche LOD-Zuordnungen werden als mehrdeutig markiert.
+LODs are combined into one CharacterPart. LOD0 is the preview; further LODs remain in the project and in the report. An LOD must not appear as an additional body or as a separate character part. Conflicting LOD assignments are marked as ambiguous.
 
-### 9.6 Assembly-Algorithmus
+### 9.6 Assembly algorithm
 
 ```text
-1. Scan-Ergebnis und Graph laden.
-2. Skeleton-Cluster bilden.
-3. Skinned Meshes den Clustern zuordnen.
-4. Unskinned Meshes als Kandidaten für Anbauteile führen.
-5. Rollen inferieren; Konflikte markieren.
-6. LOD-Gruppen bilden.
-7. Materialien und Texturen an Slots binden.
-8. Animationen gegen Cluster prüfen und zuordnen.
-9. Physik/Icons/Metadaten über explizite Referenzen anhängen.
-10. Character-Kandidaten bilden, nicht sofort einen einzigen Character erzwingen.
-11. Validieren: Geometrie, Skelett, Materialien, Abhängigkeiten.
-12. Besten Kandidaten nur bei bestandener Validierung und ausreichender Konfidenz auswählen.
-13. Sonst Review-Zustand mit Alternativen und Evidenz anzeigen.
+1. Load scan result and graph.
+2. Build skeleton clusters.
+3. Assign skinned meshes to clusters.
+4. Keep unskinned meshes as candidates for attachments.
+5. Infer roles; mark conflicts.
+6. Build LOD groups.
+7. Bind materials and textures to slots.
+8. Check animations against clusters and assign them.
+9. Attach physics/icons/metadata via explicit references.
+10. Build character candidates; do not force a single character immediately.
+11. Validate: geometry, skeleton, materials, dependencies.
+12. Select the best candidate only if validation passes and confidence is sufficient.
+13. Otherwise show the review state with alternatives and evidence.
 ```
 
-### 9.7 Mehrere Characters in einem Ordner
+### 9.7 Multiple characters in one folder
 
-Ein Exportordner kann mehrere Characters enthalten. Die Engine bildet mehrere Kandidaten und zeigt sie getrennt an. Sie darf nicht alle Meshes in einen Character zwingen. Der Benutzer kann einen Kandidaten auswählen oder alle als separate Projekte erzeugen.
+One export folder can contain multiple characters. The engine builds multiple candidates and shows them separately. It must not force all meshes into one character. The user can select a candidate or create all of them as separate projects.
 
-### 9.8 Mindestkriterien für ein CharacterProject
+### 9.8 Minimum criteria for a CharacterProject
 
-- mindestens ein Mesh mit gültiger Geometrie;
-- bei skinned Mesh: gültiges Skelett und plausible Gewichte;
-- Material-Slots vorhanden oder explizit als fehlend dokumentiert;
-- keine blockierten Dateien im Character-Satz;
-- keine ungelösten harten Abhängigkeiten (fehlende Textur ist eine Warnung, fehlendes Skelett bei skinned Mesh ein Fehler);
-- Konvertierung und Verifikation erfolgreich.
+- at least one mesh with valid geometry;
+- for skinned meshes: valid skeleton and plausible weights;
+- material slots present or explicitly documented as missing;
+- no blocked files in the character set;
+- no unresolved hard dependencies (a missing texture is a warning; a missing skeleton for a skinned mesh is an error);
+- conversion and verification successful.
 
-Ein Projekt mit Warnungen ist erlaubt, wenn die Warnungen sichtbar und die Kernfunktionen nutzbar sind. Ein Projekt mit stillen Fehlern ist nicht erlaubt.
+A project with warnings is allowed if the warnings are visible and core functionality is usable. A project with silent errors is not allowed.
 
 ---
 
-## 10. Materialrekonstruktion
+## 10. Material reconstruction
 
-### 10.1 Kanäle
+### 10.1 Channels
 
-| Kanal | Quellen | Farbraum | Packing |
+| Channel | Sources | Color space | Packing |
 |---|---|---|---|
-| Base Color | explizite Referenz, `_D`/`_BaseColor`/`_Albedo`, Materialfactor | sRGB | eigenständig |
+| Base Color | explicit reference, `_D`/`_BaseColor`/`_Albedo`, material factor | sRGB | separate |
 | Normal | `_N`/`_Normal`, glTF `normalTexture` | linear | RGB |
-| Roughness | `_R`/`_Roughness`, glTF G-Kanal | linear | ORM G |
-| Metallic | `_M`/`_Metallic`, glTF B-Kanal | linear | ORM B |
-| Specular Strength | `_S`/`_Specular`, glTF `KHR_materials_specular.specularFactor`/`specularTexture` (A) | linear | eigenständig/Extension |
-| Specular Color | `_SpecularColor`, glTF `specularColorFactor`/`specularColorTexture` (RGB) | **Textur sRGB; Faktor linear** | eigenständig/Extension |
-| Opacity | Alpha-Kanal, `_O`/`_Opacity`, `alphaMode` | sRGB nur für Farbanteile | Alpha |
-| Emissive | `_E`/`_Emissive`, glTF `emissiveTexture` | sRGB | RGB + Factor |
-| AO | `_AO`/`_Occlusion`, glTF R-Kanal | linear | ORM R |
+| Roughness | `_R`/`_Roughness`, glTF G channel | linear | ORM G |
+| Metallic | `_M`/`_Metallic`, glTF B channel | linear | ORM B |
+| Specular Strength | `_S`/`_Specular`, glTF `KHR_materials_specular.specularFactor`/`specularTexture` (A) | linear | separate/extension |
+| Specular Color | `_SpecularColor`, glTF `specularColorFactor`/`specularColorTexture` (RGB) | **texture sRGB; factor linear** | separate/extension |
+| Opacity | alpha channel, `_O`/`_Opacity`, `alphaMode` | sRGB for color components only | alpha |
+| Emissive | `_E`/`_Emissive`, glTF `emissiveTexture` | sRGB | RGB + factor |
+| AO | `_AO`/`_Occlusion`, glTF R channel | linear | ORM R |
 
-### 10.2 Rekonstruktionsschritte
+### 10.2 Reconstruction steps
 
-1. Materialdefinition und Slots lesen.
-2. Explizite Texturreferenzen binden.
-3. Fehlende Kanäle über Namens-/Metadatenhinweise vorschlagen.
-4. Gepackte Maps erkennen und nur bei belastbarer Evidenz entpacken.
-5. Farbraum und Alpha-Modus setzen.
-6. Fehlende Informationen als Warnung melden; keine Platzhaltertextur als echtes Asset ausgeben.
-7. Portables PBR-Material schreiben.
-8. Vorschau rendern und Benutzerkorrekturen ermöglichen.
+1. Read material definition and slots.
+2. Bind explicit texture references.
+3. Suggest missing channels via name/metadata hints.
+4. Detect packed maps and unpack them only with solid evidence.
+5. Set color space and alpha mode.
+6. Report missing information as a warning; do not output a placeholder texture as a real asset.
+7. Write portable PBR material.
+8. Render a preview and allow user corrections.
 
-#### Bildanalyse als unterstützende Evidenz
+#### Image analysis as supporting evidence
 
-Die Kanalanalyse ist kein Ersatz für Material-Semantik. Sie liefert nur Hinweise mit maximal 0.50 Gewicht und wird nie allein als bestätigt gewertet:
+Channel analysis is not a replacement for material semantics. It provides only hints with a maximum weight of 0.50 and is never considered confirmed on its own:
 
-- **Alpha:** Anteil der Pixel mit Alpha < 0.99, Verteilung und Randbereiche. Ein Alpha-Kanal in einer Base-Color-Textur bedeutet nicht automatisch Opacity; `alphaMode` und Materialreferenz entscheiden.
-- **Normalmap:** Blau-Dominanz und typische RGB-Verteilung einer Tangent-Space-Normalmap; R/G nahe 0.5, B überwiegend hoch. Ein flaches oder falsch kodiertes Bild wird nicht als Normalmap übernommen.
-- **Graustufen:** Kanalvarianz und Korrelation für Roughness/Metallic/AO-Kandidaten. Ein graues Bild ist ohne Slot-/Metadatenhinweis nicht automatisch Roughness.
-- **Konstante Maps:** geringe Varianz und wenige eindeutige Werte; als Faktor-Kandidat melden, nicht als Textur erfinden.
-- **Gepackte Maps:** Kanalverteilung und explizite ORM-/MRAO-Hinweise. R/G/B werden nur bei belastbarer Evidenz getrennt; die Vorschau zeigt den Vorschlag, die Overrides bleiben editierbar.
-- **Farbraum:** wird nicht aus Pixelmittelwerten geraten. Die Semantik des Kanals (Base Color/Emissive/Specular-Color = sRGB; Normal/Roughness/Metallic/AO/Specular-Strength = linear) bestimmt die Behandlung.
+- **Alpha:** share of pixels with alpha < 0.99, distribution and edge regions. An alpha channel in a base color texture does not automatically mean opacity; `alphaMode` and the material reference decide.
+- **Normal map:** blue dominance and typical RGB distribution of a tangent-space normal map; R/G near 0.5, B mostly high. A flat or incorrectly encoded image is not adopted as a normal map.
+- **Grayscale:** channel variance and correlation for roughness/metallic/AO candidates. A gray image is not automatically roughness without a slot/metadata hint.
+- **Constant maps:** low variance and few distinct values; report as a factor candidate, do not invent a texture.
+- **Packed maps:** channel distribution and explicit ORM/MRAO hints. R/G/B are separated only with solid evidence; the preview shows the suggestion, the overrides remain editable.
+- **Color space:** is not guessed from pixel averages. The semantics of the channel (base color/emissive/specular color = sRGB; normal/roughness/metallic/AO/specular strength = linear) determine the treatment.
 
-Schwellenwerte sind konfigurierbar und werden im Bericht als Evidenz dokumentiert. Ein Bild mit auffälliger Statistik, aber ohne Materialbezug, bleibt ein Kandidat für den Review, keine automatische Zuordnung.
+Thresholds are configurable and documented as evidence in the report. An image with striking statistics but no material reference remains a candidate for review, not an automatic assignment.
 
-### 10.3 Portables PBR-Material
+### 10.3 Portable PBR material
 
-Das interne Material enthält mindestens:
+The internal material contains at minimum:
 
 ```json
 {
@@ -979,11 +980,11 @@ Das interne Material enthält mindestens:
 }
 ```
 
-`colorSpace` in diesem Beispiel bezeichnet die **Textur**. Faktoren werden unabhängig davon linear gespeichert; bei glTF wird `specularColorFactor` ebenfalls linear interpretiert.
+`colorSpace` in this example refers to the **texture**. Factors are stored linearly regardless; in glTF, `specularColorFactor` is also interpreted linearly.
 
-### 10.4 Benutzerkorrekturen
+### 10.4 User corrections
 
-Überschreibungen liegen getrennt von den Quellen, zum Beispiel `Materials/overrides.json`:
+Overrides are stored separately from the sources, for example `Materials/overrides.json`:
 
 ```json
 {
@@ -1000,23 +1001,23 @@ Das interne Material enthält mindestens:
 }
 ```
 
-Die Overrides werden bei jedem erneuten Assembly angewandt. Quellen und automatische Zuordnungen bleiben nachvollziehbar; die Benutzerentscheidung gewinnt, wird aber im Bericht ausgewiesen.
+Overrides are applied on every reassembly. Sources and automatic assignments remain traceable; the user decision wins but is reported explicitly.
 
-### 10.5 Vorschau
+### 10.5 Preview
 
-- PBR-Beleuchtung mit Key/Rim/Fill und neutraler Umgebung.
-- Base Color, Normalen, Roughness/Metallic, AO, Emissive und Alpha sichtbar.
-- Materialliste mit Kanalstatus: automatisch, wahrscheinlich, mehrdeutig, fehlend.
-- Kanal-Editor: Textur wählen, Faktor ändern, Farbraum/Packing bestätigen.
-- Keine Behauptung „korrekt“, nur sichtbare Evidenz und Vorschau.
+- PBR lighting with key/rim/fill and a neutral environment.
+- Base color, normals, roughness/metallic, AO, emissive and alpha visible.
+- Material list with channel status: automatic, probable, ambiguous, missing.
+- Channel editor: choose texture, change factor, confirm color space/packing.
+- No claim of "correct", only visible evidence and preview.
 
 ---
 
-## 11. Skeletal-Mesh-Pipeline
+## 11. Skeletal mesh pipeline
 
 ### 11.1 Import
 
-Ein neuer `AssimpSceneReader` ersetzt für Characters den statischen Importer:
+A new `AssimpSceneReader` replaces the static importer for characters:
 
 ```text
 ImportFile(path, Triangulate)
@@ -1027,9 +1028,9 @@ ImportFile(path, Triangulate)
   → Mesh.MaterialIndex / Scene.Materials
 ```
 
-`PreTransformVertices` ist für Characters verboten, weil es im Test Bones, Gewichte und Animationen entfernt hat. `JoinIdenticalVertices` wird nicht standardmäßig verwendet, weil es Topologie und Skin-Daten verändern kann.
+`PreTransformVertices` is forbidden for characters because it removed bones, weights and animations in the test. `JoinIdenticalVertices` is not used by default because it can change topology and skin data.
 
-### 11.2 Skeleton-Fingerprint
+### 11.2 Skeleton fingerprint
 
 ```text
 canonicalBones = Bones
@@ -1043,144 +1044,144 @@ canonicalBones = Bones
 fingerprint = SHA256(JsonSerializer.Serialize(canonicalBones))
 ```
 
-Zusätzlich speichern:
+Additionally store:
 
-- Bone-Anzahl;
-- Root-Anzahl;
-- maximale Tiefe;
-- Namen der Roots;
-- Bind-Pose-Einheit und Achsen;
-- Hash der Topologie ohne Namen (`topologyHash`).
+- bone count;
+- root count;
+- maximum depth;
+- names of the roots;
+- bind pose unit and axes;
+- topology hash without names (`topologyHash`).
 
 ### 11.3 Skeleton Validator
 
-Fehler, die die Konvertierung blockieren:
+Errors that block conversion:
 
-- keine Bones bei skinned Mesh;
-- Zyklus in der Hierarchie;
-- Parent-Index außerhalb des Bereichs;
-- doppelte Bone-Namen;
-- NaN/Infinity in Bind Pose oder Gewichten;
-- Gewichtssumme pro Vertex außerhalb der Toleranz;
-- Vertex referenziert Bone-Index außerhalb des Skeletts;
-- Bone-Anzahl überschreitet das konfigurierte Zielprofil;
-- LODs verwenden ein anderes Skelett;
-- Bind Pose nicht invertierbar.
+- no bones on a skinned mesh;
+- cycle in the hierarchy;
+- parent index out of range;
+- duplicate bone names;
+- NaN/Infinity in bind pose or weights;
+- weight sum per vertex outside tolerance;
+- vertex references a bone index outside the skeleton;
+- bone count exceeds the configured target profile;
+- LODs use a different skeleton;
+- bind pose is not invertible.
 
-Warnungen:
+Warnings:
 
-- Bone ohne Gewichte;
-- Gewichtssumme leicht normalisiert;
-- mehr als das Zielprofil an Einflüssen, aber unter dem harten Limit;
-- fehlende Material-Slots;
-- fehlende Normalen/UVs;
-- Skeleton ohne Root-Bone;
-- Bones mit identischen Namen in unterschiedlichen Zweigen.
+- bone without weights;
+- weight sum slightly normalized;
+- more than the target profile of influences, but below the hard limit;
+- missing material slots;
+- missing normals/UVs;
+- skeleton without a root bone;
+- bones with identical names in different branches.
 
-Automatische Korrekturen sind erlaubt, aber immer berichtet: Gewichte normalisieren, Null-Gewichte entfernen, redundante Bones nicht löschen. Alles, was die Semantik ändert, braucht eine Benutzerentscheidung.
+Automatic fixes are allowed but always reported: normalize weights, remove zero weights, do not delete redundant bones. Anything that changes semantics needs a user decision.
 
-### 11.4 Kompatibilität
+### 11.4 Compatibility
 
-Drei Stufen:
+Three levels:
 
-1. **Exact:** gleicher Fingerprint.
-2. **Named mapping:** gleiche Bone-Namen und Parent-Beziehungen, aber andere Bind-Transforms innerhalb einer Toleranz.
-3. **Topology only:** gleiche Hierarchie, andere Namen; erfordert explizites Mapping.
-4. **Incompatible:** alles andere.
+1. **Exact:** same fingerprint.
+2. **Named mapping:** same bone names and parent relationships, but different bind transforms within a tolerance.
+3. **Topology only:** same hierarchy, different names; requires explicit mapping.
+4. **Incompatible:** everything else.
 
-Nur Stufe 1 und 2 dürfen automatisch zusammengeführt werden. Stufe 3 ist ein Review-Fall. Stufe 4 wird abgelehnt. Es gibt keinen „best effort“-Merge.
+Only levels 1 and 2 may be merged automatically. Level 3 is a review case. Level 4 is rejected. There is no "best effort" merge.
 
 ### 11.5 LODs
 
-LOD-Meshes müssen dasselbe Skelett und kompatible Material-Slots verwenden. Abweichungen werden als Fehler oder Warnung gemeldet, je nach Auswirkung. LODs werden nicht als eigenständige CharacterParts gezählt.
+LOD meshes must use the same skeleton and compatible material slots. Deviations are reported as an error or warning, depending on impact. LODs are not counted as independent CharacterParts.
 
-### 11.6 Morph Targets und Shape Keys
+### 11.6 Morph targets and shape keys
 
-Das Datenmodell sieht Morph-Ziele und Gewichte vor. Die erste Implementierung übernimmt sie nur, wenn Assimp/glTF sie tatsächlich liefert. Andernfalls:
+The data model provides for morph targets and weights. The first implementation adopts them only if Assimp/glTF actually provides them. Otherwise:
 
-- Bericht: „Morph Targets im Quellformat nicht erkannt“ oder „vom Importer nicht unterstützt“;
-- keine erfundene Liste;
-- keine Vorschau, die Morphs vortäuscht.
+- report: "Morph targets not detected in source format" or "not supported by importer";
+- no invented list;
+- no preview that fakes morphs.
 
 ---
 
-## 12. Animationspipeline
+## 12. Animation pipeline
 
 ### 12.1 Import
 
-- FBX/glTF: `Scene.Animations`, Kanäle, Keyframes, Dauer, Ticks/sec, Interpolation.
-- PSA: eigener/externer Pfad; Bone-Namen und Zeitbasis gegen das PSK prüfen.
-- Clipname, Gruppe, Quelle, Ziel-Skelett und Hash speichern.
-- Keine Animation wird ohne Ziel-Skelett als Character-Animation übernommen.
+- FBX/glTF: `Scene.Animations`, channels, keyframes, duration, ticks/sec, interpolation.
+- PSA: dedicated/external path; check bone names and time base against the PSK.
+- Store clip name, group, source, target skeleton and hash.
+- No animation is adopted as a character animation without a target skeleton.
 
-### 12.2 Bone-Mapping und Kompatibilität
+### 12.2 Bone mapping and compatibility
 
-- Jeder Kanalname muss im Ziel-Skelett existieren.
-- Fehlende Bones: Warnung, wenn nur ein Teil animiert wird; Fehler, wenn Root/Hips oder die Mehrheit fehlt.
-- Zusätzliche Kanäle, die nicht zum Skelett gehören, werden ignoriert und berichtet.
-- Automatisches Retargeting gibt es nicht. Ein späteres Mapping-Tool ist explizit und speichert die Zuordnung im Projekt.
-- Keine stillschweigende Umbenennung von Bones.
+- Every channel name must exist in the target skeleton.
+- Missing bones: warning if only part is animated; error if root/hips or the majority is missing.
+- Additional channels that do not belong to the skeleton are ignored and reported.
+- There is no automatic retargeting. A later mapping tool is explicit and stores the mapping in the project.
+- No silent renaming of bones.
 
-### 12.3 Keyframe-Analyse
+### 12.3 Keyframe analysis
 
-Erfassen:
+Record:
 
-- Dauer in Sekunden;
-- Ticks/sec und Quell-Framerate;
-- Anzahl Kanäle und Keys;
-- Interpolation (Step/Linear/Cubic);
-- Animation Curves und deren Zielkanäle;
-- Root-Motion-Kanal, falls vorhanden;
-- Loop-Hinweis, nur wenn Metadaten ihn belegen.
+- duration in seconds;
+- ticks/sec and source frame rate;
+- number of channels and keys;
+- interpolation (step/linear/cubic);
+- animation curves and their target channels;
+- root motion channel, if present;
+- loop hint only if metadata supports it.
 
-### 12.4 Vorschau
+### 12.4 Preview
 
-- `AnimationMixer` mit Clip-Auswahl.
-- Play/Pause, Scrubbing, Geschwindigkeit, Loop.
-- Timeline mit Zeit und Frame.
-- Bone-Auswahl über `SkeletonHelper`/Raycaster.
-- Morph-Gewichte, sobald unterstützt.
-- Kein separates „Animationsfenster“, das den Character nicht zeigt.
+- `AnimationMixer` with clip selection.
+- Play/pause, scrubbing, speed, loop.
+- Timeline with time and frame.
+- Bone selection via `SkeletonHelper`/raycaster.
+- Morph weights once supported.
+- No separate "animation window" that does not show the character.
 
-### 12.5 Export und Prüfung
+### 12.5 Export and verification
 
-- FBX mit Armatur, Mesh und Action; oder GLB mit Skin und Animation.
-- Nach dem Export: erneut importieren, Bone-Anzahl, Clip-Dauer, Kanalanzahl und Root-Transforms vergleichen.
-- Toleranzen: Zeit ±1 Frame oder ±0.5 %, Transforms ±1e-4 in kanonischen Einheiten; konfigurierbar und im Bericht ausgewiesen.
-- Abweichungen blockieren die Freigabe, wenn sie Bones oder Dauer betreffen; Materialabweichungen können Warnungen sein.
+- FBX with armature, mesh and action; or GLB with skin and animation.
+- After export: re-import and compare bone count, clip duration, channel count and root transforms.
+- Tolerances: time ±1 frame or ±0.5 %, transforms ±1e-4 in canonical units; configurable and reported.
+- Deviations block release if they affect bones or duration; material deviations can be warnings.
 
-### 12.6 Facial, Morphs, Shape Keys
+### 12.6 Facial, morphs, shape keys
 
-Diese Daten werden im Schema vorgesehen, aber erst nach dem Körper-/Skelett-MVP implementiert:
+These data are provided for in the schema but implemented only after the body/skeleton MVP:
 
-- Facial Bones und Facial Curves;
-- Morph-Target-Animationen;
-- Shape-Key-Gewichte;
-- Material-Animationen, falls das Quellformat sie enthält.
+- facial bones and facial curves;
+- morph target animations;
+- shape key weights;
+- material animations if the source format contains them.
 
-Bis dahin gilt: nicht unterstützte Daten werden berichtet, nicht simuliert.
+Until then: unsupported data is reported, not simulated.
 
 ---
 
 ## 13. Conversion Engine
 
-### 13.1 Kanonischer Pfad
+### 13.1 Canonical path
 
 ```text
-Quelle
+Source
   → FormatReader
   → SceneIR
-  → Validatoren
+  → Validators
   → Material Reconstruction
-  → Canonical GLB (Vorschau/Archiv)
-  → UE FBX (optional, armaturbewusst)
-  → unabhängige Verifikation
+  → Canonical GLB (preview/archive)
+  → UE FBX (optional, armature-aware)
+  → independent verification
   → CharacterProject/Converted
 ```
 
-`SceneIR` ist die einzige Wahrheit während der Konvertierung. GLB und FBX sind Ausgabeformate, keine internen Zwischenstände, die ungeprüft weiterverwendet werden.
+`SceneIR` is the single source of truth during conversion. GLB and FBX are output formats, not internal intermediate states that are reused unchecked.
 
-### 13.2 Batch und Zustände
+### 13.2 Batch and states
 
 ```text
 ConversionJob
@@ -1190,58 +1191,58 @@ ConversionJob
                    → Canceled
 ```
 
-- Ein Job pro Datei oder pro Character-Teil.
-- Fortschritt: Datei, Phase, Bytes/Elemente, Prozent.
-- Abbruch: kooperativ; laufende Blender-Prozesse werden mit Prozessbaum beendet.
-- Fehlerisolierung: eine fehlgeschlagene Textur darf nicht die gesamte Character-Konvertierung unsichtbar machen; der Fehler wird dem Teil zugeordnet.
-- Geometrieprüfung: endliche Positionswerte, gültige Indexbereiche, degenerierte Dreiecke, fehlende Normalen/UVs, Bounds, Material-Slot-Indizes und LOD-Konsistenz. Kritische Geometriefehler blockieren die Freigabe.
-- Keine halben Ausgabedateien: in temporäres Verzeichnis schreiben, nach erfolgreicher Prüfung atomar verschieben.
+- One job per file or per character part.
+- Progress: file, phase, bytes/elements, percentage.
+- Cancellation: cooperative; running Blender processes are terminated together with their process tree.
+- Error isolation: one failed texture must not make the entire character conversion invisible; the error is assigned to the part.
+- Geometry validation: finite position values, valid index ranges, degenerate triangles, missing normals/UVs, bounds, material slot indices and LOD consistency. Critical geometry errors block release.
+- No half-written output files: write to a temporary directory, move atomically after successful verification.
 
-### 13.3 Einheiten und Koordinatensysteme
+### 13.3 Units and coordinate systems
 
-Kanonisch:
+Canonical:
 
-- Meter;
-- rechtshändig;
+- meters;
+- right-handed;
 - Y-up;
-- -Z forward (glTF/Three-Konvention).
+- -Z forward (glTF/Three convention).
 
-Quellen:
+Sources:
 
-- FBX: Einheiten aus `FbxUnitReader`; Achsen aus FBX-Metadaten, sonst Warnung.
-- glTF: Meter, Y-up, rechtshändig.
-- OBJ: einheitenlos; Benutzerangabe oder Default 1 Einheit = 1 Meter, mit Warnung.
-- PSK/PSA: Unreal-Einheiten und Z-up; explizite Konvertierung nötig.
+- FBX: units from `FbxUnitReader`; axes from FBX metadata, otherwise warning.
+- glTF: meters, Y-up, right-handed.
+- OBJ: unitless; user specification or default 1 unit = 1 meter, with warning.
+- PSK/PSA: Unreal units and Z-up; explicit conversion required.
 
-Ziel Unreal:
+Unreal target:
 
-- Zentimeter;
-- linkshändig;
+- centimeters;
+- left-handed;
 - Z-up;
 - X forward.
 
-Die Konvertierung umfasst Skalierung, Achsentausch und Handedness-Flip. Sie wird nicht nur über eine globale Skalierung erledigt. Nach der Konvertierung werden Bounds, Bone-Positionen und Root-Transforms gegen erwartete Werte geprüft.
+The conversion includes scaling, axis swapping and handedness flip. It is not done merely by a global scale. After conversion, bounds, bone positions and root transforms are checked against expected values.
 
-### 13.4 Texturen
+### 13.4 Textures
 
-- Original unverändert.
-- Vorschau/UE: PNG, sRGB oder linear je Kanal.
-- DDS: dekodieren, Alpha erhalten, keine unnötige Neukompression.
-- Keine automatische Größenänderung; optionales Downscaling nur als explizite Benutzeroption.
-- Hashes und Dimensionen im Manifest.
+- Original unchanged.
+- Preview/UE: PNG, sRGB or linear per channel.
+- DDS: decode, preserve alpha, no unnecessary recompression.
+- No automatic resizing; optional downscaling only as an explicit user option.
+- Hashes and dimensions in the manifest.
 
-### 13.5 Blender-Integration
+### 13.5 Blender integration
 
-- `--factory-startup`, `--disable-autoexec`, `--python-exit-code 1`, Timeout, Prozessbaum-Kill.
-- Nur produktseigene Skripte aus dem Installationsverzeichnis.
-- Keine Skripte aus dem Importordner.
-- Kein BetterFBX und kein GPL-Addon im Standardpfad.
-- PSK/PSA nur mit einer vom Benutzer separat installierten Blender-Erweiterung und klarer Lizenzanzeige; alternativ eigener Reader.
-- Blender-Ergebnis wird mit Assimp/Three unabhängig geprüft; Logs allein gelten nicht als Beweis.
+- `--factory-startup`, `--disable-autoexec`, `--python-exit-code 1`, timeout, process tree kill.
+- Only product-owned scripts from the installation directory.
+- No scripts from the import folder.
+- No BetterFBX and no GPL add-on in the default path.
+- PSK/PSA only with a Blender extension separately installed by the user and a clear license notice; alternatively a dedicated reader.
+- The Blender result is verified independently with Assimp/Three; logs alone are not proof.
 
-### 13.6 Unreal-Export
+### 13.6 Unreal export
 
-Der Export erzeugt ein **Paket**, keine Änderung an einem geschützten Spiel:
+The export creates a **package**, not a change to a protected game:
 
 ```text
 Export/Unreal/
@@ -1253,65 +1254,65 @@ Export/Unreal/
 └── import_characters.py
 ```
 
-Adapter-Regeln:
+Adapter rules:
 
-- Ziel ist ein vom Benutzer gewähltes, generisches Unreal-Projekt.
-- Keine Fortnite-Pfade, keine Fortnite-Skelette, keine Epic-Templates.
-- Engine-Version wird exakt erkannt; UE 4.23 und UE 5.x sind getrennte Adapter.
-- Skeletal Mesh: `FbxImportUI.import_as_skeletal = True`, `mesh_type_to_import = FBXIT_SKELETAL_MESH`; Ziel-Skeleton nur verwenden, wenn die Bone-Kompatibilität validiert ist, sonst ein neues Skeleton erzeugen.
-- Animation: `FBXIT_ANIMATION`, `import_mesh = False`, Ziel-Skeleton explizit.
-- Materialien: PBR-Manifest und Texturen importieren; Material-Instanzen nur über einen vom Benutzer konfigurierten Master-Material-Pfad. Ohne Master-Material wird kein Shader-Graph erfunden.
-- Nach dem Import: Asset-Pfade, Mesh-/Bone-/Animationszahlen und Dauer aus dem Engine-Log/Asset-Registry des **Zielprojekts** prüfen.
-- UE 4.23 ist derzeit nicht installiert. Bis zur Installation lautet der Status `blocked`, nicht `supported`.
+- The target is a generic Unreal project chosen by the user.
+- No Fortnite paths, no Fortnite skeletons, no Epic templates.
+- Engine version is detected exactly; UE 4.23 and UE 5.x are separate adapters.
+- Skeletal mesh: `FbxImportUI.import_as_skeletal = True`, `mesh_type_to_import = FBXIT_SKELETAL_MESH`; use the target skeleton only if bone compatibility is validated, otherwise create a new skeleton.
+- Animation: `FBXIT_ANIMATION`, `import_mesh = False`, explicit target skeleton.
+- Materials: import the PBR manifest and textures; material instances only via a user-configured master material path. Without a master material, no shader graph is invented.
+- After import: verify asset paths, mesh/bone/animation counts and duration from the engine log/asset registry of the **target project**.
+- UE 4.23 is currently not installed. Until installation, the status is `blocked`, not `supported`.
 
-### 13.7 LOD- und Physik-Übergabe
+### 13.7 LOD and physics handoff
 
 **LODs:**
 
-- `LodInfo` im SceneIR und `lodMeshIds` im CharacterPart sind die einzige Zuordnung.
-- LOD0 ist die Standardvorschau; LOD1..N werden im Preview umschaltbar, aber nicht als zusätzliche Parts gezählt.
-- Die Konvertierung schreibt LODs als getrennte Meshes mit stabilen Namen (`Character_LOD0`, `Character_LOD1`, ...), nicht als stillschweigend zusammengeführte Geometrie.
-- Der UE-Adapter übergibt LODs nur, wenn die Ziel-Engine den Import eindeutig unterstützt; sonst werden sie als separate Meshes plus Manifest exportiert und der Bericht sagt das ausdrücklich.
-- Es werden keine LODs automatisch generiert. Fehlende oder widersprüchliche LODs sind Warnungen bzw. Fehler, keine erfundenen Stufen.
+- `LodInfo` in SceneIR and `lodMeshIds` in CharacterPart are the only assignment.
+- LOD0 is the default preview; LOD1..N can be switched in the preview but are not counted as additional parts.
+- Conversion writes LODs as separate meshes with stable names (`Character_LOD0`, `Character_LOD1`, ...), not as silently merged geometry.
+- The UE adapter passes LODs only if the target engine clearly supports the import; otherwise they are exported as separate meshes plus manifest and the report states this explicitly.
+- No LODs are generated automatically. Missing or conflicting LODs are warnings or errors, not invented levels.
 
-**Physik:**
+**Physics:**
 
-- Physikdaten aus JSON/XML werden als `PhysicsMetadata` gelesen und klassifiziert: `body`, `collider`, `joint`, `cloth` oder `metadata-only`.
-- Bekannte Felder werden erhalten; unbekannte Felder bleiben in `Data`/`extras`. Es gibt in Phase 4.1–4.4 **keine Simulation** und keine Behauptung, ein Physik-Asset sei erzeugt worden.
-- Der UE-Export schreibt `Physics/physics.json` und optionale Referenzen auf Bones/Meshes. Eine spätere Physik-Asset-Erzeugung ist ein eigener, enginegebundener Schritt.
-- Fehlende Ziel-Bones oder nicht unterstützte Physiktypen werden als Warnung gemeldet; die Daten werden nicht verworfen.
+- Physics data from JSON/XML is read as `PhysicsMetadata` and classified: `body`, `collider`, `joint`, `cloth` or `metadata-only`.
+- Known fields are preserved; unknown fields remain in `Data`/`extras`. In Phase 4.1–4.4 there is **no simulation** and no claim that a physics asset has been created.
+- The UE export writes `Physics/physics.json` and optional references to bones/meshes. Later physics asset creation is a separate, engine-bound step.
+- Missing target bones or unsupported physics types are reported as a warning; the data is not discarded.
 
 ---
 
 ## 14. Character Preview
 
-### 14.1 Wiederverwendung
+### 14.1 Reuse
 
-Der bestehende Viewport bleibt für statische Assets unverändert. Für Characters wird ein separater, additiver Character-Viewer im selben WebView2-/Three.js-Stack erstellt:
+The existing viewport remains unchanged for static assets. For characters, a separate, additive character viewer is created in the same WebView2/Three.js stack:
 
-- gleiche Three.js-Version und Vendor-Dateien;
-- gleiche WebView2-Staging- und CSP-Architektur;
-- gleiche Grundbeleuchtung und OrbitControls;
-- neue Datei `character_viewport.js` und ein eigenes HTML-Dokument, damit Phase 3 nicht verändert wird.
+- same Three.js version and vendor files;
+- same WebView2 staging and CSP architecture;
+- same basic lighting and OrbitControls;
+- new file `character_viewport.js` and a separate HTML document so Phase 3 is not changed.
 
-### 14.2 Funktionen
+### 14.2 Features
 
-- vollständige Character-Assemblierung mit allen Parts;
-- Materialien und Texturen;
-- Kamera-Rotation, Zoom, Pan;
-- Wireframe pro Mesh oder global;
-- Bounding Boxes pro Part;
-- Skeleton-Visualisierung mit `SkeletonHelper`;
-- Bone-Auswahl per Raycast und Liste;
-- LOD-Umschaltung;
-- AnimationMixer, Play/Pause, Scrubbing, Geschwindigkeit, Loop;
-- Timeline mit Zeit und Frame;
-- Material-Override und Kanalanzeige;
-- Statistik: Vertices, Triangles, Bones, Materialien, Texturen, Animationsdauer.
+- full character assembly with all parts;
+- materials and textures;
+- camera rotation, zoom, pan;
+- wireframe per mesh or globally;
+- bounding boxes per part;
+- skeleton visualization with `SkeletonHelper`;
+- bone selection via raycast and list;
+- LOD switching;
+- AnimationMixer, play/pause, scrubbing, speed, loop;
+- timeline with time and frame;
+- material override and channel display;
+- statistics: vertices, triangles, bones, materials, textures, animation duration.
 
-### 14.3 Nachrichtenprotokoll
+### 14.3 Message protocol
 
-Beispielhafte WebView-Nachrichten:
+Example WebView messages:
 
 ```json
 { "type": "loadCharacter", "characterUrl": "file:///.../Preview/character.glb", "manifestUrl": "file:///.../Character.json" }
@@ -1322,24 +1323,24 @@ Beispielhafte WebView-Nachrichten:
 { "type": "setMaterialChannel", "materialId": "mat:...", "channel": "Roughness", "textureId": "tex:..." }
 ```
 
-Nur lokale `file://`-/Blob-URLs; keine Netzwerkquellen. Keine Ausführung von Asset-Inhalten.
+Only local `file://`/blob URLs; no network sources. No execution of asset content.
 
-### 14.4 Performance-Ziele
+### 14.4 Performance targets
 
-Diese Werte sind Abnahmekriterien, keine bereits gemessenen Ergebnisse:
+These values are acceptance criteria, not already measured results:
 
-- 20 Parts, 150k Triangles, 4k-Texturen: Initialanzeige < 3 s auf einem typischen Desktop mit integrierter GPU;
-- Animationswiedergabe flüssig bei 60 fps, gemessen mit der Three.js-Renderloop;
-- Speicherverbrauch nach dem Schließen eines Characters wieder auf Ausgangsniveau;
-- große Texturen werden für die Vorschau optional reduziert, nie im Original überschrieben.
+- 20 parts, 150k triangles, 4k textures: initial display < 3 s on a typical desktop with integrated GPU;
+- animation playback smooth at 60 fps, measured with the Three.js render loop;
+- memory usage returns to baseline after closing a character;
+- large textures are optionally reduced for preview, never overwritten in the original.
 
-Die Werte werden in Phase 4.7 auf realer Hardware gemessen; ohne Messung werden sie nicht als erreicht gemeldet.
+The values are measured on real hardware in Phase 4.7; without measurement they are not reported as achieved.
 
 ---
 
 ## 15. CharacterProject
 
-### 15.1 Struktur
+### 15.1 Structure
 
 ```text
 CharacterProject/
@@ -1359,21 +1360,21 @@ CharacterProject/
 │   ├── Textures/
 │   ├── Materials/
 │   ├── Animations/
-│   └── Physics/          # Manifeste, keine simulierte Physik
+│   └── Physics/          # manifests, no simulated physics
 ├── Preview/
 ├── Reports/
 └── Dependencies/
 ```
 
-`Source/Unknown/` ist eine Ergänzung zum vorgegebenen Beispiel. Sie ist nötig, damit unbekannte Dateien nicht verworfen werden.
+`Source/Unknown/` is an addition to the given example. It is necessary so that unknown files are not discarded.
 
-### 15.2 Quellen unverändert
+### 15.2 Sources unchanged
 
-- Beim Import wird eine **Kopie** in `Source/` angelegt; die Originaldatei bleibt unangetastet.
-- Jede Kopie erhält ihren SHA-256 und einen Verweis auf den ursprünglichen Pfad in `Character.json`.
-- Jeder Asset-Eintrag trägt zusätzlich `license`, `provenance` (`user-supplied`, `licensed`, `unknown`) und bei eingebetteten Assets `embeddedFrom`. Die projektweite Lizenz ist nur ein Default; gemischte Exporte bleiben pro Asset nachvollziehbar.
-- Kopien werden nicht bearbeitet. Benutzerkorrekturen liegen in `Materials/overrides.json` und in `Character.json`.
-- Optional kann für sehr große Exporte ein „reference mode“ angeboten werden, der nur Pfade und Hashes speichert. Dann ist das Projekt nicht ohne die Originale portabel; der Modus wird im Manifest ausgewiesen.
+- On import, a **copy** is created in `Source/`; the original file remains untouched.
+- Each copy gets its SHA-256 and a reference to the original path in `Character.json`.
+- Each asset entry also carries `license`, `provenance` (`user-supplied`, `licensed`, `unknown`) and, for embedded assets, `embeddedFrom`. The project-wide license is only a default; mixed exports remain traceable per asset.
+- Copies are not edited. User corrections live in `Materials/overrides.json` and in `Character.json`.
+- Optionally, a "reference mode" can be offered for very large exports that stores only paths and hashes. In that case the project is not portable without the originals; the mode is stated in the manifest.
 
 ### 15.3 Manifest
 
@@ -1435,24 +1436,24 @@ CharacterProject/
 }
 ```
 
-Die Zahlen im echten Manifest stammen aus dem Scan, nicht aus einer Vorlage. `boneCount: 0` und `confidence: 0.0` sind hier reine Schema-Platzhalter; im echten Manifest stehen berechnete Werte oder `null` mit Status. Das Beispiel zeigt nur die Struktur.
+The numbers in a real manifest come from the scan, not from a template. `boneCount: 0` and `confidence: 0.0` here are purely schema placeholders; in a real manifest they contain computed values or `null` with a status. The example shows only the structure.
 
-### 15.4 Atomare Erzeugung
+### 15.4 Atomic creation
 
-1. Temporäres Projektverzeichnis neben dem Ziel anlegen.
-2. Quellen kopieren und hashen.
-3. Konvertate, Vorschau und Berichte schreiben.
-4. Validieren und Manifest schreiben.
-5. Verzeichnis atomar umbenennen.
-6. Bei Abbruch/Fehler temporäres Verzeichnis entfernen oder als `*.partial` klar markieren.
+1. Create a temporary project directory next to the target.
+2. Copy and hash sources.
+3. Write converted files, preview and reports.
+4. Validate and write the manifest.
+5. Rename the directory atomically.
+6. On cancellation/error, remove the temporary directory or clearly mark it as `*.partial`.
 
-Ein vorhandenes Projekt wird nicht überschrieben. Neue Versionen erhalten eine neue ID oder einen expliziten Revisionsordner.
+An existing project is not overwritten. New versions get a new ID or an explicit revision folder.
 
 ---
 
 ## 16. Import Report
 
-Der Bericht wird aus echten Zählerwerten erzeugt:
+The report is generated from real counter values:
 
 ```text
 files.discovered     = inventory.files.Count
@@ -1460,7 +1461,7 @@ files.supported      = inventory.files.Count(f => f.Class != Unknown && f.Class 
 files.unknown        = inventory.files.Count(f => f.Class == Unknown)
 files.blocked        = inventory.files.Count(f => f.Class == Blocked)
 
-assets.logical       = nodes.Count                 // Dateien + eingebettete Sub-Assets
+assets.logical       = nodes.Count                 // files + embedded sub-assets
 meshes.files         = inventory.files.Count(f => f.Class == Mesh)
 meshes.found         = nodes.Count(n => n.Class == Mesh)
 meshes.embedded      = nodes.Count(n => n.Class == Mesh && n.IsEmbedded)
@@ -1480,17 +1481,17 @@ conversion.warnings    = warnings.Count
 conversion.failed      = jobs.Count(j => j.State == Failed)
 ```
 
-Datei-Zähler und logische Asset-Zähler werden getrennt ausgewiesen. LODs zählen nicht als zusätzliche Character-Parts. Der Bericht enthält zusätzlich:
+File counters and logical asset counters are reported separately. LODs do not count as additional character parts. The report additionally contains:
 
-- jeden unbekannten/blockierten Pfad mit Grund;
-- jede mehrdeutige Beziehung mit Alternativen;
-- fehlende Abhängigkeiten;
-- Skeleton-Fingerprint und Kompatibilitätsstufe;
-- Konvertierungsdauer pro Job;
-- Verifikationsergebnis mit Toleranzen;
-- Quell-/Ziel-Hashes.
+- every unknown/blocked path with reason;
+- every ambiguous relationship with alternatives;
+- missing dependencies;
+- skeleton fingerprint and compatibility level;
+- conversion duration per job;
+- verification result with tolerances;
+- source/target hashes.
 
-Beispielhafte Darstellung (Werte werden zur Laufzeit eingesetzt, nicht hartkodiert):
+Example display (values are inserted at runtime, not hardcoded):
 
 ```text
 ASSET IMPORT REPORT
@@ -1522,348 +1523,349 @@ Conversion:
 - Failed: {failed}
 ```
 
-Der Bericht ist JSON (maschinenlesbar) und Markdown/HTML (menschenlesbar) verfügbar. Der UI-Bericht darf keine Zahlen anzeigen, die nicht aus demselben Report-Objekt stammen.
+The report is available as JSON (machine-readable) and Markdown/HTML (human-readable). The UI report must not show any numbers that do not come from the same report object.
 
 ---
 
-## 17. Integration in OFMT
+## 17. Integration into OFMT
 
-### 17.1 UI-Einstieg
+### 17.1 UI entry point
 
-Der Asset Browser bleibt der Ausgangspunkt. Additiv, in einer späteren Phase:
+The asset browser remains the starting point. Additively, in a later phase:
 
-- Aktion „Character aus Ordner erstellen“;
-- Drag-and-drop eines Ordners auf die Character-Aktion;
-- Scan-Fortschritt und Abbruch;
-- Review-Ansicht für mehrdeutige Teile und Materialien;
-- Character-Workspace mit Parts, Materialien, Animationen und Preview;
-- „Projekt öffnen“ und „Unreal exportieren“;
-- **Inventar-/Nicht-unterstützt-Ansicht:** alle gefundenen Dateien mit Filter (unterstützt, unbekannt, blockiert), Größe, SHA-256, Grund, Kopierstatus und Export des Berichts. Diese Ansicht öffnet keine Asset-Inhalte und führt keine Skripte aus.
+- action "Create character from folder";
+- drag-and-drop a folder onto the character action;
+- scan progress and cancellation;
+- review view for ambiguous parts and materials;
+- character workspace with parts, materials, animations and preview;
+- "Open project" and "Export to Unreal";
+- **inventory/unsupported view:** all discovered files with filter (supported, unknown, blocked), size, SHA-256, reason, copy status and report export. This view does not open asset contents and does not run scripts.
 
-Phase 3 wird in diesem Entwurf nicht geändert. Die neue Oberfläche kommt in einer eigenen Seite/Route, damit bestehende Browser-, Projekt- und Preview-Funktionen unverändert bleiben.
+Phase 3 is not changed in this draft. The new interface comes on its own page/route so that existing browser, project and preview functionality remains unchanged.
 
-### 17.2 Datenhaltung
+### 17.2 Data storage
 
-- **Projektdateien sind die Wahrheit:** `Character.json`, Graph, Berichte, Konvertate.
-- **SQLite ist ein Index/Cache:** `characters.db` mit Tabellen für Scan-Sessions, Character-Kandidaten, Assets und Relationen. Die Datenbank ist wegwerfbar und wird beim Öffnen/Start aus den Projektdateien neu aufgebaut.
-- Es gibt **keine Zwei-Wege-Synchronisation** zwischen `characters.db` und dem Phase-3-`AssetCatalog`. Der Schlüssel ist `(sha256, size)`; der Phase-3-Katalog bleibt unverändert. Thumbnails werden über den vorhandenen `ThumbnailStore` wiederverwendet.
-- Keine Migration der Phase-3-`assets`-Tabelle. Bei Konflikten gewinnen die Projektdateien.
-- `ThumbnailStore` wird für Character-, Material- und Teil-Thumbnails wiederverwendet; der Hash ist der Schlüssel.
+- **Project files are the truth:** `Character.json`, graph, reports, converted files.
+- **SQLite is an index/cache:** `characters.db` with tables for scan sessions, character candidates, assets and relations. The database is disposable and is rebuilt from project files on open/start.
+- There is **no two-way synchronization** between `characters.db` and the Phase 3 `AssetCatalog`. The key is `(sha256, size)`; the Phase 3 catalog remains unchanged. Thumbnails are reused through the existing `ThumbnailStore`.
+- No migration of the Phase 3 `assets` table. In conflicts, project files win.
+- `ThumbnailStore` is reused for character, material and part thumbnails; the hash is the key.
 
-### 17.3 Prozesse und Threads
+### 17.3 Processes and threads
 
-- Scanner und Parser asynchron, mit `CancellationToken`.
-- CPU-intensive Assimp-/Bildarbeit in `Task.Run`, aber begrenzte Parallelität.
-- Blender/UE als externe Prozesse mit Timeout und Prozessbaum-Kill.
-- UI-Updates über den bestehenden Dispatcher/Progress-Mechanismus.
-- Keine UI-Blockade bei großen Ordnern.
+- Scanner and parser asynchronous, with `CancellationToken`.
+- CPU-intensive Assimp/image work in `Task.Run`, but with limited parallelism.
+- Blender/UE as external processes with timeout and process tree kill.
+- UI updates via the existing dispatcher/progress mechanism.
+- No UI blocking on large folders.
 
-### 17.4 Fehlerbehandlung
+### 17.4 Error handling
 
-Ein Fehler pro Datei wird zu einem `ConversionIssue` mit:
+One error per file becomes a `ConversionIssue` with:
 
-- Code (`format.parse`, `skeleton.incompatible`, `texture.missing`, ...);
-- Schweregrad;
-- Datei/Asset-ID;
-- technischer Details-Text;
-- benutzerlesbarer Empfehlung.
+- code (`format.parse`, `skeleton.incompatible`, `texture.missing`, ...);
+- severity;
+- file/asset ID;
+- technical detail text;
+- user-readable recommendation.
 
-Die Pipeline bricht nur bei strukturellen Fehlern ab (z. B. Projekt nicht schreibbar). Einzelne defekte Dateien führen zu Warnungen/Fehlern im Bericht, nicht zu einem stillen Gesamtausfall.
+The pipeline aborts only on structural errors (e.g. project not writable). Individual defective files lead to warnings/errors in the report, not to a silent overall failure.
 
 ---
 
-## 18. Realistischer Implementierungsplan
+## 18. Realistic implementation plan
 
-Die Schätzungen gelten für eine erfahrene Entwicklerin/einen erfahrenen Entwickler mit Zugriff auf die vorhandene Codebasis. Sie sind Planungsgrößen, keine Zusagen.
+The estimates apply to an experienced developer with access to the existing codebase. They are planning figures, not commitments.
 
-### Phase 4.1 – Fundament, Scanner, Graph (2–3 Wochen)
+### Phase 4.1 – Foundation, scanner, graph (2–3 weeks)
 
-**Lieferung:**
+**Deliverables:**
 
-- `Ofmt.Characters` mit Domänenmodell;
-- rekursiver Scanner inklusive unbekannter/blockierter Dateien;
-- Magic-Erkennung, Hashes, Duplikate;
-- JSON/XML-Metadaten;
-- Dependency Graph und Graph-Validierung;
-- Import-Report;
-- Tests mit synthetischen Ordnern und Fehlerfällen.
+- `Ofmt.Characters` with domain model;
+- recursive scanner including unknown/blocked files;
+- magic detection, hashes, duplicates;
+- JSON/XML metadata;
+- dependency graph and graph validation;
+- import report;
+- tests with synthetic folders and error cases.
 
-**Exit-Kriterien:**
+**Exit criteria:**
 
-- Ein Ordner mit 100 gemischten Dateien wird vollständig inventarisiert; keine Datei fehlt im Report.
-- Unbekannte Dateien werden kopiert/registriert, nicht verworfen.
-- Abbruch hinterlässt kein `ProjectReady`.
-- Keine Änderung an Phase-3-Dateien.
+- A folder with 100 mixed files is fully inventoried; no file is missing from the report.
+- Unknown files are copied/registered, not discarded.
+- Cancellation leaves no `ProjectReady`.
+- No changes to Phase 3 files.
 
-### Phase 4.2 – FBX/glTF-Skeletal und Materialien (5–6 Wochen; erster Slice 1–2 Wochen)
+### Phase 4.2 – FBX/glTF skeletal and materials (5–6 weeks; first slice 1–2 weeks)
 
-**Erster Slice:** ein synthetisches, skinned FBX mit zwei Bones und einer Animation importieren, validieren, im Character-Viewer anzeigen und als Source-only-Projekt speichern. Erst danach GLB/OBJ, Materialien und Assembly verbreitern.
+**First slice:** import a synthetic skinned FBX with two bones and one animation, validate it, display it in the character viewer and save it as a source-only project. Only then broaden to GLB/OBJ, materials and assembly.
 
-**Lieferung:**
+**Deliverables:**
 
-- `AssimpSceneReader` ohne `PreTransformVertices`;
-- SceneIR, Bones, Gewichte, Bind Pose, Material-Slots;
-- Skeleton-Fingerprint und Validator;
-- FBX/GLB/OBJ-Import;
-- PBR-Materialrekonstruktion;
-- Character-Detection und einfache Assembly;
-- CharacterProject mit `Source` und `Reports`; `Converted/` bleibt leer, `Preview/` enthält nur den Quellverweis;
-- Character-Viewer mit statischer und skinned Vorschau aus der Quelle (read-only).
+- `AssimpSceneReader` without `PreTransformVertices`;
+- SceneIR, bones, weights, bind pose, material slots;
+- skeleton fingerprint and validator;
+- FBX/GLB/OBJ import;
+- PBR material reconstruction;
+- character detection and simple assembly;
+- CharacterProject with `Source` and `Reports`; `Converted/` stays empty, `Preview/` contains only the source reference;
+- character viewer with static and skinned preview from the source (read-only).
 
-**Exit-Kriterien:**
+**Exit criteria:**
 
-- Synthetisches FBX/GLB mit Bones und Animation wird korrekt erkannt.
-- `PreTransformVertices` wird im Character-Pfad nicht verwendet.
-- Ein inkompatibles Skelett blockiert den Merge.
-- Ein vollständiges Projekt lässt sich schließen und wieder öffnen.
+- Synthetic FBX/GLB with bones and animation is detected correctly.
+- `PreTransformVertices` is not used in the character path.
+- An incompatible skeleton blocks the merge.
+- A complete project can be closed and reopened.
 
-### Phase 4.3 – Animationen, LODs, Review (3–4 Wochen)
+### Phase 4.3 – Animations, LODs, review (3–4 weeks)
 
-**Lieferung:**
+**Deliverables:**
 
-- Animationsimport und -validierung;
-- AnimationMixer, Timeline, Scrubbing, Bone-Auswahl;
-- LOD-Gruppierung;
-- mehrere Character-Kandidaten;
-- Review-UI für mehrdeutige Teile/Materialien;
-- Overrides und erneutes Assembly.
+- animation import and validation;
+- AnimationMixer, timeline, scrubbing, bone selection;
+- LOD grouping;
+- multiple character candidates;
+- review UI for ambiguous parts/materials;
+- overrides and reassembly.
 
-**Exit-Kriterien:**
+**Exit criteria:**
 
-- Animation wird nur bei kompatiblem Skelett zugeordnet.
-- LODs erscheinen nicht als zusätzliche Parts.
-- Mehrdeutige Fälle werden sichtbar, nicht geraten.
-- Benutzerkorrektur überlebt ein erneutes Öffnen.
+- Animation is assigned only with a compatible skeleton.
+- LODs do not appear as additional parts.
+- Ambiguous cases become visible, not guessed.
+- User correction survives reopening.
 
-### Phase 4.4 – Conversion Engine und Verifikation (2–3 Wochen)
+### Phase 4.4 – Conversion Engine and verification (2–3 weeks)
 
-**Lieferung:**
+**Deliverables:**
 
-- Batch-Jobs, Fortschritt, Abbruch, Fehlerberichte;
-- füllt `Converted/` und `Preview/preview.glb`; Phase 4.2 bleibt bis dahin Source-only;
-- GLB-Kanonisierung;
+- batch jobs, progress, cancellation, error reports;
+- fills `Converted/` and `Preview/preview.glb`; Phase 4.2 remains source-only until then;
+- GLB canonicalization;
 - DDS → PNG;
-- Einheiten-/Achsenkonvertierung;
-- armaturbewusster Blender-FBX-Export;
-- unabhängige Re-Import-Prüfung;
-- Konvertierungsbericht.
+- unit/axis conversion;
+- armature-aware Blender FBX export;
+- independent re-import check;
+- conversion report.
 
-**Exit-Kriterien:**
+**Exit criteria:**
 
-- Jede Konvertierung wird re-importiert und geprüft.
-- Material-/Bone-/Animationsabweichungen werden erkannt.
-- Abbruch erzeugt keine halben Dateien.
-- DDS-Original bleibt erhalten.
+- Every conversion is re-imported and checked.
+- Material/bone/animation deviations are detected.
+- Cancellation creates no half-written files.
+- DDS original is preserved.
 
-### Phase 4.5 – PSK/PSA, gated (2–4 Wochen)
+### Phase 4.5 – PSK/PSA, gated (2–4 weeks)
 
-**Vorbedingungen:**
+**Preconditions:**
 
-- lizenzierte, synthetische oder vom Benutzer bereitgestellte PSK/PSA-Fixtures;
-- Entscheidung: eigener Reader oder externer GPL-Blender-Addon;
-- Formatvarianten dokumentiert;
-- keine GPL-Codeübernahme ohne Lizenzentscheidung.
+- licensed, synthetic or user-provided PSK/PSA fixtures;
+- decision: dedicated reader or external GPL Blender add-on;
+- format variants documented;
+- no GPL code adoption without a license decision.
 
-**Lieferung:**
+**Deliverables:**
 
-- PSK-Parser oder externer Importpfad;
-- PSA-Parser oder externer Importpfad;
-- Skeleton-/Animationsvalidierung;
-- Tests für Chunk-Grenzen, fehlerhafte Counts und fehlende Bones.
+- PSK parser or external import path;
+- PSA parser or external import path;
+- skeleton/animation validation;
+- tests for chunk boundaries, invalid counts and missing bones.
 
-**Exit-Kriterien:**
+**Exit criteria:**
 
-- Ein gültiges PSK/PSA-Paar wird korrekt erkannt.
-- Beschädigte/abweichende Dateien führen zu klaren Fehlern, nicht zu Abstürzen.
-- Ohne Fixture und Lizenzentscheidung bleibt das Feature deaktiviert.
+- A valid PSK/PSA pair is detected correctly.
+- Corrupt/deviating files lead to clear errors, not crashes.
+- Without a fixture and license decision, the feature stays disabled.
 
-### Phase 4.6 – Unreal-Export (2–3 Wochen, plus Engine-Verfügbarkeit)
+### Phase 4.6 – Unreal export (2–3 weeks, plus engine availability)
 
-**Vorbedingungen:**
+**Preconditions:**
 
-- installierte Ziel-Engine;
-- ein leeres, generisches Testprojekt;
-- bestätigte Engine-Version und Python-API;
-- kein Fortnite-Bezug.
+- installed target engine;
+- an empty, generic test project;
+- confirmed engine version and Python API;
+- no Fortnite relation.
 
-**Lieferung:**
+**Deliverables:**
 
-- FBX-/Textur-/Manifest-Paket;
-- Import-Skript;
-- Skeleton-/Animationsimport;
-- optionale Material-Instanzen über Master-Material;
-- Engine-seitige Verifikation.
+- FBX/texture/manifest package;
+- import script;
+- skeleton/animation import;
+- optional material instances via master material;
+- engine-side verification.
 
-**Exit-Kriterien:**
+**Exit criteria:**
 
-- Skeletal Mesh, Skeleton und mindestens eine Animation erscheinen im Testprojekt.
-- Bone-Anzahl, Material-Slots und Animationsdauer stimmen mit dem Manifest überein.
-- Ohne Engine lautet der Status weiterhin `blocked`.
+- Skeletal mesh, skeleton and at least one animation appear in the test project.
+- Bone count, material slots and animation duration match the manifest.
+- Without an engine, the status remains `blocked`.
 
-### Phase 4.7 – Härtung, Performance, Dokumentation (2–3 Wochen)
+### Phase 4.7 – Hardening, performance, documentation (2–3 weeks)
 
-- große Ordner und lange Pfade;
-- Speicher-/GPU-Messungen;
-- Abbruch-/Wiederaufnahmefälle;
-- Fehlertexte und Diagnoseberichte;
-- Bedienungsdokumentation und Beispielprojekte mit lizenzierten/synthetischen Assets;
-- Regressionstests für Phase 3.
+- large folders and long paths;
+- memory/GPU measurements;
+- cancellation/resume cases;
+- error texts and diagnostic reports;
+- user documentation and example projects with licensed/synthetic assets;
+- regression tests for Phase 3.
 
-**Gesamt:** etwa 18–26 Personenwochen bis einschließlich UE-Export, abhängig von PSK/PSA und Engine-Verfügbarkeit. Phase 4.5 und 4.6 sind ausdrücklich gated.
+**Total:** about 18–26 person-weeks up to and including UE export, depending on PSK/PSA and engine availability. Phases 4.5 and 4.6 are explicitly gated.
 
 ---
 
-## 19. Teststrategie
+## 19. Test strategy
 
 ### 19.1 Fixtures
 
-Alle Testassets werden synthetisch erzeugt oder sind ausdrücklich lizenziert. Keine Fortnite-Dateien.
+All test assets are generated synthetically or are explicitly licensed. No Fortnite files.
 
-- Würfel + zwei Bones + Gewichte + eine Animation als FBX;
-- dasselbe als GLB;
+- cube + two bones + weights + one animation as FBX;
+- the same as GLB;
 - OBJ + MTL + PNG;
-- DDS-Default-Fixture sowie separate BC1/BC3/BC5/BC7-Fixtures; jede Variante wird erst nach erfolgreichem Test freigegeben;
-- JSON-/XML-Metadaten mit fehlenden Referenzen;
-- PSK/PSA-Fixtures aus einem eigenen Writer, erst nach Formatfreigabe;
-- absichtlich beschädigte Dateien: abgeschnittene Header, falsche Counts, Zyklus im Skelett, NaN-Gewichte, fehlende Textur.
+- DDS default fixture plus separate BC1/BC3/BC5/BC7 fixtures; each variant is enabled only after a successful test;
+- JSON/XML metadata with missing references;
+- PSK/PSA fixtures from a dedicated writer, only after format approval;
+- intentionally corrupt files: truncated headers, invalid counts, cycle in the skeleton, NaN weights, missing texture.
 
-### 19.2 Testebenen
+### 19.2 Test levels
 
-| Ebene | Prüft |
+| Level | Checks |
 |---|---|
-| Unit | Parser, Magic, Graph, Konfidenzformel, Fingerprint, Validator |
-| Integration | Ordner → Scan → Assembly → Projekt; echte Dateien im Temp-Verzeichnis |
-| Roundtrip | Import → GLB/FBX → Re-Import; Vertices, Bones, Materialien, Dauer |
-| Negativ | inkompatible Skelette, fehlende Abhängigkeiten, beschädigte Dateien, Abbruch |
-| UI | Ordnerauswahl, Scan-Fortschritt, Review, Preview, Material-Override, Reopen |
-| Performance | 1k/10k Dateien, 150k Triangles, 4k-Texturen, Speicher, Abbruch |
+| Unit | parser, magic, graph, confidence formula, fingerprint, validator |
+| Integration | folder → scan → assembly → project; real files in a temp directory |
+| Roundtrip | import → GLB/FBX → re-import; vertices, bones, materials, duration |
+| Negative | incompatible skeletons, missing dependencies, corrupt files, cancellation |
+| UI | folder selection, scan progress, review, preview, material override, reopen |
+| Performance | 1k/10k files, 150k triangles, 4k textures, memory, cancellation |
 
-### 19.3 Konkrete Regressionstests
+### 19.3 Concrete regression tests
 
-- `PreTransformVertices` darf im Character-Import nicht vorkommen; ein Test prüft die Importoptionen.
-- Skeleton-Kompatibilität: exakt, named mapping, topology-only, inkompatibel.
-- LOD0–LOD3 ergeben einen Part, nicht vier.
-- Zwei Body-Kandidaten ergeben einen Review-Fall, keinen stillen Merge.
-- Fehlende Textur ist eine Warnung; fehlendes Skelett bei skinned Mesh ein Fehler.
-- Namensalleinige Beziehung erreicht höchstens 0.65.
-- GLB-Roundtrip mit Materialduplikat muss als Abweichung erkannt werden.
-- Projekt-Reopen nach App-Neustart erhält IDs, Overrides und Animationen.
-- Phase-3-Tests bleiben 54/54 grün; Phase-3-Dateien bleiben unverändert.
+- `PreTransformVertices` must not appear in character import; a test checks the import options.
+- Skeleton compatibility: exact, named mapping, topology-only, incompatible.
+- LOD0–LOD3 produce one part, not four.
+- Two body candidates produce a review case, not a silent merge.
+- A missing texture is a warning; a missing skeleton on a skinned mesh is an error.
+- A name-only relationship reaches at most 0.65.
+- A GLB roundtrip with a material duplicate must be detected as a deviation.
+- Project reopen after app restart preserves IDs, overrides and animations.
+- Phase 3 tests remain 54/54 green; Phase 3 files remain unchanged.
 
-### 19.4 Akzeptanzkriterien für den ersten echten Durchstich
+### 19.4 Acceptance criteria for the first real end-to-end pass
 
-Ein vom Benutzer bereitgestellter, zulässiger Ordner mit:
+A permitted folder provided by the user containing:
 
-- einem skinned FBX- oder GLB-Character,
-- mindestens zwei Materialien,
-- PNG/TGA-Texturen,
-- mindestens einer Animation,
+- a skinned FBX or GLB character,
+- at least two materials,
+- PNG/TGA textures,
+- at least one animation,
 
-muss:
+must:
 
-1. vollständig gescannt werden;
-2. als ein Character-Kandidat erkannt werden;
-3. Skelett und Animation validieren;
-4. Materialien und Texturen zuordnen;
-5. als CharacterProject gespeichert werden;
-6. im Character-Viewer mit Animation dargestellt werden;
-7. nach Schließen/Wiederöffnen unverändert nutzbar sein;
-8. einen Report mit echten Zahlen erzeugen;
-9. als GLB und optional FBX konvertiert und unabhängig geprüft werden.
+1. be fully scanned;
+2. be detected as one character candidate;
+3. validate skeleton and animation;
+4. assign materials and textures;
+5. be saved as a CharacterProject;
+6. be displayed with animation in the character viewer;
+7. remain usable unchanged after closing/reopening;
+8. generate a report with real numbers;
+9. be converted to GLB and optionally FBX and independently verified.
 
-Zusätzlich muss ein Ordner mit unbekannten und blockierten Dateien diese vollständig im Report führen, ohne sie zu verarbeiten.
+Additionally, a folder with unknown and blocked files must list all of them in the report without processing them.
 
 ---
 
-## 20. Risiken und Gegenmaßnahmen
+## 20. Risks and countermeasures
 
-| Risiko | Wirkung | Gegenmaßnahme |
+| Risk | Impact | Countermeasure |
 |---|---|---|
-| Assimp-Skinning weicht zwischen Formaten ab | falsche Gewichte/Bones | unabhängige Roundtrip-Prüfung, Fixtures pro Format |
-| FBX-Versionen/Achsen/Einheiten | falsche Größe oder Orientierung | Metadaten lesen, Bounds prüfen, Toleranzen dokumentieren |
-| Materialverluste beim GLB-Export | falsche Vorschau | Materialzähler und Kanalreferenzen prüfen; ggf. SharpGLTF-Writer |
-| PSK/PSA-Formatvarianten | Parserfehler | eigener defensiver Reader, Chunk-Grenzen, Fixtures; externe Option nur mit Lizenzklärung |
-| GPL-Addon | Lizenzrisiko | nicht bündeln; externe Installation; eigene Parser-Alternative |
-| Blender-/UE-Version | API-Bruch | versionsgebundene Adapter, echte Engine-Tests, klarer `blocked`-Status |
-| Namensheuristiken | falsche Zuordnung | Evidenz, Konfidenz, Review; Namensallein nie bestätigt |
-| Große Texturen/Projekte | Speicher/Zeit | Limits, Vorschau-Downscale, Batch, Abbruch, Messungen |
-| Beschädigte/untrusted Dateien | Crash/Path-Traversal | Größenlimits, Magic, sichere Pfade, keine Skripte, Prozessisolierung |
-| Quellverlust | Datenverlust | Kopie in `Source/`, Hashes, atomare Projekterzeugung, Original nie ändern |
-| UE nicht installiert | keine Engine-Behauptung | Status `blocked`; Export erst nach echtem Importtest freigeben |
+| Assimp skinning differs between formats | wrong weights/bones | independent roundtrip check, fixtures per format |
+| FBX versions/axes/units | wrong size or orientation | read metadata, check bounds, document tolerances |
+| Material loss during GLB export | wrong preview | check material counts and channel references; SharpGLTF writer if needed |
+| PSK/PSA format variants | parser errors | dedicated defensive reader, chunk boundaries, fixtures; external option only with license clarification |
+| GPL add-on | license risk | do not bundle; external installation; dedicated parser alternative |
+| Blender/UE version | API break | version-bound adapters, real engine tests, clear `blocked` status |
+| Name heuristics | wrong assignment | evidence, confidence, review; name-only never confirmed |
+| Large textures/projects | memory/time | limits, preview downscale, batch, cancellation, measurements |
+| Corrupt/untrusted files | crash/path traversal | size limits, magic, safe paths, no scripts, process isolation |
+| Source loss | data loss | copy in `Source/`, hashes, atomic project creation, never modify originals |
+| UE not installed | no engine claim | status `blocked`; release export only after a real import test |
 
 ---
 
-## 21. Offene Entscheidungen
+## 21. Open decisions
 
-Diese Punkte sind bewusst nicht in diesem Entwurf entschieden:
+These points are deliberately not decided in this draft:
 
-1. **PSK/PSA:** eigener Reader oder externer GPL-Blender-Addon? Entscheidung erst nach Fixtures und Lizenzprüfung.
-2. **Kanonischer Writer:** Assimp-GLB zuerst; SharpGLTF nur bei nachgewiesenen Material-/Skin-Problemen.
-3. **UE-Zielversion:** UE 4.23 (vorhandener Probe-Pfad) oder eine aktuelle UE-5-Version? Entscheidung mit installierter Engine und Testprojekt.
-4. **Source-Modus:** Standardkopie oder Referenzmodus für sehr große Exporte? Standard ist Kopie; Referenzmodus optional.
-5. **Morph/Facial:** erst nach stabilem Körper-/Skelett-Pfad; Umfang und Formatunterstützung werden dann separat gemessen.
-6. **Material-Instanzen in UE:** Master-Material-Pfad erforderlich; ohne ihn bleibt das PBR-Manifest die Wahrheit.
-7. **Archivimport:** ZIP/RAR werden in Phase 4.1 nicht automatisch entpackt; später nur mit sicherem Extractor.
-
----
-
-## 22. Quellen und geprüfte Referenzen
-
-### 22.1 Lokale Codebasis
-
-- `src/Ofmt.Mesh/AssimpMeshImporter.cs` – `PreTransformVertices`, statische Importoptionen.
-- `src/Ofmt.Core/Models/MeshInfo.cs` – statisches Mesh-Modell ohne Bones/Animationen.
-- `src/Ofmt.App/Viewport/viewport.js` – glTF-Loader übergibt `gltf.scene`, keine Animationen; kein `AnimationMixer`.
-- `src/Ofmt.Infrastructure/Blender/export_fbx.py` – `object_types={"MESH"}`, statischer FBX-Export.
-- `src/Ofmt.Assets/AssetPathGuard.cs` – aktuell unterstützte Endungen.
-- `src/Ofmt.Assets/AssetImportService.cs` – Hash/Dedupe/Thumbnail-Pipeline; filtert unbekannte Dateien.
-- `UFMT/FnAssetsLogic/SkinFolderScanner.cs` – feste Body-/Head-Pflicht.
-- `UFMT/MaterialTextureAssignment/MaterialTextureAssigner.cs` – `_D/_M/_N/_S`-Heuristik.
-- `UFMT/Assets/PythonScripts/UE_Import_Skin.py` – `FbxImportUI`, `FBXIT_SKELETAL_MESH`, `FBXIT_ANIMATION`, Fortnite-Skelettpfade.
-
-### 22.2 Temporäre Proben (nicht im Repository)
-
-- AssimpNetter 6.0.6: 71 Importformate; kein PSK/PSA/DDS.
-- Synthetisches FBX mit zwei Bones und einer Animation:
-  - `Triangulate`: 2 Bones, 24 Gewichte, 1 Animation, 19 Ticks bei 24 fps, 3 Kanäle.
-  - `Triangulate | PreTransformVertices`: 0 Bones, 0 Gewichte, 0 Animationen.
-- Synthetisches GLB: 2 Bones, 25 Gewichte, 1 Animation.
-- Assimp-GLB-Export/Re-Import: Bones/Animation erhalten, Materialanzahl 1 → 2.
-- Assimp-FBX-Export/Re-Import: Bones/Animation/Material erhalten.
-- Magick.NET: DDS 16×8 geschrieben und gelesen.
-
-### 22.3 Externe Referenzen
-
-- glTF 2.0 Specification, Khronos Group: Skins, Animationen, Morph Targets, PBR-Metallic-Roughness, Occlusion, Normal, Emissive: <https://registry.khronos.org/glTF/specs/2.0/glTF-2.0.html>
-- `KHR_materials_specular`: Specular-Strength (Alpha, linear) und Specular-Color (RGB, sRGB): <https://github.com/KhronosGroup/glTF/tree/main/extensions/2.0/Khronos/KHR_materials_specular>
-- PSK-/PSA-Chunkformat, Unreal Wiki: <https://wiki.beyondunreal.com/PSK_%26_PSA_file_formats>
-- Blender-Erweiterung „Unreal PSK/PSA“, GPL-3.0-or-later, Version 9.1.3: <https://extensions.blender.org/add-ons/io-scene-psk-psa/>
-- Quellcode der Blender-Erweiterung, GPL-3.0: <https://github.com/DarklightGames/io_scene_psk_psa>
-- SharpGLTF (MIT), optionaler kanonischer Writer: <https://github.com/vpenades/SharpGLTF>
-- AssimpNetter, eingesetzte Version 6.0.6.
-- Magick.NET, eingesetzte Version 15.1.2.
-- Three.js r170, lokaler Vendor unter `src/Ofmt.App/Viewport/vendor/`.
+1. **PSK/PSA:** dedicated reader or external GPL Blender add-on? Decide only after fixtures and license review.
+2. **Canonical writer:** Assimp GLB first; SharpGLTF only with proven material/skin problems.
+3. **UE target version:** UE 4.23 (existing probe path) or a current UE 5 version? Decide with an installed engine and test project.
+4. **Source mode:** standard copy or reference mode for very large exports? Default is copy; reference mode optional.
+5. **Morph/facial:** only after a stable body/skeleton path; scope and format support are measured separately then.
+6. **Material instances in UE:** master material path required; without it, the PBR manifest remains the truth.
+7. **Archive import:** ZIP/RAR are not automatically unpacked in Phase 4.1; later only with a safe extractor.
 
 ---
 
-## 23. Schlussfolgerung
+## 22. Sources and verified references
 
-Die Pipeline ist technisch machbar, aber nicht als kleine Erweiterung des bestehenden statischen Importers. Der entscheidende Bruch liegt im Scene-Modell:
+### 22.1 Local codebase
 
-- Der heutige Mesh-Importer entfernt Bones, Gewichte und Animationen.
-- Der heutige Viewport ignoriert Animationen.
-- Der heutige Blender-Export kennt keine Armatur.
-- PSK/PSA sind weder in Assimp noch ohne Lizenzfrage über das GPL-Addon verfügbar.
-- UE 4.23 ist nicht installiert, also gibt es keinen Engine-Beweis.
+- `src/Ofmt.Mesh/AssimpMeshImporter.cs` – `PreTransformVertices`, static import options.
+- `src/Ofmt.Core/Models/MeshInfo.cs` – static mesh model without bones/animations.
+- `src/Ofmt.App/Viewport/viewport.js` – glTF loader passes `gltf.scene`, no animations; no `AnimationMixer`.
+- `src/Ofmt.Infrastructure/Blender/export_fbx.py` – `object_types={"MESH"}`, static FBX export.
+- `src/Ofmt.Assets/AssetPathGuard.cs` – currently supported extensions.
+- `src/Ofmt.Assets/AssetImportService.cs` – hash/dedupe/thumbnail pipeline; filters unknown files.
+- `UFMT/FnAssetsLogic/SkinFolderScanner.cs` – mandatory body/head requirement.
+- `UFMT/MaterialTextureAssignment/MaterialTextureAssigner.cs` – `_D/_M/_N/_S` heuristic.
+- `UFMT/Assets/PythonScripts/UE_Import_Skin.py` – `FbxImportUI`, `FBXIT_SKELETAL_MESH`, `FBXIT_ANIMATION`, Fortnite skeleton paths.
 
-Deshalb ist die realistische Reihenfolge:
+### 22.2 Temporary samples (not in the repository)
 
-1. **Inventarisieren und graphisch erfassen** (Phase 4.1).
-2. **FBX/glTF-Skeletal und Materialien wirklich verarbeiten** (Phase 4.2).
-3. **Animationen, LODs und Review ergänzen** (Phase 4.3).
-4. **Konvertieren und unabhängig prüfen** (Phase 4.4).
-5. **PSK/PSA nur mit Fixtures und Lizenzklärung** (Phase 4.5).
-6. **Unreal-Export nur mit installierter Engine und echtem Importtest** (Phase 4.6).
-7. **Härten, messen, dokumentieren** (Phase 4.7).
+- AssimpNetter 6.0.6: 71 import formats; no PSK/PSA/DDS.
+- Synthetic FBX with two bones and one animation:
+  - `Triangulate`: 2 bones, 24 weights, 1 animation, 19 ticks at 24 fps, 3 channels.
+  - `Triangulate | PreTransformVertices`: 0 bones, 0 weights, 0 animations.
+- Synthetic GLB: 2 bones, 25 weights, 1 animation.
+- Assimp GLB export/re-import: bones/animation preserved, material count 1 → 2.
+- Assimp FBX export/re-import: bones/animation/material preserved.
+- Magick.NET: DDS 16×8 written and read.
 
-Bis dahin gilt: keine leeren Features, keine simulierten Ergebnisse, keine stillen Skelett-Merges und keine Behauptung eines erfolgreichen Unreal-Imports ohne Engine-Test.
+### 22.3 External references
+
+- glTF 2.0 Specification, Khronos Group: skins, animations, morph targets, PBR metallic-roughness, occlusion, normal, emissive: <https://registry.khronos.org/glTF/specs/2.0/glTF-2.0.html>
+- `KHR_materials_specular`: specular strength (alpha, linear) and specular color (RGB, sRGB): <https://github.com/KhronosGroup/glTF/tree/main/extensions/2.0/Khronos/KHR_materials_specular>
+- PSK/PSA chunk format, Unreal Wiki: <https://wiki.beyondunreal.com/PSK_%26_PSA_file_formats>
+- Blender extension "Unreal PSK/PSA", GPL-3.0-or-later, version 9.1.3: <https://extensions.blender.org/add-ons/io-scene-psk-psa/>
+- Source code of the Blender extension, GPL-3.0: <https://github.com/DarklightGames/io_scene_psk_psa>
+- SharpGLTF (MIT), optional canonical writer: <https://github.com/vpenades/SharpGLTF>
+- AssimpNetter, version used 6.0.6.
+- Magick.NET, version used 15.1.2.
+- Three.js r170, local vendor under `src/Ofmt.App/Viewport/vendor/`.
+
+---
+
+## 23. Conclusion
+
+The pipeline is technically feasible, but not as a small extension of the existing static importer. The decisive break is in the scene model:
+
+- Today's mesh importer removes bones, weights and animations.
+- Today's viewport ignores animations.
+- Today's Blender export knows no armature.
+- PSK/PSA are available neither in Assimp nor via the GPL add-on without a license question.
+- UE 4.23 is not installed, so there is no engine proof.
+
+The realistic order is therefore:
+
+1. **Inventory and graph capture** (Phase 4.1).
+2. **Actually process FBX/glTF skeletal data and materials** (Phase 4.2).
+3. **Add animations, LODs and review** (Phase 4.3).
+4. **Convert and verify independently** (Phase 4.4).
+5. **PSK/PSA only with fixtures and license clarification** (Phase 4.5).
+6. **Unreal export only with an installed engine and a real import test** (Phase 4.6).
+7. **Harden, measure, document** (Phase 4.7).
+
+Until then: no empty features, no simulated results, no silent skeleton merges and no claim of a successful Unreal import without an engine test.
+

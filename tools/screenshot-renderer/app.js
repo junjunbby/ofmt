@@ -1,7 +1,7 @@
 /* OFMT preview renderer: static HTML/CSS reconstruction of the studio UI.
    Every view carries the OFMT brand, the preview badge and a diagonal watermark. */
 
-const PREVIEW = 'GERENDERTE VORSCHAU · NICHT DIE ECHTE APP';
+const PREVIEW = 'RENDERED PREVIEW · NOT THE REAL APP';
 
 function watermark() {
   const row = Array.from({ length: 5 }, () => PREVIEW).join('      ');
@@ -194,8 +194,8 @@ function compareCard(mode = 'empty') {
     ];
     return card('COMPARE · OLD → NEW', `<div class="between"><span class="sub">Approach C · replace with existing weapon</span>${pill('15 CHANGES', 'gold')}</div>
       <div class="input" style="margin:8px 0 6px">Replacement · Pump Shotgun · WID_Shotgun_Standard_Athena_C_Ore_T03</div>
-      ${rows.map(([tag, oldV, newV]) => `<div style="padding:6px 0;border-bottom:1px solid var(--line-soft)"><div class="row between"><span class="pill">${tag}</span><span class="raw-line">${tag === 'ASSET FILE' ? 'sha kürzen…' : ''}</span></div><div class="row" style="margin-top:4px;gap:6px"><span class="old ellipsis" style="font-size:8.5px;max-width:44%">${oldV}</span><span class="dim">→</span><span class="new ellipsis" style="font-size:8.5px;max-width:46%">${newV}</span></div></div>`).join('')}
-      <div class="scroll-hint">6 weitere Änderungen im Scrollbereich</div>`);
+      ${rows.map(([tag, oldV, newV]) => `<div style="padding:6px 0;border-bottom:1px solid var(--line-soft)"><div class="row between"><span class="pill">${tag}</span><span class="raw-line">${tag === 'ASSET FILE' ? 'shortened sha…' : ''}</span></div><div class="row" style="margin-top:4px;gap:6px"><span class="old ellipsis" style="font-size:8.5px;max-width:44%">${oldV}</span><span class="dim">→</span><span class="new ellipsis" style="font-size:8.5px;max-width:46%">${newV}</span></div></div>`).join('')}
+      <div class="scroll-hint">6 more changes in the scroll area</div>`);
   }
   return card('COMPARE · OLD → NEW', `<div class="empty"><div class="h3" style="margin-bottom:5px">No changes to compare yet.</div>Choose an approach above. Old → new values appear here before anything is written.</div>`);
 }
@@ -225,7 +225,7 @@ function cookCard(compact = false) {
     <div style="height:6px;border-radius:999px;background:#1d1d21;margin:9px 0;overflow:hidden"><div style="width:100%;height:100%;background:var(--green)"></div></div>
     <div class="row between"><span class="green" style="font-size:10px">Completed · 12 files cooked</span><span class="dim mono" style="font-size:8px">100%</span></div>
     <div class="divider"></div>
-    ${kv('Paket', '<span class="mono">AssaultRifle_Premium_P.pak</span>')}
+    ${kv('Package', '<span class="mono">AssaultRifle_Premium_P.pak</span>')}
     ${!compact ? kv('Deploy target', '<span class="mono">/tmp/ofmt-demo-paks</span>') : ''}
     ${kv('Log', '<span class="mono">cook-20261217-1042.log</span>')}
     <div class="sub" style="margin-top:7px">Cook and pack finished. Review the log before deploying to a test build.</div>`);
@@ -526,13 +526,13 @@ function view09() {
 
 const VIEWS = {
   '00-asset-library': view00,
-  '01-inventar': view01,
-  '02-viewport-item-karte': view02,
-  '03-eigenschaften': view03,
-  '03b-eigenschaften-detail': view03b,
+  '01-inventory': view01,
+  '02-viewport-item-card': view02,
+  '03-properties': view03,
+  '03b-properties-detail': view03b,
   '04-build-deploy': view04,
   '04b-build-deploy-detail': view04b,
-  '05-ersetzen': view05,
+  '05-replace': view05,
   '06-uasset-workbench': view06,
   '06b-uasset-workbench-json': view06b,
   '06c-uasset-workbench-container': view06c,

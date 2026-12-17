@@ -54,7 +54,7 @@ Start-Sleep -Milliseconds 800
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File tools/capture_window.ps1 -Out (Join-Path $OutDirectory 'canceled.png') | Write-Output
 
 Start-Sleep -Seconds 3
-$statusText = Find-Text 'Cancel|Abbruch|Export'
+$statusText = Find-Text 'Cancel|Export'
 $result = [ordered]@{
     cancelEnabledDuringExport = $cancelEnabled
     cancelInvoked = $true

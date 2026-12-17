@@ -3,7 +3,7 @@
 Static HTML/CSS reconstruction of the OFMT UI used to render the preview PNGs under `docs/screenshots/`.
 The previews are **not** screenshots of the real WinUI app. Every view shows the OFMT branding
 (`O` monogram, `OFMT`, `ONYX FORTNITE MODDING TOOL`), the badge
-`GERENDERTE VORSCHAU · NICHT DIE ECHTE APP` and a diagonal watermark with the same label.
+`RENDERED PREVIEW · NOT THE REAL APP` and a diagonal watermark with the same label.
 
 ## Files
 
@@ -21,7 +21,7 @@ npx playwright install chromium
 node tools/screenshot-renderer/render.mjs
 ```
 
-To render only selected views, call `renderAll(browser, ['01-inventar', '06-uasset-workbench'])`
+To render only selected views, call `renderAll(browser, ['01-inventory', '06-uasset-workbench'])`
 from a script that imports `render.mjs`. In Freebuff, the `preview_playwright` tool can load the
 same inlined HTML and write the PNGs directly into `docs/screenshots/`.
 

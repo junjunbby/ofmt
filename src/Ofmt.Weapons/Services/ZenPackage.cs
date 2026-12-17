@@ -160,7 +160,7 @@ public sealed class ZenPackage
             : "UE5 modern layout"
     };
 
-    public string DetectionMessage => $"Zen-IoStore-Asset erkannt ({LayoutLabel})";
+    public string DetectionMessage => $"Zen-IoStore asset detected ({LayoutLabel})";
 
     public string PackagePath
     {

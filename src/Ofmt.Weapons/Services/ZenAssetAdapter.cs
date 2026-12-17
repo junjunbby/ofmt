@@ -83,7 +83,7 @@ public static class ZenAssetAdapter
         if (mappings is null)
         {
             return BindRaw(zen, engine,
-                "Keine Mappings geladen. Klassennamen und unversionierte Properties können ohne passende .usmap nicht gelesen werden; Header, Namen, Imports und Exporte sind lesbar, die Properties erscheinen als Raw-Daten. Mit --mappings <datei.usmap> öffnen.");
+                "No mappings loaded. Class names and unversioned properties cannot be read without matching .usmap mappings; header, names, imports and exports remain readable and properties are shown as raw data. Open with --mappings <file.usmap>.");
         }
 
         var scriptObjects = BuildScriptObjectMap(mappings);
@@ -174,7 +174,7 @@ public static class ZenAssetAdapter
             var objectName = mapEntry.ObjectNameText(zen.Names);
             if ((mapEntry.ObjectNameIndexAndType & NameIndexMask) >= (uint)zen.Names.Count)
             {
-                throw new InvalidDataException(zen.DetectionMessage + $": Export #{i} verweist auf einen ungültigen Namen (Index {mapEntry.ObjectNameIndex}).");
+                throw new InvalidDataException(zen.DetectionMessage + $": Export #{i} references an invalid name (index {mapEntry.ObjectNameIndex}).");
             }
 
             UsmapSchema? schema = null;
@@ -195,11 +195,11 @@ public static class ZenAssetAdapter
             {
                 var hashText = $"0x{mapEntry.ClassIndex:x16}";
                 string known = scriptObjects.TryGetValue(mapEntry.ClassIndex, out var knownObject)
-                    ? $" (bekannt als '{knownObject.FullName}', aber kein nutzbares Schema in den Mappings)"
+                    ? $" (known as '{knownObject.FullName}', but no usable schema in the mappings)"
                     : string.Empty;
                 throw new InvalidDataException(
-                    $"{zen.DetectionMessage}: Export #{i} '{objectName}' hat den Klassenindex {hashText}{known}, der nicht in den geladenen Mappings vorkommt. " +
-                    "Bitte die passende .usmap für dieses Spiel/diese Engine-Version laden (z. B. Fortnite-Mappings aus FModel unter Output/.data/mappings); ohne passende Klasse können die Properties dieses Exports nicht gelesen werden.");
+                    $"{zen.DetectionMessage}: Export #{i} '{objectName}' has class index {hashText}{known}, which does not appear in the loaded mappings. " +
+                    "Load the matching .usmap for this game/engine version (for example Fortnite mappings from FModel under Output/.data/mappings); without a matching class the properties of this export cannot be read.");
             }
 
             Export export;
@@ -316,16 +316,16 @@ public static class ZenAssetAdapter
         catch (Exception ex) when (ex is not OutOfMemoryException and not InvalidDataException)
         {
             throw new InvalidDataException(
-                $"{zen.DetectionMessage}: Export #{exportIndex} '{objectName}' ({schema.Name}) konnte mit Schema '{schema.ModulePath}.{schema.Name}' nicht gelesen werden: {ex.Message} " +
-                "Prüfe, ob die .usmap zur Engine-Version und zum Spielstand passt.", ex);
+                $"{zen.DetectionMessage}: Export #{exportIndex} '{objectName}' ({schema.Name}) could not be read with schema '{schema.ModulePath}.{schema.Name}': {ex.Message} " +
+                "Check that the .usmap matches the engine version and game build.", ex);
         }
 
         if (stream.Position != stream.Length)
         {
             long remaining = stream.Length - stream.Position;
             throw new InvalidDataException(
-                $"{zen.DetectionMessage}: Export #{exportIndex} '{objectName}' ({schema.Name}) wurde mit Schema '{schema.ModulePath}.{schema.Name}' gelesen, aber {remaining} Byte(s) blieben ungenutzt. " +
-                "Die Mappings passen wahrscheinlich nicht exakt zu dieser Datei/Engine-Version.");
+                $"{zen.DetectionMessage}: Export #{exportIndex} '{objectName}' ({schema.Name}) was read with schema '{schema.ModulePath}.{schema.Name}', but {remaining} byte(s) remained unused. " +
+                "The mappings probably do not match this file/engine version exactly.");
         }
 
         // DataTable rows carry a dummy StructType built from the RowStruct import name; replace it

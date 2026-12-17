@@ -1,74 +1,74 @@
-# Windows-Test-Checkliste (Punkte 1, 3, 4, 5)
+# Windows Test Checklist (Points 1, 3, 4, 5)
 
-**Stand:** 17.12.2026  
-**Zweck:** Die PC-abhängigen Punkte auf JunJuns Windows-Rechner strukturiert abhaken. Das
-Skript prüft die mechanischen Schritte; die manuellen Haken brauchen echte WinUI-App, echte
-Werkzeuge (Blender, Unreal 4.26, retoc/repak) und echte 14.60-Assets.
+**Last updated:** 2026-12-17  
+**Purpose:** Work through the PC-only points on JunJun's Windows machine in a structured way.
+The script checks the mechanical steps; the manual checks need the real WinUI app, real
+tools (Blender, Unreal 4.26, retoc/repak) and real 14.60 assets.
 
-## 1. Automatisch: Skript ausführen
+## 1. Automatic: run the script
 
-Im Repo-Ordner (dort, wo `OFMT.slnx` liegt):
+In the repository folder (where `OFMT.slnx` lives):
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts\windows-test-checklist.ps1
 ```
 
-Das Skript braucht **.NET 10 SDK** und läuft ohne Unreal, Fortnite und Admin-Rechte.
+The script needs the **.NET 10 SDK** and runs without Unreal, Fortnite and admin rights.
 
-| Schritt | Prüft | Log |
+| Step | Checks | Log |
 |---|---|---|
-| Host / .NET | Windows, PowerShell, `dotnet --version` (10.x) | Konsole |
-| Build | `dotnet build OFMT.slnx -c Release -p:EnableWindowsTargeting=true` inkl. WinUI-App | `build.log` |
-| Tests | `dotnet test tests\Ofmt.Tests\Ofmt.Tests.csproj -c Release --no-build -p:EnableWindowsTargeting=true` (auf Windows müssen alle Tests laufen, auch die 5 Assimp-Tests) | `tests.log` |
-| CLI-Selbsttest | `ofmt.dll selftest --json ...` | `selftest.log` / `selftest.json` |
-| Smoke-Test | `scripts\windows-smoke.ps1 -SkipBuild` (Pfade, Werkzeugerkennung, Cook-Trockenlauf) | `smoke\smoke-report.json` |
-| App-EXE | `src\Ofmt.App\bin\Release\net10.0-windows10.0.19041.0\win-x64\ofmt.exe` vorhanden | `report.md` |
-| Optional Release | `scripts\build-release.ps1` (Archiv + SHA256 in `release\`) | `release-build.log` |
+| Host / .NET | Windows, PowerShell, `dotnet --version` (10.x) | Console |
+| Build | `dotnet build OFMT.slnx -c Release -p:EnableWindowsTargeting=true` including the WinUI app | `build.log` |
+| Tests | `dotnet test tests\Ofmt.Tests\Ofmt.Tests.csproj -c Release --no-build -p:EnableWindowsTargeting=true` (on Windows all tests must run, including the 5 Assimp tests) | `tests.log` |
+| CLI self-test | `ofmt.dll selftest --json ...` | `selftest.log` / `selftest.json` |
+| Smoke test | `scripts\windows-smoke.ps1 -SkipBuild` (paths, tool detection, cook dry-run) | `smoke\smoke-report.json` |
+| App EXE | `src\Ofmt.App\bin\Release\net10.0-windows10.0.19041.0\win-x64\ofmt.exe` exists | `report.md` |
+| Optional release | `scripts\build-release.ps1` (archive + SHA256 in `release\`) | `release-build.log` |
 
-Optionen: `-SkipBuild`, `-SkipTests`, `-RunReleaseBuild`, `-Configuration Release`,
-`-ReportDirectory artifacts\windows-test-checklist`. Bericht: `report.md` im Reportordner.
-Exit-Code `0` = alle automatischen Prüfungen bestanden, `1` = mindestens ein Fehler.
+Options: `-SkipBuild`, `-SkipTests`, `-RunReleaseBuild`, `-Configuration Release`,
+`-ReportDirectory artifacts\windows-test-checklist`. Report: `report.md` in the report folder.
+Exit code `0` = all automated checks passed, `1` = at least one error.
 
-> Hinweis: Auf Linux ist nur der Quelltext/Syntax geprüft; das Skript wurde nicht auf echtem
-> Windows ausgeführt. Die vorhandene `scripts\windows-smoke.ps1` bleibt unverändert nutzbar.
+> Note: On Linux only the source/syntax was checked; the script has not been run on real
+> Windows. The existing `scripts\windows-smoke.ps1` remains usable unchanged.
 
-## 2. Manuell: Punkte abhaken
+## 2. Manual: work through the points
 
-### Punkt 1 – Windows-Build, Start und Grundfunktionen
+### Point 1 – Windows build, startup and basic features
 
-- [ ] `dotnet build OFMT.slnx -c Release -p:EnableWindowsTargeting=true` endet mit 0 Fehlern; WinUI-XAML kompiliert.
-- [ ] `ofmt.exe` startet ohne Absturz; Fenstertitel/Topbar zeigen OFMT, das O-Logo und den Langnamen „Onyx Fortnite Modding Tool“.
-- [ ] `ofmt.dll selftest --json ...` meldet alle Checks grün; `scripts\windows-smoke.cmd` endet mit Exit-Code 0 (Warnungen zu fehlenden Pfaden sind ok).
-- [ ] Settings speichern, App neu starten: Pfade und UI-Optionen sind erhalten (`%LOCALAPPDATA%\OFMT\settings.json`).
-- [ ] Falls vorhanden: alte `OnyxStudio`-/`S9Studio`-Daten werden einmalig übernommen, nichts in `%LOCALAPPDATA%\OFMT` wird überschrieben; alte `.onyxraw.json`-Sidecars werden gelesen und als `.ofmtraw.json` gespeichert.
+- [ ] `dotnet build OFMT.slnx -c Release -p:EnableWindowsTargeting=true` ends with 0 errors; WinUI XAML compiles.
+- [ ] `ofmt.exe` starts without crashing; window title/top bar show OFMT, the O logo and the long name "Onyx Fortnite Modding Tool".
+- [ ] `ofmt.dll selftest --json ...` reports all checks green; `scripts\windows-smoke.cmd` exits with code 0 (warnings about missing paths are okay).
+- [ ] Save settings and restart the app: paths and UI options are preserved (`%LOCALAPPDATA%\OFMT\settings.json`).
+- [ ] If present: old `OnyxStudio`/`S9Studio` data is migrated once, nothing in `%LOCALAPPDATA%\OFMT` is overwritten; old `.onyxraw.json` sidecars are read and saved as `.ofmtraw.json`.
 
-### Punkt 3 – Echte WinUI-Oberfläche und Workflows
+### Point 3 – Real WinUI interface and workflows
 
-- [ ] **Settings:** alle Reiter/Bereiche öffnen, Pfade per Browse setzen, `SAVE SETTINGS`, Neustart.
-- [ ] **UAsset Workbench:** echte `.uasset` öffnen, Baum/JSON/Header/NameMap/Imports/Exports anzeigen, Wert ändern, Undo/Redo, Filter, Read-only ausblenden, Kopie speichern und wieder öffnen.
-- [ ] **DataTable-Editor:** Tabelle anzeigen, Zelle bearbeiten, Zeile/Spalte hinzufügen, CSV/JSON-Export und Import, Validierung, Diff.
-- [ ] **Stat-Editor:** Waffe öffnen, Werte ändern, Presets/One-Click-Install prüfen; `AthenaRangedWeapons`/`AthenaMeleeWeapons` und saisonale `*RangedWeapons`-Tabellen zeigen alle Spalten (Punkt 11) und lassen Werte editieren/speichern.
-- [ ] **Item Studio:** Folder scannen, Änderung hinzufügen, Compare/Diff, DataTable anlegen/verknüpfen, Save/Read-back.
-- [ ] **Custom Items (Punkt 8):** Manifest mit CID/EID/HID/HS/CP, Montage und SoundCue anlegen, `items custom build` und `items custom registry` ausführen; Pack-Struktur und `AssetRegistry.bin` prüfen (`docs/CUSTOM_ITEMS.md`).
-- [ ] **UI-Details:** keine abgeschnittenen Texte/überlappenden Buttons bei 100 % und 150 % Skalierung; Zahlenhervorhebung, Diff-Farben und Leerzustände sichtbar.
+- [ ] **Settings:** open every tab/section, set paths via Browse, `SAVE SETTINGS`, restart.
+- [ ] **UAsset Workbench:** open a real `.uasset`, view tree/JSON/header/NameMap/imports/exports, edit a value, undo/redo, filter, hide read-only rows, save a copy and reopen it.
+- [ ] **DataTable editor:** view a table, edit a cell, add a row/column, CSV/JSON export and import, validation, diff.
+- [ ] **Stat editor:** open a weapon, edit values, check presets/one-click install; `AthenaRangedWeapons`/`AthenaMeleeWeapons` and seasonal `*RangedWeapons` tables show all columns (Point 11) and allow values to be edited/saved.
+- [ ] **Item Studio:** scan a folder, add a change, compare/diff, create/link a DataTable, save/read-back.
+- [ ] **Custom Items (Point 8):** create a manifest with CID/EID/HID/HS/CP, a montage and a sound cue, run `items custom build` and `items custom registry`; check the pack structure and `AssetRegistry.bin` (`docs/CUSTOM_ITEMS.md`).
+- [ ] **UI details:** no truncated text or overlapping buttons at 100% and 150% scaling; number highlighting, diff colours and empty states are visible.
 
-### Punkt 4 – Echte Werkzeuge: Blender, Unreal 4.26, repak/retoc
+### Point 4 – Real tools: Blender, Unreal 4.26, repak/retoc
 
-- [ ] **Blender:** Pfad in Settings setzen; FBX-Import/-Export und PSK/PSA → FBX mit echtem Blender testen; Fortschritt zeigt `OFMT_STAGE`-Meldungen.
-- [ ] **Unreal 4.26:** `items cook --dry-run` zeigt die Kommandozeile; echtes Kochen von Modell/Textur/Sound in ein Testprojekt; Steps wechseln auf SUCCEEDED, Log lesbar.
-- [ ] **repak/retoc:** Classic-PACK/UNPACK und (mit installiertem `retoc.exe`) IoStore-PACK/TO ZEN/TO LEGACY/UNPACK gegen ein Testprojekt; kein `_legacy_tmp`-Rest.
-- [ ] **Deploy:** ein Test-Item in einen lokalen 14.60-Testbuild deployen, Backup/Rollback prüfen; Original-Pakete dürfen nicht überschrieben werden.
+- [ ] **Blender:** set the path in Settings; test FBX import/export and PSK/PSA → FBX with real Blender; progress shows `OFMT_STAGE` messages.
+- [ ] **Unreal 4.26:** `items cook --dry-run` shows the command line; real cooking of a model/texture/sound into a test project; steps change to SUCCEEDED, the log is readable.
+- [ ] **repak/retoc:** classic PACK/UNPACK and (with `retoc.exe` installed) IoStore PACK/TO ZEN/TO LEGACY/UNPACK against a test project; no leftover `_legacy_tmp`.
+- [ ] **Deploy:** deploy a test item to a local 14.60 test build, check backup/rollback; original packages must not be overwritten.
 
-### Punkt 5 – Echte 14.60-Assets und Client-Test
+### Point 5 – Real 14.60 assets and client test
 
-- [ ] Echte 14.60-Waffe in OFMT öffnen: alle Property-Typen lesbar; unverändert speichern ergibt bytegleiche Datei.
-- [ ] Prüfen, unter welchen Property-Namen `Description` und `AmmoType`/`AmmoData` in der echten 14.60-Datei liegen; Abweichungen in `docs/UASSETGUI_PARITY.md` notieren (Aliase fangen bekannte Varianten ab).
-- [ ] Echte `AthenaRangedWeapons`/`AthenaMeleeWeapons`-DataTable öffnen: Spaltenzahl gegen `DataTableSchemas` prüfen (164 Ranged / 78 Melee); fehlende/abweichende Spalten mit Tabellenname notieren.
-- [ ] Custom-Item-Pack mit echten 14.60-Template-Dateien bauen, `AssetRegistry.bin` aktualisieren, im lokalen Testclient laden und Item/Icon/Beschreibung/Montage/Sound prüfen.
-- [ ] `docs/WINDOWS_SMOKE_TEST.md` Abschnitt 2 (Klick-Anleitung) einmal komplett durchgehen; alle Abweichungen mit Screenshot/Log notieren.
+- [ ] Open a real 14.60 weapon in OFMT: all property types are readable; saving without changes produces a byte-identical file.
+- [ ] Check which property names hold `Description` and `AmmoType`/`AmmoData` in the real 14.60 file; record differences in `docs/UASSETGUI_PARITY.md` (aliases catch known variants).
+- [ ] Open a real `AthenaRangedWeapons`/`AthenaMeleeWeapons` DataTable: compare the column count with `DataTableSchemas` (164 ranged / 78 melee); record missing or differing columns together with the table name.
+- [ ] Build a custom item pack with real 14.60 template files, update `AssetRegistry.bin`, load it in the local test client and check the item/icon/description/montage/sound.
+- [ ] Walk through `docs/WINDOWS_SMOKE_TEST.md` section 2 (click guide) once from start to finish; record all differences with a screenshot/log.
 
-## 3. Ergebnis notieren
+## 3. Record the result
 
-- Automatische Ergebnisse: `artifacts\windows-test-checklist\report.md` plus Logs daneben.
-- Manuelle Punkte: Checkboxen oben abhaken und Abweichungen mit Punktnummer, Datei/Log und Screenshot notieren.
-- Bekannte, noch offene Punkte nach dem Lauf: echte 14.60-Spalten-/Property-Namen, echter Client-/Cook-Test, WinUI-Optik bei verschiedenen Skalierungen.
+- Automated results: `artifacts\windows-test-checklist\report.md` plus the logs next to it.
+- Manual points: tick the checkboxes above and record differences with the point number, file/log and screenshot.
+- Known points still open after the run: real 14.60 column/property names, real client/cook test, WinUI appearance at different scaling levels.

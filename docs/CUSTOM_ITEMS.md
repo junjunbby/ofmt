@@ -1,36 +1,36 @@
-# OFMT – Custom-Items: CID, EID, HID, HS, CP, Montagen & Sound Cues
+# OFMT – Custom Items: CID, EID, HID, HS, CP, Montages & Sound Cues
 
-OFMT bündelt **keine** Fortnite- oder Epic-Assets. Der Custom-Item-Weg arbeitet mit **eigenen Template-Assets**, die du aus einer legalen Quelle für deinen Zielbuild (für OFMT/14.60: UE 4.26) exportiert bzw. in UAssetGUI vorbereitet hast. OFMT prüft diese Templates, benennt Objekt- und Pfadreferenzen um, legt sie unter `FortniteGame/Content/...` ab, schreibt einen Pack-Report und erzeugt bzw. aktualisiert eine `AssetRegistry.bin`.
+OFMT bundles **no** Fortnite or Epic assets. The custom item path works with **your own template assets** that you exported from a legal source for your target build (for OFMT/14.60: UE 4.26) or prepared in UAssetGUI. OFMT validates these templates, renames object and path references, places them under `FortniteGame/Content/...`, writes a pack report, and creates or updates an `AssetRegistry.bin`.
 
-## 1. Was du anlegen musst
+## 1. What you need to create
 
-| Rolle | Präfix / Name | Typische UE-Klasse (14.60) | Standard-Content-Pfad | Wozu |
+| Role | Prefix / name | Typical UE class (14.60) | Default content path | Purpose |
 |---|---|---|---|---|
-| **CID** | `CID_<Codename>` | `AthenaCharacterItemDefinition` | `/Game/Athena/Items/Cosmetics/Characters` | Outfit-/Character-Item-Definition |
-| **EID** | `EID_<Codename>` | `AthenaDanceItemDefinition` | `/Game/Athena/Items/Cosmetics/Dances` | Emote-/Dance-Item-Definition |
-| **HID** | `HID_<Codename>` | `FortHeroType` | `/Game/Athena/Items/Cosmetics/Characters/<Codename>` | Hero-/Charaktertyp, verweist auf Spezialisierung, Icons, Idle-Montage |
-| **HS** | `HS_<Codename>` | `FortHeroSpecialization` | `/Game/Athena/Items/Cosmetics/Characters/<Codename>` | Hero-Spezialisierung, verweist auf Character Parts |
-| **CP** | `CP_<Part>_<Codename>` (z. B. `CP_Body_<Codename>`, `CP_Head_<Codename>`) | `CustomCharacterPart` | `/Game/Athena/Items/Cosmetics/Characters/<Codename>/CharacterParts` | einzelnes Character-Part (Body, Head, FaceAcc, Hat, Charm …) |
-| **Montage** | Standard `<Codename>_Montage` oder eigene `id` | `AnimMontage` | Charakter-Pack: `.../<Codename>/Animations`; reiner Emote-Pack: `/Game/Athena/Items/Cosmetics/Dances/<Codename>/Animations` | Lobby-/Emote-/Idle-Animation |
-| **SoundCue** | Standard `<Codename>_SoundCue` oder eigene `id` | `SoundCue` | Charakter-Pack: `.../<Codename>/Sounds`; reiner Emote-Pack: `.../Dances/<Codename>/Sounds` | Sound-Cue zum Emote/Template |
+| **CID** | `CID_<Codename>` | `AthenaCharacterItemDefinition` | `/Game/Athena/Items/Cosmetics/Characters` | Outfit/character item definition |
+| **EID** | `EID_<Codename>` | `AthenaDanceItemDefinition` | `/Game/Athena/Items/Cosmetics/Dances` | Emote/dance item definition |
+| **HID** | `HID_<Codename>` | `FortHeroType` | `/Game/Athena/Items/Cosmetics/Characters/<Codename>` | Hero/character type; references specialization, icons, idle montage |
+| **HS** | `HS_<Codename>` | `FortHeroSpecialization` | `/Game/Athena/Items/Cosmetics/Characters/<Codename>` | Hero specialization; references character parts |
+| **CP** | `CP_<Part>_<Codename>` (for example `CP_Body_<Codename>`, `CP_Head_<Codename>`) | `CustomCharacterPart` | `/Game/Athena/Items/Cosmetics/Characters/<Codename>/CharacterParts` | Single character part (Body, Head, FaceAcc, Hat, Charm, …) |
+| **Montage** | Default `<Codename>_Montage` or your own `id` | `AnimMontage` | Character pack: `.../<Codename>/Animations`; emote-only pack: `/Game/Athena/Items/Cosmetics/Dances/<Codename>/Animations` | Lobby/emote/idle animation |
+| **SoundCue** | Default `<Codename>_SoundCue` or your own `id` | `SoundCue` | Character pack: `.../<Codename>/Sounds`; emote-only pack: `.../Dances/<Codename>/Sounds` | Sound cue for the emote/template |
 
-Pro Asset brauchst du:
+For each asset you need:
 
-- eine gekochte `.uasset`-Datei (Pflicht) und optional die zugehörige `.uexp` (wird als Paar behandelt und mit neuem Namen abgelegt),
-- optionale Begleitdateien `.ubulk` / `.uptnl` (werden mit umbenannt; `.ubulk` wird z. B. bei Mesh-/Bulk-Daten gebraucht),
-- die zum Template passenden Inhalte/Eigenschaften (DisplayName, Description, Rarity, gültige Referenzen auf Meshes/Materialien/Animationen usw.). OFMT **erfindet keine** 14.60-Feldstrukturen; die Gameplay-Felder in den Templates müssen stimmen.
+- a cooked `.uasset` file (required) and optionally the matching `.uexp` (handled as a pair and stored under the new name),
+- optional companion files `.ubulk` / `.uptnl` (renamed along with the asset; `.ubulk` is needed for mesh/bulk data, for example),
+- content/properties that match the template (DisplayName, Description, Rarity, valid references to meshes/materials/animations, etc.). OFMT **does not invent** 14.60 field structures; the gameplay fields in the templates must be correct.
 
-Empfohlen: speichere Templates versioniert bzw. lesbar (z. B. aus UAssetGUI) oder lege eine passende `.usmap`-Mappings-Datei daneben (`--mappings`). Dann kann OFMT Namen und Pfade automatisch umschreiben und das Ergebnis per Read-back prüfen.
+Recommended: store templates versioned or readable (for example from UAssetGUI), or place a matching `.usmap` mappings file next to them (`--mappings`). Then OFMT can rewrite names and paths automatically and verify the result by reading it back.
 
 ## 2. Manifest (`ofmt.custom-items/1`)
 
-Ein Manifest beschreibt einen Pack mit **einem Codename** und beliebig vielen Asset-Einträgen. Template-Pfade sind relativ zur Manifest-Datei (oder absolut). Unbekannte Rollen, ungültige Codenames/IDs, Pfad-Traversal (`..`), fehlende oder nicht lesbare Templates und Klassen, die nicht zur Rolle passen, werden vor jedem Schreibzugriff abgelehnt.
+A manifest describes a pack with **one codename** and any number of asset entries. Template paths are relative to the manifest file (or absolute). Unknown roles, invalid codenames/IDs, path traversal (`..`), missing or unreadable templates, and classes that do not match the role are rejected before any write operation.
 
 ```json
 {
   "format": "ofmt.custom-items/1",
-  "codename": "MeinSkin",
-  "displayName": "Mein Skin",
+  "codename": "MySkin",
+  "displayName": "My Skin",
   "items": [
     {
       "role": "CID",
@@ -39,13 +39,13 @@ Ein Manifest beschreibt einen Pack mit **einem Codename** und beliebig vielen As
     {
       "role": "HID",
       "template": "templates/HID_Template.uasset",
-      "dependsOn": ["HS_MeinSkin"]
+      "dependsOn": ["HS_MySkin"]
     },
     {
       "role": "HS",
       "template": "templates/HS_Template.uasset",
       "templatePackagePath": "/Game/Templates/HS_Template",
-      "dependsOn": ["CP_Body_MeinSkin", "CP_Head_MeinSkin"]
+      "dependsOn": ["CP_Body_MySkin", "CP_Head_MySkin"]
     },
     {
       "role": "CP",
@@ -59,125 +59,125 @@ Ein Manifest beschreibt einen Pack mit **einem Codename** und beliebig vielen As
     },
     {
       "role": "Montage",
-      "id": "MeinSkin_Lobby_Montage",
+      "id": "MySkin_Lobby_Montage",
       "template": "templates/Montage_Template.uasset"
     },
     {
       "role": "SoundCue",
-      "id": "MeinSkin_Cue",
+      "id": "MySkin_Cue",
       "template": "templates/SoundCue_Template.uasset"
     }
   ]
 }
 ```
 
-Für ein Emote-Pack reicht z. B.:
+For an emote pack, this is enough, for example:
 
 ```json
 {
   "format": "ofmt.custom-items/1",
-  "codename": "MeinEmote",
+  "codename": "MyEmote",
   "items": [
     { "role": "EID", "template": "templates/EID_Template.uasset" },
-    { "role": "Montage", "template": "templates/Montage_Template.uasset", "dependsOn": ["EID_MeinEmote"] },
+    { "role": "Montage", "template": "templates/Montage_Template.uasset", "dependsOn": ["EID_MyEmote"] },
     { "role": "SoundCue", "template": "templates/SoundCue_Template.uasset" }
   ]
 }
 ```
 
-### Felder im Detail
+### Fields in detail
 
-- **`codename`** (Pflicht): nur Buchstaben, Ziffern, `_`; max. 64 Zeichen. Keine Pfadtrenner oder `..`.
-- **`role`**: `CID`, `EID`, `HID`, `HS`, `CP`, `Montage` (auch `AnimationMontage`) oder `SoundCue` (Groß-/Kleinschreibung egal).
-- **`template`** (Pflicht): Pfad zur `.uasset`-Vorlage.
-- **`id`** (optional): eigener Zielname. Bei CID/EID/HID/HS/CP gelten die Präfixe `CID_`, `EID_`, `HID_`, `HS_`, `CP_`. Ohne `id` wird aus Codename/Part abgeleitet. Montage/SoundCue brauchen bei mehreren Assets derselben Rolle eindeutige `id`-Werte.
-- **`part`** (nur CP): z. B. `Body`, `Head`, `FaceAcc`, `Hat`, `Charm`. Erzeugt `CP_<Part>_<Codename>`, wenn keine `id` angegeben ist.
-- **`contentPath`** (optional): überschreibt den Standardpfad, muss mit `/Game/` beginnen und darf nur Buchstaben, Ziffern, `_` und `/` enthalten (kein `..`).
-- **`templatePackagePath`** (optional): der `/Game/...`-Paketpfad, den die Vorlage intern für sich selbst verwendet (z. B. `/Game/Templates/HS_Template`). OFMT ersetzt damit `<templatePackagePath>` → Ziel-Paketpfad und `<templatePackagePath>.<TemplateName>` → Ziel-Objektpfad. Das ist besonders wichtig, wenn eine Vorlage auf sich selbst oder andere Pack-Assets verweist.
-- **`replacements`** (optional): weitere exakte Name-Map-Ersetzungen `{ "AlterName": "NeuerName" }` (entspricht „Replace all references in name map“ in UAssetGUI). Nützlich für Sonderfälle, in denen die Vorlage andere interne Namen nutzt.
-- **`dependsOn`** (optional): Liste von Ziel-IDs/-Namen oder Objektpfaden anderer Einträge im selben Manifest. Jede Abhängigkeit muss im Manifest existieren; sie wird im Pack-Report als Objektpfad aufgeführt. Die eigentlichen Template-Referenzen (z. B. `Specializations`, `CharacterParts`, `AnimMontage`) müssen in der Vorlage liegen und über die automatischen Ersetzungen bzw. `replacements` umgeschrieben werden.
-- **`tags`** (optional): zusätzliche `AssetRegistry`-Tags (`{ "Schlüssel": "Wert" }`) für den Eintrag. CID/EID erhalten automatisch `PrimaryAssetType`, `PrimaryAssetName` und `ItemType` (`AthenaCharacter` bzw. `AthenaDance`).
+- **`codename`** (required): letters, digits, `_` only; max. 64 characters. No path separators or `..`.
+- **`role`**: `CID`, `EID`, `HID`, `HS`, `CP`, `Montage` (also `AnimationMontage`) or `SoundCue` (case-insensitive).
+- **`template`** (required): path to the `.uasset` template.
+- **`id`** (optional): custom target name. For CID/EID/HID/HS/CP the prefixes `CID_`, `EID_`, `HID_`, `HS_`, `CP_` apply. Without `id`, the name is derived from the codename/part. Montage/SoundCue need unique `id` values when there are several assets of the same role.
+- **`part`** (CP only): for example `Body`, `Head`, `FaceAcc`, `Hat`, `Charm`. Creates `CP_<Part>_<Codename>` when no `id` is given.
+- **`contentPath`** (optional): overrides the default path; must start with `/Game/` and may contain only letters, digits, `_` and `/` (no `..`).
+- **`templatePackagePath`** (optional): the `/Game/...` package path that the template uses internally for itself (for example `/Game/Templates/HS_Template`). OFMT uses it to replace `<templatePackagePath>` → target package path and `<templatePackagePath>.<TemplateName>` → target object path. This is especially important when a template references itself or other pack assets.
+- **`replacements`** (optional): additional exact name-map replacements `{ "OldName": "NewName" }` (equivalent to "Replace all references in name map" in UAssetGUI). Useful for special cases where the template uses other internal names.
+- **`dependsOn`** (optional): list of target IDs/names or object paths of other entries in the same manifest. Every dependency must exist in the manifest; it is listed as an object path in the pack report. The actual template references (for example `Specializations`, `CharacterParts`, `AnimMontage`) must be in the template and rewritten through the automatic replacements or `replacements`.
+- **`tags`** (optional): additional `AssetRegistry` tags (`{ "Key": "Value" }`) for the entry. CID/EID automatically receive `PrimaryAssetType`, `PrimaryAssetName` and `ItemType` (`AthenaCharacter` or `AthenaDance`).
 
-### Automatische Referenz-Ersetzungen
+### Automatic reference replacements
 
-Beim Stagen einer lesbaren Vorlage (nicht Raw-Modus):
+When staging a readable template (not raw mode):
 
-1. `<TemplateName>` → `<Zielname>` (Objektname/Exportname),
-2. `<templatePackagePath>` → `<Ziel-Paketname>` und `<templatePackagePath>.<TemplateName>` → `<Ziel-Objektpfad>`,
-3. Name-Map-Einträge der Vorlage, die mit `/Game/` beginnen und auf `/<TemplateName>` bzw. `.<TemplateName>` enden, werden auf Ziel-Paket/Objektpfad umgeschrieben,
-4. Referenzen auf andere Templates desselben Manifests werden umgeschrieben, wenn deren `templatePackagePath` bekannt ist oder ihr Template-Dateiname eindeutig ist,
-5. danach folgen deine `replacements`.
+1. `<TemplateName>` → `<TargetName>` (object name/export name),
+2. `<templatePackagePath>` → `<target package name>` and `<templatePackagePath>.<TemplateName>` → `<target object path>`,
+3. name-map entries of the template that start with `/Game/` and end with `/<TemplateName>` or `.<TemplateName>` are rewritten to the target package/object path,
+4. references to other templates of the same manifest are rewritten when their `templatePackagePath` is known or their template file name is unique,
+5. your `replacements` follow after that.
 
-Nach dem Speichern wird das Ergebnis geöffnet und geprüft. Öffnet OFMT eine Vorlage im **Raw-Modus** (z. B. unversionierte 14.60-Datei ohne `.usmap`), wird sie nur unter dem neuen Dateinamen kopiert und mit einer Warnung gemeldet – interne Referenzen werden dann **nicht** verändert. Nutze in dem Fall eine versionierte/UAssetGUI-gespeicherte Vorlage, `--mappings <datei.usmap>` oder benenne die Vorlage vorher selbst in UAssetGUI um.
+After saving, the result is opened and checked. If OFMT opens a template in **raw mode** (for example an unversioned 14.60 file without `.usmap`), it is only copied under the new file name and reported with a warning – internal references are then **not** changed. In that case, use a versioned/UAssetGUI-saved template, `--mappings <file.usmap>`, or rename the template in UAssetGUI yourself beforehand.
 
-## 3. CLI-Ablauf
+## 3. CLI workflow
 
 ```powershell
-# 1) Pack bauen (neue eigenständige AssetRegistry.bin)
-ofmt items custom build mein-manifest.json --out pack --json pack-report.json
+# 1) Build pack (new standalone AssetRegistry.bin)
+ofmt items custom build my-manifest.json --out pack --json pack-report.json
 
-# Mit bestehender AssetRegistry.bin aktualisieren (Einträge bleiben erhalten)
-ofmt items custom build mein-manifest.json --out pack --base-registry AssetRegistry.bin
+# Update with an existing AssetRegistry.bin (entries are preserved)
+ofmt items custom build my-manifest.json --out pack --base-registry AssetRegistry.bin
 
-# Ohne AssetRegistry.bin (nur Content + Manifest)
-ofmt items custom build mein-manifest.json --out pack --no-registry
+# Without AssetRegistry.bin (content + manifest only)
+ofmt items custom build my-manifest.json --out pack --no-registry
 
-# Unversionierte Vorlagen mit Mappings lesen/patchen
-ofmt items custom build mein-manifest.json --out pack --mappings 14.60.usmap
+# Read/patch unversioned templates with mappings
+ofmt items custom build my-manifest.json --out pack --mappings 14.60.usmap
 ```
 
-Optionen: `--out <ordner>` (Pflicht), `--base-registry <AssetRegistry.bin>`, `--no-registry`, `--mappings <datei.usmap>`, `--overwrite` (Zielordner darf bereits Dateien aus einem früheren Pack enthalten; Vorlagen werden nie überschrieben), `--json <report.json>`.
+Options: `--out <folder>` (required), `--base-registry <AssetRegistry.bin>`, `--no-registry`, `--mappings <file.usmap>`, `--overwrite` (target folder may already contain files from an earlier pack; templates are never overwritten), `--json <report.json>`.
 
-**Ausgabeordner:**
+**Output folder:**
 
 ```text
 pack/
-  AssetRegistry.bin                         (sofern nicht --no-registry)
-  custom-items.manifest.json                (generierter Report mit allen Pfaden, SHA-256, Warnungen)
-  FortniteGame/Content/Athena/Items/Cosmetics/Characters/CID_MeinSkin.uasset
-  FortniteGame/Content/Athena/Items/Cosmetics/Characters/MeinSkin/HID_MeinSkin.uasset
-  FortniteGame/Content/Athena/Items/Cosmetics/Characters/MeinSkin/HID_MeinSkin.uexp
+  AssetRegistry.bin                         (unless --no-registry)
+  custom-items.manifest.json                (generated report with all paths, SHA-256, warnings)
+  FortniteGame/Content/Athena/Items/Cosmetics/Characters/CID_MySkin.uasset
+  FortniteGame/Content/Athena/Items/Cosmetics/Characters/MySkin/HID_MySkin.uasset
+  FortniteGame/Content/Athena/Items/Cosmetics/Characters/MySkin/HID_MySkin.uexp
   ...
 ```
 
-Bei bestehendem Zielordner bricht OFMT **vor** dem Schreiben ab, wenn bereits eine Zieldatei, `AssetRegistry.bin` oder `custom-items.manifest.json` existiert (außer `--overwrite`). Bei `--overwrite` werden die neuen Dateien überschrieben; nicht mehr im Manifest enthaltene Altdateien werden nicht automatisch gelöscht. Die Quell-Templates bleiben unverändert.
+If the target folder already exists, OFMT aborts **before** writing when a target file, `AssetRegistry.bin` or `custom-items.manifest.json` already exists (unless `--overwrite` is set). With `--overwrite`, the new files are overwritten; old files no longer present in the manifest are not deleted automatically. Source templates remain unchanged.
 
-**Registry aus einem Content-Ordner bauen/aktualisieren:**
+**Build/update the registry from a content folder:**
 
 ```powershell
 ofmt items custom registry pack --out AssetRegistry.bin
 ofmt items custom registry pack --out AssetRegistry.bin --base AssetRegistry.bin --overwrite
 ```
 
-`items custom registry` findet `FortniteGame/Content` unter dem Ordner (oder nutzt den Ordner selbst als Content-Root), sammelt alle `.uasset`-Dateien und schreibt bzw. aktualisiert die Registry. Ohne `--overwrite` wird eine vorhandene Ausgabedatei nicht überschrieben. Mit `--base` werden bestehende Einträge beibehalten; gleiche Paketnamen (`PackageName`) werden aktualisiert statt doppelt angelegt.
+`items custom registry` finds `FortniteGame/Content` under the folder (or uses the folder itself as content root), collects all `.uasset` files, and writes or updates the registry. Without `--overwrite`, an existing output file is not overwritten. With `--base`, existing entries are preserved; matching package names (`PackageName`) are updated instead of duplicated.
 
-**Weiter bis zum Paket:**
+**Onward to the package:**
 
 ```powershell
-# Classic-Pak (enthält FortniteGame/Content/..., AssetRegistry.bin und custom-items.manifest.json)
+# Classic pak (contains FortniteGame/Content/..., AssetRegistry.bin and custom-items.manifest.json)
 ofmt items pak-pack pack OFMT_CustomItems.pak
 ofmt items pak-verify OFMT_CustomItems.pak
 
-# IoStore, falls retoc installiert ist
+# IoStore, if retoc is installed
 ofmt items retoc-to-zen pack OFMT_CustomItems.utoc --version UE4_26
 ```
 
-Hinweis: `pak-pack` packt den übergebenen Staging-Ordner mit relativen Pfaden. Wenn `custom-items.manifest.json` nicht in den Pak-Inhalt soll, kopiere vorher nur `FortniteGame/` und die gewünschte `AssetRegistry.bin` in einen leeren Staging-Ordner. Die Registry kann alternativ mit `--base` aus der echten Spiel-Registry aktualisiert werden, statt eine neue anzulegen (siehe unten).
+Note: `pak-pack` packs the given staging folder with relative paths. If `custom-items.manifest.json` should not be inside the pak content, first copy only `FortniteGame/` and the desired `AssetRegistry.bin` into an empty staging folder. Alternatively, the registry can be updated with `--base` from the real game registry instead of creating a new one (see below).
 
 ## 4. AssetRegistry.bin
 
-- **Format:** UE-4.26-AssetRegistry (Version 6): 16-Byte-Versions-GUID, Version, String-Tabellen-Offset, Eintragsanzahl, `FAssetData`-Einträge (ObjectPath, PackagePath, AssetClass, PackageName, AssetName, Tags, ChunkIDs, PackageTags), 8-Byte-Nullblock und String-Tabelle mit Hashes.
-- **Mit `--base-registry` / `--base`:** Header (inkl. Version und GUID) sowie alle vorhandenen Einträge, Tags, ChunkIDs und PackageTags bleiben erhalten; neue Pakete werden angehängt, gleiche `PackageName`-Einträge ersetzt.
-- **Ohne Basis:** OFMT schreibt eine eigenständige Version-6-Registry mit der UE-4.26-Registry-Versions-GUID. Die Datei wird nach dem Schreiben erneut binär geparst und über `AssetRegistrySearchService` geprüft (jedes neue Paket muss auffindbar sein).
-- **Klassen:** Die Registry übernimmt die tatsächlich gelesene Exportklasse der Vorlage; im Raw-Modus fällt sie auf die rollentypische Klasse zurück (mit Warnung).
-- **Tags:** CID erhält `PrimaryAssetType=AthenaCharacter`, `PrimaryAssetName=<Name>`, `ItemType=AthenaCharacter`; EID analog `AthenaDance`. Eigene Tags kommen aus `"tags"` im Manifest.
-- **Grenze:** Die erzeugte Registry wurde in der Cloud mit OFMT-Reader, Suchservice und einer echten UE-4.26-Registry-Vorlage geprüft. Ob der Ziel-14.60-Client eine eigenständige Registry ohne `--base-registry` akzeptiert, lässt sich ohne echte Spiel-/Build-Dateien nicht zusichern; für maximale Kompatibilität nimm eine bestehende `AssetRegistry.bin` deines Builds als Basis oder lade die Assets zusätzlich über ein eigenes Paket/Loader-Setup.
+- **Format:** UE 4.26 AssetRegistry (version 6): 16-byte version GUID, version, string table offset, entry count, `FAssetData` entries (ObjectPath, PackagePath, AssetClass, PackageName, AssetName, Tags, ChunkIDs, PackageTags), 8-byte null block, and string table with hashes.
+- **With `--base-registry` / `--base`:** the header (including version and GUID) and all existing entries, tags, ChunkIDs and PackageTags are preserved; new packages are appended, matching `PackageName` entries are replaced.
+- **Without a base:** OFMT writes a standalone version 6 registry with the UE 4.26 registry version GUID. After writing, the file is parsed again as binary and checked through `AssetRegistrySearchService` (every new package must be findable).
+- **Classes:** the registry uses the actually read export class of the template; in raw mode it falls back to the class typical for the role (with a warning).
+- **Tags:** CID receives `PrimaryAssetType=AthenaCharacter`, `PrimaryAssetName=<Name>`, `ItemType=AthenaCharacter`; EID uses `AthenaDance` analogously. Custom tags come from `"tags"` in the manifest.
+- **Limit:** the generated registry was verified in the cloud with the OFMT reader, search service and a real UE 4.26 registry template. Whether the target 14.60 client accepts a standalone registry without `--base-registry` cannot be guaranteed without real game/build files; for maximum compatibility, use an existing `AssetRegistry.bin` from your build as the base or additionally load the assets through your own pak/loader setup.
 
-## 5. Grenzen und ehrliche Hinweise
+## 5. Limits and honest notes
 
-- OFMT liefert **keine** Spiel-Assets, Templates, Meshes, Texturen, Animationen oder Sounds mit. Alles, was du nicht selbst als Template einbringst, fehlt im Pack.
-- OFMT **kocht/kompiliert nicht**. Vorlagen müssen gekochte `.uasset`-Dateien sein; eigene Meshes/Animationen musst du vorher im passenden UE-/UAssetGUI-Workflow erzeugen.
-- Automatische Referenz-Ersetzungen arbeiten auf Name-Map-Einträgen. Felder, die keine Namen sind (z. B. Zahlen, Struct-Werte) oder abweichende interne Namen verwenden, musst du im Template setzen oder über `replacements` abdecken.
-- Getestet ist der Ablauf mit synthetischen UE-4.26-Assets (alle sieben Rollen, `.uexp`-Paare, `.ubulk`, Referenz-Patching, Manifest, Registry-Erstellung/-Update). Ein echter 14.60-Client-Test mit realen Templates ist auf JunJuns Windows-PC mit dem Spielbuild nachzuholen; die Template-Struktur der echten 14.60-Assets (z. B. exakte Pfade in `HID`/`HS`/`CID`) muss dabei stimmen.
-- OFMT verändert niemals deine Template-Quelldateien. Für Updates eines Packs nutze `--overwrite` oder einen neuen Ausgabeordner und hebe Sicherungen deiner Mods auf.
-- Nutze nur Assets, die du legal besitzt und für Mods verwenden darfst; Epic-/Fortnite-Assets dürfen nicht weiterverteilt werden.
+- OFMT ships **no** game assets, templates, meshes, textures, animations or sounds. Everything you do not provide yourself as a template is missing from the pack.
+- OFMT **does not cook/compile**. Templates must be cooked `.uasset` files; custom meshes/animations must be created beforehand in a suitable UE/UAssetGUI workflow.
+- Automatic reference replacements work on name-map entries. Fields that are not names (for example numbers, struct values) or that use different internal names must be set in the template or covered through `replacements`.
+- The workflow is tested with synthetic UE 4.26 assets (all seven roles, `.uexp` pairs, `.ubulk`, reference patching, manifest, registry creation/update). A real 14.60 client test with real templates still has to be done on JunJun's Windows PC with the game build; the template structure of the real 14.60 assets (for example exact paths in `HID`/`HS`/`CID`) must be correct for that.
+- OFMT never alters your template source files. To update a pack, use `--overwrite` or a new output folder and keep backups of your mods.
+- Use only assets that you legally own and may use for mods; Epic/Fortnite assets must not be redistributed.

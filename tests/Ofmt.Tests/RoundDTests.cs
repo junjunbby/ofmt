@@ -114,7 +114,7 @@ public sealed class RoundDTests
         var workbench = UAssetWorkbench.Open(RealZenFixturePath);
         Assert.True(workbench.IsZenIoStore);
         Assert.True(workbench.IsZenRawMode);
-        Assert.Contains("Zen-IoStore-Asset erkannt", workbench.ContainerFormat);
+        Assert.Contains("Zen-IoStore asset detected", workbench.ContainerFormat);
         Assert.Equal(55, workbench.NameCount);
         Assert.Equal(1, workbench.ExportCount);
 

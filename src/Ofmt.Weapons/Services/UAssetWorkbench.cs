@@ -220,7 +220,7 @@ public sealed class UAssetWorkbench
             catch (Exception exception) when (exception is not OperationCanceledException and not OutOfMemoryException)
             {
                 throw new InvalidDataException(
-                    $"{zen.DetectionMessage}: Zen-Paket konnte nicht gelesen werden: {exception.Message}", exception);
+                    $"{zen.DetectionMessage}: Zen package could not be read: {exception.Message}", exception);
             }
 
             binding.Asset.FilePath = assetPath;
@@ -238,8 +238,8 @@ public sealed class UAssetWorkbench
             catch (Exception exception) when (mappings is null && (exception is InvalidMappingsException || exception.InnerException is InvalidMappingsException))
             {
                 legacyRawModeReason =
-                    "Keine Mappings geladen: Dieses Legacy-Asset speichert unversionierte Properties, deren Namen und Typen ohne passende .usmap nicht gelesen werden können. " +
-                    "Header, Namen, Imports und Exporte sind lesbar; die Exporte erscheinen als Raw-Daten mit FUnversionedHeader, Namen und Strings. Mit --mappings <datei.usmap> öffnen.";
+                    "No mappings loaded: This legacy asset stores unversioned properties whose names and types cannot be read without matching .usmap mappings. " +
+                    "Header, names, imports and exports are readable; exports appear as raw data with FUnversionedHeader, names and strings. Open with --mappings <file.usmap>.";
                 return CreateAndRead(assetPath, engine, mappings, normalizedOverrides, skipParsingExports: true);
             }
         }
@@ -281,8 +281,8 @@ public sealed class UAssetWorkbench
             if (mappings is null && asset.HasUnversionedProperties && legacyRawModeReason is null)
             {
                 legacyRawModeReason =
-                    "Keine Mappings geladen: Dieses Legacy-Asset speichert unversionierte Properties, deren Namen und Typen ohne passende .usmap nicht gelesen werden können. " +
-                    "Header, Namen, Imports und Exporte sind lesbar; die Exporte erscheinen als Raw-Daten mit FUnversionedHeader, Namen und Strings. Mit --mappings <datei.usmap> öffnen.";
+                    "No mappings loaded: This legacy asset stores unversioned properties whose names and types cannot be read without matching .usmap mappings. " +
+                    "Header, names, imports and exports are readable; exports appear as raw data with FUnversionedHeader, names and strings. Open with --mappings <file.usmap>.";
             }
             else if (legacyRawModeReason is null)
             {
@@ -3131,7 +3131,7 @@ public sealed class UAssetWorkbench
                 catch (Exception exception) when (exception is not OperationCanceledException and not OutOfMemoryException)
                 {
                     throw new InvalidDataException(
-                        $"Zen-IoStore-Asset konnte nicht geschrieben werden ({_zen.LayoutLabel}): {exception.Message}", exception);
+                        $"Zen-IoStore asset could not be written ({_zen.LayoutLabel}): {exception.Message}", exception);
                 }
 
                 File.WriteAllBytes(stagedFull, zenBytes);
@@ -3141,13 +3141,13 @@ public sealed class UAssetWorkbench
                     var reopened = Open(stagedFull, _requestedEngine, _mappingsPath);
                     if (!reopened.IsZenIoStore)
                     {
-                        throw new InvalidDataException("Die geschriebene Datei wurde nicht wieder als Zen-IoStore-Asset erkannt.");
+                        throw new InvalidDataException("The written file was not detected as a Zen-IoStore asset on read-back.");
                     }
                 }
                 catch (Exception exception) when (exception is not OperationCanceledException and not OutOfMemoryException)
                 {
                     throw new InvalidDataException(
-                        $"Gespeichertes Zen-IoStore-Asset konnte nicht wieder gelesen werden: {exception.Message}", exception);
+                        $"Saved Zen-IoStore asset could not be read back: {exception.Message}", exception);
                 }
 
                 CommitStagedAsset(stagingDir, full, overwrite);

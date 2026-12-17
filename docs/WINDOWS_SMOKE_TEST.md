@@ -1,127 +1,127 @@
-# Windows-Schnelltest (`scripts\windows-smoke`)
+# Windows Smoke Test (`scripts\windows-smoke`)
 
-**Stand:** 16.12.2026  
-**Zweck:** Auf dem Windows-PC in einem Lauf prüfen, ob die Lösung baut, die CLI startet, die engine-unabhängigen Selbsttests bestehen und die wichtigsten Pfade stimmen. Danach steht eine kurze Klick-Anleitung für die App.
+**Last updated:** 2026-12-16  
+**Purpose:** Check in one run on the Windows PC that the solution builds, the CLI starts, the engine-independent self-tests pass and the most important paths are correct. After that, a short click guide for the app follows.
 
-Der Test braucht **kein Unreal Engine, kein Fortnite und keine Admin-Rechte**. Unreal/Fortnite werden nur für den optionalen Cook-Trockenlauf berührt; fehlt die Konfiguration, ist das eine Warnung, kein Fehler.
+The test needs **no Unreal Engine, no Fortnite and no admin rights**. Unreal/Fortnite are touched only for the optional cook dry-run; if the configuration is missing, that is a warning, not an error.
 
 ---
 
-## 1. Ausführen
+## 1. Run it
 
-Im Repository-Ordner (dort, wo `OFMT.slnx` liegt):
+In the repository folder (where `OFMT.slnx` lives):
 
 ```powershell
-# Variante 1: Doppelklick im Explorer oder in einer PowerShell/cmd:
+# Option 1: double-click in Explorer or run in PowerShell/cmd:
 scripts\windows-smoke.cmd
 
-# Variante 2: direkt mit Windows PowerShell:
+# Option 2: directly with Windows PowerShell:
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts\windows-smoke.ps1
 
-# Variante 3: mit Optionen:
+# Option 3: with options:
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts\windows-smoke.ps1 -Configuration Release
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts\windows-smoke.ps1 -SkipBuild
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts\windows-smoke.ps1 -KeepArtifacts -ReportDirectory artifacts\windows-smoke
 ```
 
-Voraussetzungen: **.NET 10 SDK** (`dotnet --version` zeigt `10.x`), Windows 10/11 x64. Für die App zusätzlich die WebView2 Runtime (auf Windows 10/11 meist vorhanden).
+Requirements: **.NET 10 SDK** (`dotnet --version` shows `10.x`), Windows 10/11 x64. For the app additionally the WebView2 Runtime (usually present on Windows 10/11).
 
-### Optionen
+### Options
 
-| Option | Bedeutung |
+| Option | Meaning |
 |---|---|
-| `-Configuration Release` | Build-Konfiguration (Standard `Release`). |
-| `-SkipBuild` | Kein `dotnet build`; nur vorhandene Build-Ausgaben prüfen. |
-| `-ReportDirectory <ordner>` | Ziel für Bericht und Logs (Standard `artifacts\windows-smoke`). |
-| `-KeepArtifacts` | Temporäre Selbsttest-Dateien behalten (`selftest --keep`). |
+| `-Configuration Release` | Build configuration (default `Release`). |
+| `-SkipBuild` | No `dotnet build`; only check existing build outputs. |
+| `-ReportDirectory <folder>` | Target for report and logs (default `artifacts\windows-smoke`). |
+| `-KeepArtifacts` | Keep temporary self-test files (`selftest --keep`). |
 
-### Ablauf des Skripts
+### Script flow
 
-1. **Pflichtdateien und `dotnet`:** prüft `OFMT.slnx`, `Ofmt.App.csproj`, `Ofmt.Cli.csproj` und die .NET-Version (10.x erwartet, sonst Warnung/Fehler mit Download-Hinweis).
-2. **Build:** `dotnet build OFMT.slnx -c Release -p:EnableWindowsTargeting=true`; vollständiges Log in `build.log`. Fehler → Abbruch mit Verweis auf Log und `docs\TROUBLESHOOTING.md`.
-3. **Build-Ausgaben:** sucht `ofmt.dll` und `ofmt.exe` unter `src\...\bin\<Configuration>`.
-4. **Settings-Datei:** liest `%LOCALAPPDATA%\OFMT\settings.json` (falls vorhanden), meldet gesetzte Pfade und die Zahl der Map-Struct-Type-Overrides; fehlt sie, gibt es einen Hinweis (Warnung) auf `SETTINGS → PATHS & TOOLS`.
-5. **CLI-Start:** `ofmt.dll --help`.
-6. **CLI-Selbsttest:** `ofmt.dll selftest --json <report>\selftest.json` – 16 engine-unabhängige Checks (Engine-Versionen, Settings/Overrides, DataTable-Anlage, Undo/Redo, Replace all references, Clipboard, neue Property-Typen, Save/Read-back, Cross-Asset-Paste, `.usmap`-Patch, In-place-Backup, freundliche Fehlermeldungen, CSV/JSON-Export+Validierung, DataTable-Massenänderungen/Import, Asset-Diff, Batch-Replace, `.usmap`-Vergleich/-Prüfung, Guard-Ablehnung abgeschnittener Dateien).
-7. **Werkzeugerkennung:** `items tools` (Warnung, wenn die CLI mit Fehler endet).
-8. **Cook-Trockenlauf:** `items cook --dry-run` – zeigt die Unreal-Kommandozeile, startet aber kein Unreal. Fehlt Unreal/.uproject, ist das eine Warnung mit Hinweis auf die Pfadeinstellungen.
-9. **Bericht:** schreibt `report.txt` und `smoke-report.json` in den Reportordner.
+1. **Required files and `dotnet`:** checks `OFMT.slnx`, `Ofmt.App.csproj`, `Ofmt.Cli.csproj` and the .NET version (10.x expected, otherwise warning/error with download hint).
+2. **Build:** `dotnet build OFMT.slnx -c Release -p:EnableWindowsTargeting=true`; full log in `build.log`. Error → abort with a reference to the log and `docs\TROUBLESHOOTING.md`.
+3. **Build outputs:** looks for `ofmt.dll` and `ofmt.exe` under `src\...\bin\<Configuration>`.
+4. **Settings file:** reads `%LOCALAPPDATA%\OFMT\settings.json` (if present), reports configured paths and the number of map struct type overrides; if it is missing, there is a hint (warning) about `SETTINGS → PATHS & TOOLS`.
+5. **CLI start:** `ofmt.dll --help`.
+6. **CLI self-test:** `ofmt.dll selftest --json <report>\selftest.json` – 16 engine-independent checks (engine versions, settings/overrides, DataTable creation, undo/redo, replace all references, clipboard, new property types, save/read-back, cross-asset paste, `.usmap` patch, in-place backup, friendly error messages, CSV/JSON export+validation, DataTable bulk changes/import, asset diff, batch replace, `.usmap` compare/check, guard rejection of truncated files).
+7. **Tool detection:** `items tools` (warning if the CLI exits with an error).
+8. **Cook dry-run:** `items cook --dry-run` – shows the Unreal command line but does not start Unreal. If Unreal/.uproject is missing, that is a warning with a hint about the path settings.
+9. **Report:** writes `report.txt` and `smoke-report.json` to the report folder.
 
-### Exit-Codes
+### Exit codes
 
-| Code | Bedeutung |
+| Code | Meaning |
 |---|---|
-| `0` | Kein Fehler (möglicherweise Warnungen, z. B. Settings/Pfade noch nicht gesetzt). |
-| `1` | Mindestens ein Fehler (Build, CLI-Start, Selbsttest). Logs und `report.txt` lesen. |
+| `0` | No errors (possibly warnings, for example settings/paths not set yet). |
+| `1` | At least one error (build, CLI start, self-test). Read logs and `report.txt`. |
 
-Unter Windows PowerShell 5.1 ist der Bericht ASCII/UTF-8 geschrieben; die Logs liegen im selben Ordner (`build.log`, `selftest.log`, `selftest.json`, `tools.log`, `cook-dry-run.log`, `cli-help.log`).
+Under Windows PowerShell 5.1 the report is written as ASCII/UTF-8; the logs are in the same folder (`build.log`, `selftest.log`, `selftest.json`, `tools.log`, `cook-dry-run.log`, `cli-help.log`).
 
 ---
 
-## 2. Was danach in der App zu klicken ist
+## 2. What to click in the app afterwards
 
-Starte die App (z. B. `src\Ofmt.App\bin\Release\net10.0-windows10.0.19041.0\win-x64\ofmt.exe` oder `dotnet run --project src\Ofmt.App\Ofmt.App.csproj -c Release`).
+Start the app (for example `src\Ofmt.App\bin\Release\net10.0-windows10.0.19041.0\win-x64\ofmt.exe` or `dotnet run --project src\Ofmt.App\Ofmt.App.csproj -c Release`).
 
-### A. Settings prüfen
+### A. Check Settings
 
-1. Oben rechts **SETTINGS** öffnen.
-2. **PATHS & TOOLS:** Pfade kontrollieren (UNREAL EDITOR, UNREAL PROJECT, PAKS FOLDER, Export-/Workspace-Ordner, optional UASSETGUI/FModel/Blender/retoc/repak, MAPPINGS). Mit **BROWSE…** prüfen, ob „File found“/„Folder found“ erscheint. Dann **SAVE SETTINGS**.
-3. Im Bereich **UASSET WORKBENCH**:
-   - **EXPAND TREE WHEN AN ASSET OPENS:** `Default` (empfohlen), `All` oder `Collapsed` wählen.
-   - **Remember expand/collapse per asset (this session):** an lassen, wenn die App das Auf-/Zuklappen pro Asset merken soll.
-   - **Hide read-only rows in the property tree:** aus lassen für den ersten Blick, danach testweise einschalten.
-   - **SAVE SETTINGS** drücken und die App einmal neu starten, um zu prüfen, dass die Optionen erhalten bleiben.
+1. Open **SETTINGS** in the top right.
+2. **PATHS & TOOLS:** check the paths (UNREAL EDITOR, UNREAL PROJECT, PAKS FOLDER, export/workspace folders, optional UASSETGUI/FModel/Blender/retoc/repak, MAPPINGS). Use **BROWSE…** to check that "File found"/"Folder found" appears. Then **SAVE SETTINGS**.
+3. In the **UASSET WORKBENCH** section:
+   - **EXPAND TREE WHEN AN ASSET OPENS:** choose `Default` (recommended), `All` or `Collapsed`.
+   - **Remember expand/collapse per asset (this session):** leave on if the app should remember expand/collapse per asset.
+   - **Hide read-only rows in the property tree:** leave off for the first look, then switch on for a test.
+   - Press **SAVE SETTINGS** and restart the app once to check that the options are preserved.
 
-### B. UAsset Workbench – Basistest
+### B. UAsset Workbench – basic test
 
-1. Topbar **UASSET** wählen.
-2. **OPEN ASSET** → eine `.uasset` (oder das `.uasset` eines Split-Paars) wählen, z. B. ein Fixture aus `assets/` bzw. deinen FModel-Export. Engine-Version `UE 4.26` prüfen; bei unversionierten Assets unter `.USMAP MAPPINGS` die `.usmap` wählen.
-3. Im Baum eine Zeile aufklappen, ein Feld mit Zahlenwert auswählen, Wert ändern, **APPLY VALUE**.
-4. **UNDO (Ctrl+Z)** und **REDO (Ctrl+Y)** klicken – der alte/neue Wert muss zurückkommen.
-5. Filtertext in das Suchfeld tippen (z. B. `Dmg`); Trefferzweige müssen sich öffnen, Filter leeren.
-6. **HIDE READ-ONLY** in der Toolbar an/aus klicken; nur-lesbare Zeilen (z. B. Format-Text) verschwinden bzw. erscheinen wieder.
-7. **SAVE COPY AS .UASSET** → neue Datei speichern; die Quelle bleibt unverändert. Die Kopie mit **OPEN ASSET** erneut öffnen und den Wert prüfen.
+1. Choose **UASSET** in the top bar.
+2. **OPEN ASSET** → choose a `.uasset` (or the `.uasset` of a split pair), for example a fixture from `assets/` or your FModel export. Check the engine version `UE 4.26`; for unversioned assets choose the `.usmap` under `.USMAP MAPPINGS`.
+3. Expand a row in the tree, select a field with a numeric value, change the value, **APPLY VALUE**.
+4. Click **UNDO (Ctrl+Z)** and **REDO (Ctrl+Y)** – the old/new value must come back.
+5. Type filter text into the search field (for example `Dmg`); matching branches must open, then clear the filter.
+6. Toggle **HIDE READ-ONLY** in the toolbar on/off; read-only rows (for example format text) disappear and reappear.
+7. **SAVE COPY AS .UASSET** → save a new file; the source stays unchanged. Reopen the copy with **OPEN ASSET** and check the value.
 
-### C. UAsset Workbench – neue Funktionen
+### C. UAsset Workbench – new features
 
-1. **CONTAINER-Tab:** in der Tab-Leiste **CONTAINER** anklicken; Package-Kopf, NameMap (`#0 …`), Imports (`-#1 …`), Exports (`+0 …`) und ggf. Soft Object Paths prüfen. Zurück zu **PROPERTIES**.
-2. **Map-Struct-Type-Overrides:** links **EDIT MAP TYPE OVERRIDES…** öffnen, z. B. `Tracks=MovieSceneTrackIdentifier:MovieSceneTrackIdentifier` eintragen, speichern. Danach in **SETTINGS → UASSET WORKBENCH** bzw. `settings.json` prüfen, dass der Eintrag gespeichert ist (links zeigt die Zusammenfassung „Map overrides: …“). Für den Test ohne Map-Property genügt das Speichern und Wiederöffnen des Dialogs.
-3. **Replace all references:** links **REPLACE REFERENCES…** öffnen, einen Namen aus dem Asset (z. B. einen Row- oder Feldnamen) und einen neuen Namen eingeben, bestätigen. Die Meldung nennt die Zahl der ersetzten Stellen; mit **UNDO** lässt sich das zurücknehmen. Mit **SAVE COPY AS .UASSET** speichern und die Kopie neu öffnen.
-4. **Zwischenablage zwischen Assets:** ein Asset mit DataTable öffnen, eine Zeile oder ein Feld auswählen, **COPY ENTRY** klicken. Zweites Asset öffnen, eine Zeile bzw. ein Struct als Ziel auswählen, **PASTE ENTRY** klicken. Danach **SAVE COPY AS .UASSET** und die Kopie prüfen.
-5. **`.usmap` patchen:** **PATCH .USMAP…** öffnen, eine `.usmap` wählen, Ziel-Engine (z. B. `4.26`), Ausgabekopie wählen (oder In-place mit Bestätigung; Sicherung `.bak` wird angelegt), patchen. Danach mit `asset usmap-info <datei>` bzw. erneutem Öffnen prüfen, dass die Version passt.
+1. **CONTAINER tab:** click **CONTAINER** in the tab bar; check the package header, NameMap (`#0 …`), imports (`-#1 …`), exports (`+0 …`) and soft object paths if present. Return to **PROPERTIES**.
+2. **Map struct type overrides:** open **EDIT MAP TYPE OVERRIDES…** on the left, enter for example `Tracks=MovieSceneTrackIdentifier:MovieSceneTrackIdentifier`, save. Then check in **SETTINGS → UASSET WORKBENCH** or `settings.json` that the entry was saved (the left side shows the summary "Map overrides: …"). For a test without a map property, saving and reopening the dialog is enough.
+3. **Replace all references:** open **REPLACE REFERENCES…** on the left, enter a name from the asset (for example a row or field name) and a new name, confirm. The message states how many occurrences were replaced; **UNDO** reverts it. Save with **SAVE COPY AS .UASSET** and reopen the copy.
+4. **Clipboard between assets:** open an asset with a DataTable, select a row or field, click **COPY ENTRY**. Open the second asset, select a row or struct as the target, click **PASTE ENTRY**. Then **SAVE COPY AS .UASSET** and check the copy.
+5. **Patch `.usmap`:** open **PATCH .USMAP…**, choose a `.usmap`, the target engine (for example `4.26`), an output copy (or in-place with confirmation; a `.bak` backup is created), and patch. Then check with `asset usmap-info <file>` or by reopening that the version matches.
 
-### D. UAsset Workbench – Runde-8-Funktionen
+### D. UAsset Workbench – Round 8 features
 
-1. **DataTable CSV/JSON:** DataTable-Export wählen, **DATA TABLE TOOLS → EXPORT CSV** wählen; die Datei öffnen und einen Wert ändern. **IMPORT CSV** wählen, die Datei importieren; danach Wert im Baum prüfen, **UNDO** testen und **SAVE COPY AS .UASSET**.
-2. **Validierung:** **VALIDATE DATATABLE** klicken; die Zusammenfassung muss ohne Fehler erscheinen. Optional eine CSV mit doppeltem RowName oder Text in einer Float-Spalte importieren und prüfen, dass eine klare Meldung erscheint und nichts verändert wurde.
-3. **Spalten/Zeilen:** **RENAME COLUMN**, **DELETE COLUMN**, **RENAME ROW** und **DUPLICATE ROW** je einmal mit gültigen Namen testen; jede Änderung muss mit **UNDO** zurücknehmbar sein.
-4. **Diff:** **DIFF**-Tab öffnen, **COMPARE WITH…** wählen und eine zweite `.uasset`/`.uexp` wählen. Filter tippen und **Only changed** an/aus klicken; **CLEAR** muss die Liste leeren.
-5. **Batch-Replace:** **BATCH REPLACE REFERENCES IN FOLDER…** mit einem Quellordner (Fixture-Kopien), getrenntem Zielordner und einem vorhandenen/neuen Namen testen; Ergebnisdialog und geschriebene Dateien prüfen.
-6. **`.usmap`-Werkzeuge:** **COMPARE .USMAP…** mit zwei Mappings (oder zweimal derselben Datei: keine Unterschiede) testen; **CHECK .USMAP AGAINST ASSET** mit passenden und unpassenden Mappings prüfen (klare Meldung, kein Absturz).
-7. **Robustheit:** Eine abgeschnittene Kopie einer `.uasset` öffnen; **OPEN ASSET** muss eine klare Meldung zeigen (Datei zu klein/Header unplausibel) und darf nicht abstürzen.
+1. **DataTable CSV/JSON:** select a DataTable export, choose **DATA TABLE TOOLS → EXPORT CSV**; open the file and change a value. Choose **IMPORT CSV**, import the file; then check the value in the tree, test **UNDO** and **SAVE COPY AS .UASSET**.
+2. **Validation:** click **VALIDATE DATATABLE**; the summary must appear without errors. Optionally import a CSV with a duplicate RowName or text in a float column and check that a clear message appears and nothing was changed.
+3. **Columns/rows:** test **RENAME COLUMN**, **DELETE COLUMN**, **RENAME ROW** and **DUPLICATE ROW** once each with valid names; every change must be reversible with **UNDO**.
+4. **Diff:** open the **DIFF** tab, choose **COMPARE WITH…** and select a second `.uasset`/`.uexp`. Type a filter and toggle **Only changed** on/off; **CLEAR** must empty the list.
+5. **Batch replace:** test **BATCH REPLACE REFERENCES IN FOLDER…** with a source folder (fixture copies), a separate target folder and an existing/new name; check the result dialog and the written files.
+6. **`.usmap` tools:** test **COMPARE .USMAP…** with two mappings (or the same file twice: no differences); test **CHECK .USMAP AGAINST ASSET** with matching and non-matching mappings (clear message, no crash).
+7. **Robustness:** open a truncated copy of a `.uasset`; **OPEN ASSET** must show a clear message (file too small/header implausible) and must not crash.
 
-### E2. Raw Assets / Cooking, Editor, Einsetzen und retoc
+### E2. Raw Assets / Cooking, editor, insertion and retoc
 
-1. Tab **RAW ASSETS / COOKING** öffnen; die Topbar zeigt genau zwei Haupttabs (**Item Modding**, **Raw Assets / Cooking**), Item Studio zeigt darunter die Unternavigation Library/Item Studio/UAsset.
-2. **RAW ASSETS FOLDER** auf einen Ordner mit einer PNG, einer WAV und einer OBJ/FBX setzen, **LOAD FOLDER** drücken.
-3. Textur wählen: Vorschau muss erscheinen; Breite/Höhe/Kompression/Filter/Mip ändern, **SAVE RAW ASSET** → Datei und `.ofmtraw.json` im Ordner prüfen. Eine JPG- und eine TGA-Datei öffnen und ohne Formatwechsel speichern: Endung und Sidecar-Format müssen erhalten bleiben. Sound wählen: Wellenform/Dauer sichtbar, **PLAY/STOP** testen, Looping und Ladeverhalten setzen, speichern. Mesh wählen: OBJ-Statistik prüfen, Import-Scale/Kollision setzen, speichern.
-4. Pfade zu Unreal Editor, `.uproject` und ggf. Blender eintragen und **SAVE PATHS** drücken. **COOK RAW ASSETS** starten: Schritte müssen nacheinander auf RUNNING/SUCCEEDED wechseln, Logzeilen erscheinen, unten links ein Eintrag unter **COOKED RAW LIBRARY**; einmal mit **CANCEL** abbrechen und prüfen, dass der Schritt CANCELED zeigt.
-5. **ADD TO ITEM MOD** drücken: Die App muss zu Item Studio wechseln und unter **COOKED RAW ASSETS (MERGE INTO THIS ITEM MOD)** das Asset mit klarer Statusmeldung listen. Ein Item bauen: Staging enthält `FortniteGame/Content/OFMTCooked/...`; `manifest.json` enthält `insertedRawAssets`; das `.pak` lässt sich mit `items pak-list` prüfen.
-6. **RETOC ENGINE** im Raw-Tab: einen Ordner mit `FortniteGame/Content/...` als Input, Ausgabeordner wählen, **PACK** (Classic) → `.pak` entsteht; **UNPACK** auf diese `.pak` → Dateien stimmen überein. **TO ZEN** mit leerem Ausgabefeld muss den Pfad `<Staging>/RetocOut/<Name>.utoc` verwenden (ohne retoc klare Fehlermeldung). Mit installiertem `retoc.exe`: TO ZEN/TO LEGACY/PACK IoStore gegen ein Testprojekt prüfen und danach den temporären `_legacy_tmp`-Ordner kontrollieren (darf nicht übrig bleiben). Ohne `retoc.exe`: IoStore-PACK/TO ZEN muss die klare Meldung mit Download-Link zeigen; Classic-PACK/UNPACK muss weiter funktionieren.
+1. Open the **RAW ASSETS / COOKING** tab; the top bar shows exactly two main tabs (**Item Modding**, **Raw Assets / Cooking**), and Item Studio shows the Library/Item Studio/UAsset sub-navigation below it.
+2. Set **RAW ASSETS FOLDER** to a folder with a PNG, a WAV and an OBJ/FBX and press **LOAD FOLDER**.
+3. Select a texture: a preview must appear; change width/height/compression/filter/mip, **SAVE RAW ASSET** → check the file and `.ofmtraw.json` in the folder. Open a JPG and a TGA file and save without changing the format: extension and sidecar format must be preserved. Select a sound: waveform/duration visible, test **PLAY/STOP**, set looping and loading behaviour, save. Select a mesh: check OBJ statistics, set import scale/collision, save.
+4. Enter paths to Unreal Editor, `.uproject` and optionally Blender and press **SAVE PATHS**. Start **COOK RAW ASSETS**: steps must change to RUNNING/SUCCEEDED one after another, log lines appear, and an entry appears under **COOKED RAW LIBRARY** at the bottom left; cancel once with **CANCEL** and check that the step shows CANCELED.
+5. Press **ADD TO ITEM MOD**: the app must switch to Item Studio and list the asset under **COOKED RAW ASSETS (MERGE INTO THIS ITEM MOD)** with a clear status message. Build an item: staging contains `FortniteGame/Content/OFMTCooked/...`; `manifest.json` contains `insertedRawAssets`; the `.pak` can be checked with `items pak-list`.
+6. **RETOC ENGINE** in the Raw tab: choose a folder with `FortniteGame/Content/...` as input and an output folder, **PACK** (classic) → `.pak` is created; **UNPACK** that `.pak` → files match. **TO ZEN** with an empty output field must use the path `<Staging>/RetocOut/<Name>.utoc` (clear error message without retoc). With `retoc.exe` installed: test TO ZEN/TO LEGACY/PACK IoStore against a test project and then check the temporary `_legacy_tmp` folder (must not remain). Without `retoc.exe`: IoStore PACK/TO ZEN must show the clear message with download link; classic PACK/UNPACK must keep working.
 
-### E. Optional: Item Studio und Cook
+### E. Optional: Item Studio and cook
 
-1. **ITEM STUDIO** öffnen, **SCAN FOLDER** auf einen Fixture- oder Exportordner, ein Item auswählen, eine Eigenschaft ändern, **ADD CHANGE**, Compare prüfen.
-2. **BUILD PACKAGE** (ohne Deploy) bauen und die Verifikation im Ergebnis prüfen.
-3. Erst wenn Unreal 4.26 und dein `.uproject` in den Settings stehen: in der CLI `items cook --dry-run` erneut laufen lassen (dann muss die Kommandozeile erscheinen) und in der App **COOK ASSETS** testen. Deploy erst in einen lokalen 14.60-Testbuild.
+1. Open **ITEM STUDIO**, **SCAN FOLDER** on a fixture or export folder, select an item, change a property, **ADD CHANGE**, check Compare.
+2. Build **BUILD PACKAGE** (without deploy) and check the verification in the result.
+3. Only after Unreal 4.26 and your `.uproject` are set in Settings: run `items cook --dry-run` again in the CLI (then the command line must appear) and test **COOK ASSETS** in the app. Deploy only to a local 14.60 test build.
 
-Wenn ein Schritt eine Fehlermeldung zeigt: `docs\TROUBLESHOOTING.md` und den Text der Meldung lesen; dort stehen Ursache und nächster Schritt.
+If a step shows an error message: read `docs\TROUBLESHOOTING.md` and the message text; it gives the cause and next step.
 
 ---
 
-## 3. Grenzen
+## 3. Limits
 
-- Das Skript selbst wurde in der Linux-Entwicklungsumgebung nur per Quell-/Syntaxprüfung und Test-Asserts geprüft, **nicht** unter echtem Windows-PowerShell ausgeführt.
-- Der Cook-Trockenlauf braucht keinen Unreal-Start; das echte Kochen und das Laden im 14.60-Client sind weiter ungetestet.
-- `selftest` nutzt synthetische Fixtures und minimale/synthetische `.usmap`-Dateien, keine echten 14.60-Assets.
-- Die neuen Dialoge, der DIFF-Tab, die DataTable-Tools-Karte und die `.usmap`-Dialoge sind in der Linux-Umgebung nur per App-Stub-Kompilierung, XAML-Strukturprüfung und Vorschau-Mockup geprüft – nicht in der echten WinUI-App.
+- The script itself was checked in the Linux development environment only through source/syntax checks and test asserts, **not** run under real Windows PowerShell.
+- The cook dry-run needs no Unreal start; real cooking and loading in the 14.60 client are still untested.
+- `selftest` uses synthetic fixtures and minimal/synthetic `.usmap` files, not real 14.60 assets.
+- The new dialogs, the DIFF tab, the DataTable tools card and the `.usmap` dialogs were checked in the Linux environment only through app stub compilation, XAML structure checks and preview mockups – not in the real WinUI app.
