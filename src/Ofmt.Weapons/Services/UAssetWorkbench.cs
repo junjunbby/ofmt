@@ -408,6 +408,11 @@ public sealed class UAssetWorkbench
             Add("Zen", "Import map entries", _zen.ImportMap.Count.ToString(CultureInfo.InvariantCulture));
             Add("Zen", "Export map entries", _zen.ExportMap.Count.ToString(CultureInfo.InvariantCulture));
             Add("Zen", "Bundle entries", _zen.BundleEntries.Count.ToString(CultureInfo.InvariantCulture));
+            var opaqueTrailingBytes = _zenBinding?.ExportTrailingData.Sum(data => (long)data.Length) ?? 0;
+            if (opaqueTrailingBytes > 0)
+            {
+                Add("Zen", "Opaque export trailer", $"{opaqueTrailingBytes} byte(s) preserved (inline material shader maps/resources)");
+            }
             if (_zen.Layout == ZenLayoutKind.Ue5Modern)
             {
                 if (_zen.HasVersioningInfo)
@@ -561,7 +566,15 @@ public sealed class UAssetWorkbench
                     $"{className} '{objectName}' · raw export · {raw.Data?.Length ?? 0} byte(s) · Outer: {outer}",
                 _ => $"{className} '{objectName}' · {export.SerialSize} byte(s) · Outer: {outer}",
             };
-            list.Add(new UAssetExportEntry(i, objectName, className, outer, export.SerialSize, export.SerialOffset, propertyCount, kind, summary));
+            var trailingBytes = _zenBinding is not null && i < _zenBinding.ExportTrailingData.Count ? _zenBinding.ExportTrailingData[i].Length : 0;
+            if (trailingBytes > 0)
+            {
+                summary += $" · opaque trailer {trailingBytes} byte(s) preserved";
+            }
+            list.Add(new UAssetExportEntry(i, objectName, className, outer, export.SerialSize, export.SerialOffset, propertyCount, kind, summary)
+            {
+                TrailingDataBytes = trailingBytes,
+            });
         }
 
         return list;
@@ -1045,6 +1058,13 @@ public sealed class UAssetWorkbench
                     hint: "Unknown or unsupported property type. Edit the raw value as hex bytes, for example 01 02 FF (spaces optional). The type tag is kept unchanged; save a copy and read it back to verify.");
             }
             default:
+                if (StructuredValueCodec.TryDescribeMaterialInput(property, out var materialInputType, out var materialInputText))
+                {
+                    return Leaf(exportIndex, path, name, $"Struct · {materialInputType}", materialInputText,
+                        UAssetValueKinds.Struct, editable: false, rawValue: materialInputText,
+                        hint: "Material graph input (expression reference, output pin, mask and constant fallback). The connected expression is stored outside the serialized properties; this value stays unchanged on save.");
+                }
+
                 if (StructuredValueCodec.TryDescribe(property, out var structuredType, out var structuredText))
                 {
                     var isHex = structuredType == "Raw bytes";

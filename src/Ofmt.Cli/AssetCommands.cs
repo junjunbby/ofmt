@@ -226,7 +226,7 @@ public static class AssetCommands
                 header = header.Select(field => new { group = field.Group, label = field.Label, value = field.Value, isNumeric = field.IsNumeric }),
                 nameMap = names.Select(entry => new { index = entry.Index, value = entry.Value }),
                 imports = imports.Select(entry => new { index = entry.Index, packageIndex = -(entry.Index + 1), className = entry.ClassName, objectName = entry.ObjectName, outer = entry.Outer, packageName = entry.PackageName, summary = entry.Summary }),
-                exports = exports.Select(entry => new { index = entry.Index, packageIndex = entry.Index + 1, objectName = entry.ObjectName, className = entry.ClassName, kind = entry.Kind, outer = entry.Outer, serialSize = entry.SerialSize, serialOffset = entry.SerialOffset, propertyCount = entry.PropertyCount, summary = entry.Summary }),
+                exports = exports.Select(entry => new { index = entry.Index, packageIndex = entry.Index + 1, objectName = entry.ObjectName, className = entry.ClassName, kind = entry.Kind, outer = entry.Outer, serialSize = entry.SerialSize, serialOffset = entry.SerialOffset, propertyCount = entry.PropertyCount, trailingDataBytes = entry.TrailingDataBytes, summary = entry.Summary }),
             });
         }
 

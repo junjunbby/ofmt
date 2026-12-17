@@ -19,6 +19,7 @@ public sealed class ZenIoStoreTests
     private static string RealWeaponPath => Path.Combine(TestPaths.Root, "tests", "Fixtures", "real", RealWeaponFileName);
     private static string RealWeaponTrimmedMappingsPath => Path.Combine(TestPaths.Root, "tests", "Fixtures", "real", "fortnite-14.60-trimmed.usmap");
     private static string RealWeaponFullMappingsPath => Path.Combine(TestPaths.Root, "tests", "Fixtures", "real", "fortnite-14.60.usmap");
+    private static string RealAssetPath(string fileName) => Path.Combine(TestPaths.Root, "tests", "Fixtures", "real", fileName);
 
     private sealed class TempWorkspace : IDisposable
     {
@@ -1075,6 +1076,243 @@ public sealed class ZenIoStoreTests
         Assert.Equal("Legendary", Find(stagedTree, "Rarity").Value);
         Assert.Equal("Assault_Auto_Athena_VR_Ore_T03", Find(stagedTree, "RowName").Value);
         Assert.Equal(File.ReadAllBytes(RealWeaponPath), File.ReadAllBytes(sourcePath));
+    }
+
+    [Theory]
+    [InlineData("AthenaAmmoDataShells.uasset", "e393995670284ed5bc123a7cc46a25785cf04f3f44364cfce43e1df2f7703e0b", "FortAmmoItemDefinition", 23)]
+    [InlineData("MI_Donut_Flag.uasset", "4456031af6f3a2c463a6b512b910a3945fda9349c4ca013e81110a20e1129c00", "MaterialInstanceConstant", 9)]
+    [InlineData("m_monsterIntro_logo.uasset", "bebe766db71f6be6f5f384776a36dd37ba5a5d6f6ef4eeacf44514d052545ea5", "Material", 7)]
+    [InlineData(RealWeaponFileName, RealWeaponSha256, "FortWeaponRangedItemDefinition", 41)]
+    [InlineData("WID_Shotgun_Standard_Athena_SR_Ore_T03.uasset", "b1af003a80c5229c177611c2fdc752fa95a052ab369a3ac17c4a59d3f7b1ad37", "FortWeaponRangedItemDefinition", 45)]
+    [InlineData("WID_Sniper_Auto_Suppressed_Scope_Athena_UC.uasset", "22cd2c49b271b685dc2b210856f111bf25d568ee18774a18c221becb92834a53", "FortWeaponRangedItemDefinition", 39)]
+    public void RealFortnite1460ZenAssetPack_ReadsTypedPropertiesWithTrimmedMappings(
+        string fileName, string expectedSha256, string expectedClass, int expectedProperties)
+    {
+        var sourcePath = RealAssetPath(fileName);
+        Assert.True(File.Exists(sourcePath), "Missing real fixture: " + sourcePath);
+        var sourceBytes = File.ReadAllBytes(sourcePath);
+        Assert.Equal(expectedSha256, Convert.ToHexString(SHA256.HashData(sourceBytes)).ToLowerInvariant());
+
+        var workbench = UAssetWorkbench.Open(sourcePath, EngineVersion.UNKNOWN, RealWeaponTrimmedMappingsPath);
+        Assert.True(workbench.IsZenIoStore);
+        Assert.False(workbench.IsZenRawMode);
+        var export = Assert.Single(workbench.ReadExports());
+        Assert.Equal(expectedClass, export.ClassName);
+        Assert.Equal(expectedProperties, export.PropertyCount);
+
+        var imports = workbench.ReadImports();
+        Assert.DoesNotContain(imports, entry => entry.ObjectName.StartsWith("PackageImport_0x", StringComparison.Ordinal));
+
+        var tree = workbench.BuildExportTree(0);
+        Assert.Equal(expectedProperties, tree.Count);
+        Assert.DoesNotContain(Flatten(tree), node => node.Value.Contains("PackageImport_0x", StringComparison.Ordinal));
+
+        var propertyTree = ItemJsonService.ReadPropertyTree(sourcePath, RealWeaponTrimmedMappingsPath);
+        Assert.Equal(expectedProperties, propertyTree.Count);
+        Assert.Equal(sourceBytes, File.ReadAllBytes(sourcePath));
+    }
+
+    [Theory]
+    [InlineData("AthenaAmmoDataShells.uasset", "e393995670284ed5bc123a7cc46a25785cf04f3f44364cfce43e1df2f7703e0b")]
+    [InlineData("MI_Donut_Flag.uasset", "4456031af6f3a2c463a6b512b910a3945fda9349c4ca013e81110a20e1129c00")]
+    [InlineData("m_monsterIntro_logo.uasset", "bebe766db71f6be6f5f384776a36dd37ba5a5d6f6ef4eeacf44514d052545ea5")]
+    [InlineData(RealWeaponFileName, RealWeaponSha256)]
+    [InlineData("WID_Shotgun_Standard_Athena_SR_Ore_T03.uasset", "b1af003a80c5229c177611c2fdc752fa95a052ab369a3ac17c4a59d3f7b1ad37")]
+    [InlineData("WID_Sniper_Auto_Suppressed_Scope_Athena_UC.uasset", "22cd2c49b271b685dc2b210856f111bf25d568ee18774a18c221becb92834a53")]
+    public void RealFortnite1460ZenAssetPack_UnmodifiedSaveIsByteIdentical(string fileName, string expectedSha256)
+    {
+        using var workspace = new TempWorkspace();
+        var sourcePath = RealAssetPath(fileName);
+        Assert.True(File.Exists(sourcePath), "Missing real fixture: " + sourcePath);
+        var sourceBytes = File.ReadAllBytes(sourcePath);
+        Assert.Equal(expectedSha256, Convert.ToHexString(SHA256.HashData(sourceBytes)).ToLowerInvariant());
+
+        var workbench = UAssetWorkbench.Open(sourcePath, EngineVersion.UNKNOWN, RealWeaponTrimmedMappingsPath);
+        var outputPath = workspace.PathOf(Path.Combine("out", "Unchanged_" + fileName));
+        var saved = workbench.SaveBinary(outputPath, splitExports: false);
+        Assert.Equal(expectedSha256, saved.Sha256);
+        Assert.True(File.Exists(outputPath));
+        Assert.False(File.Exists(Path.ChangeExtension(outputPath, ".uexp")));
+        Assert.Equal(sourceBytes, File.ReadAllBytes(outputPath));
+        Assert.Equal(expectedSha256, Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(sourcePath))).ToLowerInvariant());
+    }
+
+    [Theory]
+    [InlineData("AthenaAmmoDataShells.uasset", "Data[6]", "7", "7", 0)]
+    [InlineData("m_monsterIntro_logo.uasset", "Data[1]", "BLEND_Opaque", "BLEND_Opaque", 5747)]
+    [InlineData("MI_Donut_Flag.uasset", "Data[2]/Elements[0]/Fields[1]", "0.75", "0.75", 26059)]
+    [InlineData(RealWeaponFileName, "Data[27]", "42", "42", 0)]
+    [InlineData("WID_Shotgun_Standard_Athena_SR_Ore_T03.uasset", "Data[31]", "42", "42", 0)]
+    [InlineData("WID_Sniper_Auto_Suppressed_Scope_Athena_UC.uasset", "Data[27]", "42", "42", 0)]
+    public void RealFortnite1460ZenAssetPack_EditSaveReadBackPreservesSourceAndTrailer(
+        string fileName, string editPath, string newValue, string expectedValue, int expectedTrailerBytes)
+    {
+        using var workspace = new TempWorkspace();
+        var sourcePath = RealAssetPath(fileName);
+        Assert.True(File.Exists(sourcePath), "Missing real fixture: " + sourcePath);
+        var sourceBytes = File.ReadAllBytes(sourcePath);
+
+        var workbench = UAssetWorkbench.Open(sourcePath, EngineVersion.UNKNOWN, RealWeaponTrimmedMappingsPath);
+        Assert.Equal(expectedTrailerBytes, Assert.Single(workbench.ReadExports()).TrailingDataBytes);
+        var tree = workbench.BuildExportTree(0);
+        var target = Flatten(tree).First(node => node.Path == editPath);
+        Assert.True(target.Editable);
+        workbench.SetValue(0, editPath, newValue);
+
+        var outputPath = workspace.PathOf(Path.Combine("out", "Edited_" + fileName));
+        var saved = workbench.SaveBinary(outputPath, splitExports: false);
+        Assert.Contains("read-back check passed", saved.Summary);
+        Assert.True(File.Exists(outputPath));
+        Assert.False(File.Exists(Path.ChangeExtension(outputPath, ".uexp")));
+        Assert.NotEqual(sourceBytes, File.ReadAllBytes(outputPath));
+        Assert.Equal(sourceBytes, File.ReadAllBytes(sourcePath));
+
+        var reopened = UAssetWorkbench.Open(outputPath, EngineVersion.UNKNOWN, RealWeaponTrimmedMappingsPath);
+        Assert.Equal(expectedValue, Flatten(reopened.BuildExportTree(0)).First(node => node.Path == editPath).Value);
+
+        var sourcePackage = ZenPackage.TryRead(sourcePath, out var sourceError);
+        var editedPackage = ZenPackage.TryRead(outputPath, out var editedError);
+        Assert.NotNull(sourcePackage);
+        Assert.Null(sourceError);
+        Assert.NotNull(editedPackage);
+        Assert.Null(editedError);
+        var mappings = new Usmap(RealWeaponTrimmedMappingsPath);
+        var sourceTrailing = Assert.Single(ZenAssetAdapter.Bind(sourcePackage!, mappings, EngineVersion.UNKNOWN).ExportTrailingData);
+        var editedTrailing = Assert.Single(ZenAssetAdapter.Bind(editedPackage!, mappings, EngineVersion.UNKNOWN).ExportTrailingData);
+        Assert.Equal(expectedTrailerBytes, sourceTrailing.Length);
+        Assert.Equal(sourceTrailing, editedTrailing);
+    }
+
+    [Fact]
+    public void RealFortnite1460ZenAmmo_IsTypedItemDefinitionWithEditableValues()
+    {
+        var sourcePath = RealAssetPath("AthenaAmmoDataShells.uasset");
+        var workbench = UAssetWorkbench.Open(sourcePath, EngineVersion.UNKNOWN, RealWeaponTrimmedMappingsPath);
+        var export = Assert.Single(workbench.ReadExports());
+        Assert.Equal("FortAmmoItemDefinition", export.ClassName);
+        Assert.Equal("AthenaAmmoDataShells", export.ObjectName);
+        Assert.Equal(23, export.PropertyCount);
+        var tree = workbench.BuildExportTree(0);
+        Assert.Equal("4", Find(tree, "DropCount").Value);
+        Assert.True(Find(tree, "DropCount").Editable);
+        Assert.Equal("5000", Find(tree, "MiniMapViewableDistance").Value);
+        Assert.Equal("Common", Find(tree, "Rarity").Value);
+        Assert.True(Find(tree, "Rarity").Editable);
+        Assert.Contains("Ammo: Shells", Find(tree, "DisplayName").Value);
+        Assert.Contains("Ammo_Shotgun01", Find(tree, "PickupStaticMesh").Value);
+    }
+
+    [Fact]
+    public void RealFortnite1460ZenMaterial_ReadsReadableMaterialInputsAndPreservesOpaqueTrailer()
+    {
+        var sourcePath = RealAssetPath("m_monsterIntro_logo.uasset");
+        var workbench = UAssetWorkbench.Open(sourcePath, EngineVersion.UNKNOWN, RealWeaponTrimmedMappingsPath);
+        var export = Assert.Single(workbench.ReadExports());
+        Assert.Equal("Material", export.ClassName);
+        Assert.Equal(7, export.PropertyCount);
+        Assert.Equal(5747, export.TrailingDataBytes);
+        var tree = workbench.BuildExportTree(0);
+        var materialInput = Assert.Single(Flatten(tree), node => node.Path == "Data[0]/Fields[0]");
+        Assert.StartsWith("Struct · ColorMaterialInput", materialInput.Type);
+        Assert.Contains("ExpressionName=MaterialExpressionMultiply_0", materialInput.Value);
+        Assert.Contains("OutputIndex=0", materialInput.Value);
+        Assert.Contains("InputName=None", materialInput.Value);
+        Assert.Contains("Mask=0 (R=0, G=0, B=0, A=0)", materialInput.Value);
+        Assert.Contains("Constant=Color(R=0, G=0, B=0, A=0)", materialInput.Value);
+        Assert.False(materialInput.Editable);
+        Assert.Equal("BLEND_Translucent", Find(tree, "BlendMode").Value);
+        Assert.True(Find(tree, "BlendMode").Editable);
+        Assert.Contains(Flatten(tree), node => node.Value.Contains("Smasher_Logo", StringComparison.Ordinal));
+
+        var itemStudioTree = ItemJsonService.ReadPropertyTree(sourcePath, RealWeaponTrimmedMappingsPath);
+        var emissive = Assert.Single(itemStudioTree, node => node.Name == "EmissiveColor");
+        Assert.Contains(emissive.Children, node =>
+            node.DisplayValue.Contains("ExpressionName=MaterialExpressionMultiply_0", StringComparison.Ordinal) &&
+            node.DisplayValue.Contains("OutputIndex=0", StringComparison.Ordinal) &&
+            node.DisplayValue.Contains("Constant=Color(R=0, G=0, B=0, A=0)", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void RealFortnite1460ZenMaterialInstance_ResolvesAllImportsAndListsParameters()
+    {
+        var sourcePath = RealAssetPath("MI_Donut_Flag.uasset");
+        var workbench = UAssetWorkbench.Open(sourcePath, EngineVersion.UNKNOWN, RealWeaponTrimmedMappingsPath);
+        var export = Assert.Single(workbench.ReadExports());
+        Assert.Equal("MaterialInstanceConstant", export.ClassName);
+        Assert.Equal(9, export.PropertyCount);
+        Assert.Equal(26059, export.TrailingDataBytes);
+
+        var imports = workbench.ReadImports();
+        Assert.Contains(imports, entry => entry.ObjectName == "Black" && entry.PackageName == "/Engine/EngineResources/Black_Low");
+        Assert.Contains(imports, entry => entry.ObjectName == "windsock_rgb_PivotPos_a_ParentIndexInt_UV_2" && entry.PackageName == "/Game/Environments/Props/ArcticBase/Textures/windsock_rgb_PivotPos_a_ParentIndexInt_UV_2");
+        Assert.Contains(imports, entry => entry.ObjectName == "windsock_rgb_XVector_a_XExtentDividedby2048reaches2048_UV_2" && entry.PackageName == "/Game/Environments/Props/ArcticBase/Textures/windsock_rgb_XVector_a_XExtentDividedby2048reaches2048_UV_2");
+        Assert.DoesNotContain(imports, entry => entry.ObjectName.StartsWith("PackageImport_0x", StringComparison.Ordinal));
+
+        var tree = workbench.BuildExportTree(0);
+        Assert.Equal(25, Find(tree, "ScalarParameterValues").Children.Count);
+        Assert.Equal(2, Find(tree, "VectorParameterValues").Children.Count);
+        Assert.Equal(8, Find(tree, "TextureParameterValues").Children.Count);
+        var flat = Flatten(tree).ToList();
+        Assert.Contains(flat, node => node.Value.Contains("Black  [/Engine/EngineResources/Black_Low]", StringComparison.Ordinal));
+        Assert.Contains(flat, node => node.Value.Contains("windsock_rgb_PivotPos_a_ParentIndexInt_UV_2", StringComparison.Ordinal));
+        Assert.Contains(flat, node => node.Value.Contains("windsock_rgb_XVector_a_XExtentDividedby2048reaches2048_UV_2", StringComparison.Ordinal));
+        Assert.Contains(flat, node => node.Name == "Name" && node.Value == "BaseColorFresnelAmount");
+        Assert.Equal("0.119999997", Flatten(tree).First(node => node.Path == "Data[2]/Elements[0]/Fields[1]").Value);
+        Assert.True(Flatten(tree).First(node => node.Path == "Data[2]/Elements[0]/Fields[1]").Editable);
+        Assert.Equal("Fortress_BaseMaterial_WithNormal  [/Game/Packages/Fortress_SharedMaterials/MaterialInstances/Fortress_BaseMaterial_WithNormal] (import)", Find(tree, "Parent").Value);
+    }
+
+    [Theory]
+    [InlineData("WID_Shotgun_Standard_Athena_SR_Ore_T03.uasset", "Shotgun_Standard_Athena_SR_Ore_T03", 45)]
+    [InlineData("WID_Sniper_Auto_Suppressed_Scope_Athena_UC.uasset", "Sniper_Auto_Scope_Suppressed_Athena_UC_Ore_T03", 39)]
+    public void RealFortnite1460ZenWeapon_WeaponModBuilder_EditBuildsPakAndReadsBack(
+        string fileName, string expectedRowName, int expectedProperties)
+    {
+        using var workspace = new TempWorkspace();
+        var sourcePath = RealAssetPath(fileName);
+        var sourceDir = Directory.CreateDirectory(workspace.PathOf("source")).FullName;
+        var copiedSourcePath = Path.Combine(sourceDir, fileName);
+        File.Copy(sourcePath, copiedSourcePath);
+
+        var reader = new WeaponAssetReader { MappingsPath = RealWeaponTrimmedMappingsPath };
+        var scan = reader.Scan(sourceDir);
+        Assert.Empty(scan.Issues);
+        var target = Assert.Single(scan.Weapons);
+        Assert.Equal("FortWeaponRangedItemDefinition", target.ClassName);
+        Assert.Equal(expectedRowName, target.StatRowName);
+
+        var changes = new List<WeaponChange>
+        {
+            WeaponModPlanner.PrepareChange(target, new WeaponPropertyEdit(WeaponRoles.Weapon, "MinLevel", "42")),
+        };
+        var result = new WeaponModBuilder().Build(new WeaponModRequest
+        {
+            Target = target,
+            Mode = WeaponReplaceMode.EditProperties,
+            Changes = changes,
+            ModName = "ZenEdit",
+            WorkspaceRoot = workspace.PathOf("workspace"),
+            MappingsPath = RealWeaponTrimmedMappingsPath,
+            ContainerOutput = WeaponContainerOutput.ClassicPak,
+        });
+
+        Assert.NotNull(result.PakPath);
+        Assert.True(File.Exists(result.PakPath));
+        Assert.Contains(result.Verification, line => line.Contains("Roundtrip weapon") && line.Contains("MinLevel=42"));
+        Assert.Contains(result.Verification, line => line.Contains("PakReader") && line.Contains("byte-for-byte"));
+        var stagedPath = WeaponModBuilder.GetStagePath(result.StagingDirectory, target.ContentRelativePath);
+        Assert.True(File.Exists(stagedPath));
+        Assert.False(File.Exists(Path.ChangeExtension(stagedPath, ".uexp")));
+        Assert.NotNull(ZenPackage.TryRead(stagedPath, out _));
+
+        var staged = UAssetWorkbench.Open(stagedPath, EngineVersion.UNKNOWN, RealWeaponTrimmedMappingsPath);
+        Assert.True(staged.IsZenIoStore);
+        var stagedTree = staged.BuildExportTree(0);
+        Assert.Equal(expectedProperties, stagedTree.Count);
+        Assert.Equal("42", Find(stagedTree, "MinLevel").Value);
+        var record = WeaponAssetReader.ReadSingleForValidation(stagedPath, RealWeaponTrimmedMappingsPath);
+        Assert.Equal(expectedRowName, record.StatRowName);
+        Assert.Equal(File.ReadAllBytes(sourcePath), File.ReadAllBytes(copiedSourcePath));
     }
 
     [RealFixtureFact("fortnite-14.60.usmap")]

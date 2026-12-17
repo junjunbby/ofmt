@@ -72,6 +72,8 @@ public sealed record UAssetExportEntry(
     string Summary)
 {
     public string IndexLabel => $"+{Index + 1}";
+    /// <summary>Opaque bytes after the export's properties (for example inline material shader maps) preserved on save.</summary>
+    public long TrailingDataBytes { get; init; }
 }
 
 /// <summary>

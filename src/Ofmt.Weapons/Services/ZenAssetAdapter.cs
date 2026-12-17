@@ -20,6 +20,12 @@ public sealed class ZenBinding
     public int ZenImportCount { get; }
     public IReadOnlyList<string?> ExportClassNames { get; }
     public IReadOnlyList<string?> ExportSchemas { get; }
+    /// <summary>
+    /// Opaque bytes that follow the serialized UObject properties and optional ObjectGuid in a Zen
+    /// export blob, such as inline material shader maps. They are not properties and are preserved
+    /// verbatim when the export is rebuilt after an edit.
+    /// </summary>
+    public IReadOnlyList<byte[]> ExportTrailingData { get; }
 
     public ZenBinding(
         ZenPackage package,
@@ -28,7 +34,8 @@ public sealed class ZenBinding
         string? rawModeReason,
         int zenImportCount,
         IReadOnlyList<string?> exportClassNames,
-        IReadOnlyList<string?> exportSchemas)
+        IReadOnlyList<string?> exportSchemas,
+        IReadOnlyList<byte[]>? exportTrailingData = null)
     {
         Package = package;
         Asset = asset;
@@ -37,6 +44,7 @@ public sealed class ZenBinding
         ZenImportCount = zenImportCount;
         ExportClassNames = exportClassNames;
         ExportSchemas = exportSchemas;
+        ExportTrailingData = exportTrailingData ?? [];
     }
 
     public byte[][] SerializeExportBlobs(UAsset? currentAsset = null)
@@ -54,6 +62,10 @@ public sealed class ZenBinding
             var writer = new AssetBinaryWriter(stream, target);
             target.Exports[i].Write(writer);
             writer.Flush();
+            if (i < ExportTrailingData.Count && ExportTrailingData[i].Length > 0)
+            {
+                stream.Write(ExportTrailingData[i]);
+            }
             blobs[i] = stream.ToArray();
         }
         return blobs;
@@ -188,6 +200,7 @@ public static class ZenAssetAdapter
         var exportSchemas = new string?[zen.ExportMap.Count];
         var exportBlobs = zen.ExportBlobs;
         var addedExports = new List<Export>(zen.ExportMap.Count);
+        var exportTrailingData = new byte[zen.ExportMap.Count][];
 
         for (int i = 0; i < zen.ExportMap.Count; i++)
         {
@@ -244,7 +257,7 @@ public static class ZenAssetAdapter
             export.SerialSize = exportBlobs[i].Length;
             export.SerialOffset = (long)zen.HeaderSize + (long)mapEntry.CookedSerialOffset;
 
-            ParseExportBlob(asset, export, exportBlobs[i], zen, i, objectName, schema);
+            exportTrailingData[i] = ParseExportBlob(asset, export, exportBlobs[i], zen, i, objectName, schema);
 
             exportClassNames[i] = schema.Name;
             exportSchemas[i] = schema.ModulePath is null ? schema.Name : $"{schema.ModulePath}.{schema.Name}";
@@ -259,7 +272,7 @@ public static class ZenAssetAdapter
             export.ResolveAncestries(asset, new AncestryInfo());
         }
 
-        return new ZenBinding(zen, asset, isRawMode: false, rawModeReason: null, zenImportCount, exportClassNames, exportSchemas);
+        return new ZenBinding(zen, asset, isRawMode: false, rawModeReason: null, zenImportCount, exportClassNames, exportSchemas, exportTrailingData);
     }
 
     private static ZenBinding BindRaw(ZenPackage zen, EngineVersion engine, string reason)
@@ -326,7 +339,7 @@ public static class ZenAssetAdapter
         return new ZenBinding(zen, asset, isRawMode: true, rawModeReason: reason, zen.ImportMap.Count, classNames, schemas);
     }
 
-    private static void ParseExportBlob(UAsset asset, Export export, byte[] blob, ZenPackage zen, int exportIndex, string objectName, UsmapSchema schema)
+    private static byte[] ParseExportBlob(UAsset asset, Export export, byte[] blob, ZenPackage zen, int exportIndex, string objectName, UsmapSchema schema)
     {
         using var stream = new MemoryStream(blob, writable: false);
         var reader = new AssetBinaryReader(stream, asset);
@@ -341,12 +354,23 @@ public static class ZenAssetAdapter
                 "Check that the .usmap matches the engine version and game build.", ex);
         }
 
+        byte[] opaqueTrailingData = [];
         if (stream.Position != stream.Length)
         {
             long remaining = stream.Length - stream.Position;
-            throw new InvalidDataException(
-                $"{zen.DetectionMessage}: Export #{exportIndex} '{objectName}' ({schema.Name}) was read with schema '{schema.ModulePath}.{schema.Name}', but {remaining} byte(s) remained unused. " +
-                "The mappings probably do not match this file/engine version exactly.");
+            if (IsInlineShaderMapClass(schema.Name))
+            {
+                // Cooked Materials and MaterialInstances serialize inline shader maps / material
+                // resources after the regular UObject properties. Those bytes are not tagged
+                // properties; keep them opaque so edits do not lose the compiled shader data.
+                opaqueTrailingData = blob[(int)stream.Position..];
+            }
+            else
+            {
+                throw new InvalidDataException(
+                    $"{zen.DetectionMessage}: Export #{exportIndex} '{objectName}' ({schema.Name}) was read with schema '{schema.ModulePath}.{schema.Name}', but {remaining} byte(s) remained unused. " +
+                    "The mappings probably do not match this file/engine version exactly.");
+            }
         }
 
         // DataTable rows carry a dummy StructType built from the RowStruct import name; replace it
@@ -365,7 +389,12 @@ public static class ZenAssetAdapter
                 }
             }
         }
+
+        return opaqueTrailingData;
     }
+
+    private static bool IsInlineShaderMapClass(string schemaName) =>
+        schemaName is "Material" or "MaterialInstance" or "MaterialInstanceConstant" or "MaterialInstanceDynamic" or "MaterialInstanceTimeVarying";
 
     private static FPackageIndex EnsureClassImport(
         UAsset asset,
@@ -444,6 +473,15 @@ public static class ZenAssetAdapter
     private static Dictionary<ulong, PackageImportInfo> BuildPackageImportMap(ZenPackage zen)
     {
         var map = new Dictionary<ulong, PackageImportInfo>();
+        var required = new HashSet<ulong>();
+        foreach (var raw in zen.ImportMap)
+        {
+            if ((raw >> 62) == 2)
+            {
+                required.Add(raw & ScriptIndexMask);
+            }
+        }
+
         void AddCandidate(string fullObjectPath)
         {
             if (!fullObjectPath.StartsWith("/", StringComparison.Ordinal)) return;
@@ -451,25 +489,76 @@ public static class ZenAssetAdapter
             if (dot <= 0 || dot >= fullObjectPath.Length - 1) return;
             string packagePath = fullObjectPath[..dot];
             string objectName = fullObjectPath[(dot + 1)..];
-            map.TryAdd(PackageImportHash(fullObjectPath), new PackageImportInfo(packagePath, objectName));
+            var hash = PackageImportHash(fullObjectPath);
+            if (required.Count == 0 || required.Contains(hash & ScriptIndexMask))
+            {
+                map.TryAdd(hash, new PackageImportInfo(packagePath, objectName));
+            }
         }
 
+        var packagePaths = new List<string>();
+        var bareNames = new List<string>();
         foreach (var rawName in zen.Names)
         {
             var name = rawName?.Trim();
-            if (string.IsNullOrEmpty(name) || !name.StartsWith("/", StringComparison.Ordinal)) continue;
+            if (string.IsNullOrEmpty(name)) continue;
+            if (!name.StartsWith("/", StringComparison.Ordinal))
+            {
+                bareNames.Add(name);
+                continue;
+            }
+
             if (name.Contains('.'))
             {
                 AddCandidate(name);
                 continue;
             }
 
+            packagePaths.Add(name);
             // UE4.26 legacy imports hash the full object path (/Game/Path/Asset.Asset), while the
             // Zen name map contains both that path and the bare package path.
             int slash = name.LastIndexOf('/');
             if (slash >= 0 && slash + 1 < name.Length)
             {
                 AddCandidate($"{name}.{name[(slash + 1)..]}");
+            }
+        }
+
+        // Legacy import hashes use full FNames, including the numeric FName suffix that is not
+        // present in the Zen name-map string (for example windsock_rgb_..._UV_2). Try numbered
+        // package/object names before falling back to the broader bare-name scan.
+        bool hasUnresolved = required.Any(hash => !map.ContainsKey(hash | PackageImportTag));
+        if (hasUnresolved)
+        {
+            foreach (var packagePath in packagePaths)
+            {
+                int slash = packagePath.LastIndexOf('/');
+                if (slash < 0 || slash + 1 >= packagePath.Length) continue;
+                string baseName = packagePath[(slash + 1)..];
+                for (int number = 1; number <= 32; number++)
+                {
+                    string suffix = $"_{number}";
+                    string numberedPath = packagePath + suffix;
+                    string numberedName = baseName + suffix;
+                    AddCandidate($"{numberedPath}.{numberedName}");
+                    AddCandidate($"{numberedPath}.{baseName}");
+                    AddCandidate($"{packagePath}.{numberedName}");
+                }
+            }
+            hasUnresolved = required.Any(hash => !map.ContainsKey(hash | PackageImportTag));
+        }
+
+        // Some imports store an object name that differs from the package file name (for example
+        // /Engine/EngineResources/Black_Low.Black). The bare object name is still present in the
+        // Zen name map, so try package-path + bare-name pairs when imports remain unresolved.
+        if (hasUnresolved && (long)packagePaths.Count * bareNames.Count <= 250_000)
+        {
+            foreach (var packagePath in packagePaths)
+            {
+                foreach (var objectName in bareNames)
+                {
+                    AddCandidate($"{packagePath}.{objectName}");
+                }
             }
         }
 

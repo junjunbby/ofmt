@@ -150,6 +150,11 @@ public static class ItemPropertyTree
                 return Scalar(name, "GameplayTagContainer", $"{value.Value?.Length ?? 0} tag(s)", string.Join(", ", value.Value ?? []), false);
             default:
             {
+                if (StructuredValueCodec.TryDescribeMaterialInput(property, out var materialInputType, out var materialInputText))
+                {
+                    return Scalar(name, materialInputType, materialInputText, materialInputText, false);
+                }
+
                 var raw = property.RawValue?.ToString() ?? string.Empty;
                 return Scalar(name, property.PropertyType?.ToString() ?? property.GetType().Name, raw, raw, false);
             }

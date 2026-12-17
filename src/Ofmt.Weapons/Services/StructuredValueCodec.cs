@@ -2,6 +2,7 @@ using System.Collections;
 using System.Globalization;
 using System.Reflection;
 using UAssetAPI.PropertyTypes.Objects;
+using UAssetAPI.PropertyTypes.Structs;
 using UAssetAPI.UnrealTypes;
 
 namespace Ofmt.Weapons.Services;
@@ -14,8 +15,67 @@ namespace Ofmt.Weapons.Services;
 /// </summary>
 public static class StructuredValueCodec
 {
+    public static bool TryDescribeMaterialInput(PropertyData property, out string typeLabel, out string text)
+    {
+        typeLabel = string.Empty;
+        text = string.Empty;
+        var type = property.GetType();
+        var baseType = type.BaseType;
+        while (baseType is not null && !(baseType.IsGenericType && baseType.GetGenericTypeDefinition().Name.StartsWith("MaterialInputPropertyData", StringComparison.Ordinal)))
+        {
+            baseType = baseType.BaseType;
+        }
+
+        if (baseType is null)
+        {
+            return false;
+        }
+
+        var flags = BindingFlags.Public | BindingFlags.Instance;
+        object? Field(string name) => type.GetField(name, flags)?.GetValue(property);
+        var expressionName = Field("ExpressionName")?.ToString() ?? "None";
+        var expression = Field("Expression")?.ToString() ?? "None";
+        var outputIndex = Field("OutputIndex")?.ToString() ?? "0";
+        var inputName = Field("InputName")?.ToString() ?? "None";
+        var mask = Field("Mask")?.ToString() ?? "0";
+        var maskR = Field("MaskR")?.ToString() ?? "0";
+        var maskG = Field("MaskG")?.ToString() ?? "0";
+        var maskB = Field("MaskB")?.ToString() ?? "0";
+        var maskA = Field("MaskA")?.ToString() ?? "0";
+        var valueMember = FindValueMember(type);
+        var rawValue = valueMember is null ? null : GetValue(valueMember, property);
+        string constant;
+        switch (rawValue)
+        {
+            case ColorPropertyData colorValue when colorValue.Value is System.Drawing.Color color:
+                constant = $"Color(R={color.R}, G={color.G}, B={color.B}, A={color.A})";
+                break;
+            case VectorPropertyData vectorValue:
+                constant = TryFormatValue(vectorValue.Value, 1, out var vectorText) ? vectorText : "(vector)";
+                break;
+            case Vector2DPropertyData vector2Value:
+                constant = TryFormatValue(vector2Value.Value, 1, out var vector2Text) ? vector2Text : "(vector2)";
+                break;
+            case null:
+                constant = "None";
+                break;
+            default:
+                constant = FormatScalar(rawValue);
+                break;
+        }
+
+        typeLabel = property.PropertyType?.ToString() ?? type.Name.Replace("PropertyData", string.Empty);
+        text = $"ExpressionName={expressionName}, Expression={expression}, OutputIndex={outputIndex}, InputName={inputName}, Mask={mask} (R={maskR}, G={maskG}, B={maskB}, A={maskA}), Constant={constant}";
+        return true;
+    }
+
     public static bool TryDescribe(PropertyData property, out string typeLabel, out string text)
     {
+        if (TryDescribeMaterialInput(property, out typeLabel, out text))
+        {
+            return true;
+        }
+
         typeLabel = string.Empty;
         text = string.Empty;
         var member = FindValueMember(property.GetType());
