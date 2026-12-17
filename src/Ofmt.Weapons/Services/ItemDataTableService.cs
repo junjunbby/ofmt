@@ -50,10 +50,14 @@ public static class ItemDataTableService
         var effectiveTable = string.IsNullOrWhiteSpace(tableName)
             ? DataTableSchemas.DefaultTableName(item.Id, item.ItemKind)
             : tableName.Trim();
+        var tableSchema = DataTableSchemas.ForTableName(effectiveTable);
         var schema = string.IsNullOrWhiteSpace(rowStructName)
-            ? (DataTableSchemas.ForTableName(effectiveTable) ?? DataTableSchemas.ForItem(item.ItemKind))
+            ? (tableSchema ?? DataTableSchemas.ForItem(item.ItemKind))
             : DataTableSchemas.Resolve(effectiveTable, rowStructName);
-        var effectiveStruct = string.IsNullOrWhiteSpace(rowStructName) ? schema!.RowStruct : rowStructName.Trim();
+        // A known weapon table name always supplies its canonical row struct; an explicit
+        // conflicting row struct must not produce columns that do not match RowStruct.
+        var effectiveStruct = schema?.RowStruct
+            ?? (string.IsNullOrWhiteSpace(rowStructName) ? DataTableSchemas.DefaultRowStruct(item.ItemKind) : rowStructName.Trim());
         var effectiveRow = string.IsNullOrWhiteSpace(rowName)
             ? DataTableSchemas.DefaultRowName(item.Id)
             : rowName.Trim();

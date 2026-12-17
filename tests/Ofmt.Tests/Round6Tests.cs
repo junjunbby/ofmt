@@ -495,7 +495,7 @@ public sealed class Round6Tests
         Assert.Equal(13, row.Children.Count);
         Assert.Contains(row.Children, field => field.Name == "DmgPB" && field.Value == "25");
         Assert.Contains(row.Children, field => field.Name == "ClipSize" && field.Value == "30");
-        Assert.Contains(row.Children, field => field.Name == "Durability" && field.Value == "150");
+        Assert.Contains(row.Children, field => field.Name == "Durability" && field.Type == "Object");
 
         var itemPath = Path.Combine(root, "out", "Pickaxe_Test_Data.uasset");
         UAssetWorkbench.CreateDataTable(

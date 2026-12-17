@@ -51,7 +51,7 @@ public static class DataTableSchemas
             new("SpreadDownsights", "Float", "1"),
             new("CartridgePerFire", "Int", "1"),
             new("BulletsPerCartridge", "Int", "1"),
-            new("Durability", "Float", "150"),
+            new("Durability", "Object", "0", "DataTable"),
         ]);
 
     /// <summary>
@@ -350,17 +350,15 @@ public static class DataTableSchemas
             return null;
         }
 
+        // Only the actual plural table-family names match. Do not use the short
+        // "rangeweapon" substring: "StrangeWeaponTable" contains it by accident.
         var lower = stem.ToLowerInvariant();
-        if (lower.Contains("meleeweapons", StringComparison.Ordinal) ||
-            lower.Contains("meleeweapon", StringComparison.Ordinal))
+        if (lower.Contains("meleeweapons", StringComparison.Ordinal))
         {
             return MeleeWeapon;
         }
 
-        if (lower.Contains("rangedweapons", StringComparison.Ordinal) ||
-            lower.Contains("rangedweapon", StringComparison.Ordinal) ||
-            lower.Contains("rangeweapons", StringComparison.Ordinal) ||
-            lower.Contains("rangeweapon", StringComparison.Ordinal))
+        if (lower.Contains("rangedweapons", StringComparison.Ordinal))
         {
             return RangedWeapon;
         }
@@ -370,33 +368,21 @@ public static class DataTableSchemas
 
     /// <summary>
     /// Resolves a schema for an explicit row struct plus optional table name. A matching
-    /// AthenaRangedWeapons/AthenaMeleeWeapons/seasonal table name selects the full schema;
-    /// generic names keep the compact behavior (FortRangedWeaponStats -> 13-column starter).
+    /// AthenaRangedWeapons/AthenaMeleeWeapons/seasonal table name always selects the full
+    /// table schema and its canonical row struct, even if the passed row struct conflicts.
+    /// Generic names keep the compact behavior (FortRangedWeaponStats -> 13-column starter).
+    /// Callers that create a table must use <see cref="DataTableSchemaTemplate.RowStruct"/> of
+    /// the returned schema so columns and RowStruct never disagree.
     /// </summary>
     public static DataTableSchemaTemplate? ForRowStruct(string? rowStruct, string? tableName = null)
     {
-        var clean = (rowStruct ?? string.Empty).Trim().ToLowerInvariant();
         var tableSchema = ForTableName(tableName);
         if (tableSchema is not null)
         {
-            if (clean.Length == 0)
-            {
-                return tableSchema;
-            }
-
-            if (ReferenceEquals(tableSchema, MeleeWeapon) &&
-                (clean is "fortmeleeweaponstats" or "fortweaponmeleestats" or "melee" or "fortmeleestats"))
-            {
-                return MeleeWeapon;
-            }
-
-            if (ReferenceEquals(tableSchema, RangedWeapon) &&
-                (clean is "fortrangedweaponstats" or "fortweaponrangedstats" or "weapon" or "fortrangedstats"))
-            {
-                return RangedWeapon;
-            }
+            return tableSchema;
         }
 
+        var clean = (rowStruct ?? string.Empty).Trim().ToLowerInvariant();
         return clean switch
         {
             "fortrangedweaponstats" or "fortweaponrangedstats" or "weapon" => Weapon,

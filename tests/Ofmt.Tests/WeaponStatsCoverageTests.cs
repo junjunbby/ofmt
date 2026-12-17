@@ -87,19 +87,28 @@ public sealed class WeaponStatsCoverageTests
         Assert.True(DataTableSchemas.IsMeleeWeaponsTable("AthenaMeleeWeapons"));
         Assert.False(DataTableSchemas.IsRangedWeaponsTable("AthenaMeleeWeapons"));
         Assert.Null(DataTableSchemas.ForTableName("WID_Test_Stats"));
+        // "StrangeWeaponTable" contains "rangeweapon" across two words and must not match.
+        Assert.Null(DataTableSchemas.ForTableName("StrangeWeaponTable"));
+        Assert.Null(DataTableSchemas.ForTableName("CustomRangedWeapon"));
 
         // Explicit row struct resolution: full for melee and matching Athena/seasonal tables,
-        // compact starter preserved for generic FortRangedWeaponStats calls.
+        // compact starter preserved for generic FortRangedWeaponStats calls. A weapon table
+        // name always wins over a conflicting explicit row struct, so columns and RowStruct
+        // cannot disagree.
         Assert.Same(DataTableSchemas.RangedWeapon, DataTableSchemas.ForRowStruct("FortRangedWeaponStats", "AthenaRangedWeapons"));
         Assert.Same(DataTableSchemas.RangedWeapon, DataTableSchemas.ForRowStruct("FortRangedWeaponStats", "AthenaRangedWeapons_SX"));
         Assert.Same(DataTableSchemas.MeleeWeapon, DataTableSchemas.ForRowStruct("FortMeleeWeaponStats"));
         Assert.Same(DataTableSchemas.MeleeWeapon, DataTableSchemas.ForRowStruct("FortMeleeWeaponStats", "AthenaMeleeWeapons"));
         Assert.Same(DataTableSchemas.MeleeWeapon, DataTableSchemas.ForRowStruct("FortMeleeWeaponStats", "AthenaMeleeWeapons_Test"));
+        Assert.Same(DataTableSchemas.MeleeWeapon, DataTableSchemas.ForRowStruct("FortRangedWeaponStats", "AthenaMeleeWeapons"));
+        Assert.Same(DataTableSchemas.RangedWeapon, DataTableSchemas.ForRowStruct("FortItemRow", "AthenaRangedWeapons_S16"));
         Assert.Same(DataTableSchemas.RangedWeapon, DataTableSchemas.Resolve("AthenaRangedWeapons", "FortRangedWeaponStats"));
         Assert.Same(DataTableSchemas.MeleeWeapon, DataTableSchemas.Resolve("AthenaMeleeWeapons", "FortMeleeWeaponStats"));
+        Assert.Same(DataTableSchemas.MeleeWeapon, DataTableSchemas.Resolve("AthenaMeleeWeapons", "FortRangedWeaponStats"));
         Assert.Same(DataTableSchemas.RangedWeapon, DataTableSchemas.Resolve("AthenaRangedWeapons_SX", "FortRangedWeaponStats"));
         Assert.Same(DataTableSchemas.Weapon, DataTableSchemas.ForRowStruct("FortRangedWeaponStats"));
         Assert.Equal(13, DataTableSchemas.Weapon.Columns.Count);
+        Assert.Contains(DataTableSchemas.Weapon.Columns, c => c.Name == "Durability" && c.Kind == "Object");
         Assert.Null(DataTableSchemas.Resolve("CustomTable", "CustomRow"));
     }
 
@@ -260,6 +269,41 @@ public sealed class WeaponStatsCoverageTests
         var gridRow = reopenedGrid.Grid.Rows.Single(row => row.Name == rowName);
         Assert.Equal("9.5", gridRow.Cells["OfmtCustomDynamicFloat"]);
         Assert.Equal("EFortWeaponReloadType::Magazine", gridRow.Cells["OfmtCustomDynamicEnum"]);
+    }
+
+    [Fact]
+    public void CreateForItem_WithWeaponTableName_OverridesConflictingRowStructAndUsesFullSchema()
+    {
+        using var workspace = new TempWorkspace();
+        var fixture = ItemFixtureSet.Generate(Path.Combine(workspace.Root, "source"), splitExports: false);
+        var scan = new WeaponAssetReader().Scan(fixture.ScanContent);
+        var item = scan.Items.Single(candidate =>
+            string.Equals(Path.GetFullPath(candidate.FilePath), Path.GetFullPath(fixture.RiflePath), StringComparison.OrdinalIgnoreCase));
+
+        const string rowName = "Weapon_Row_Test";
+        var tablePath = Path.Combine(workspace.Root, "tables", "AthenaMeleeWeapons.uasset");
+        var created = ItemDataTableService.CreateForItem(
+            item,
+            tablePath,
+            "AthenaMeleeWeapons",
+            "FortItemRow", // conflicting default from a generic dialog must not win
+            rowName,
+            prefillSchema: true,
+            linkItem: false,
+            linkedItemOutputPath: null,
+            splitExports: false,
+            overwrite: false);
+
+        Assert.Equal("AthenaMeleeWeapons", created.TableName);
+        Assert.Equal("FortMeleeWeaponStats", created.RowStruct);
+        Assert.Equal(DataTableSchemas.MeleeWeapon.Columns.Count, created.ColumnCount);
+        Assert.Null(created.Link);
+        Assert.Equal(DataTableSchemas.MeleeWeapon.Columns.Count, UAssetTableColumnCount(tablePath, "FortMeleeWeaponStats", rowName));
+
+        var row = UAssetWorkbench.Open(tablePath).BuildExportTree(0).Single(node =>
+            node.ValueKind == UAssetValueKinds.Row && node.Name == rowName);
+        Assert.Contains(row.Children, field => field.Name == "SwingTime");
+        Assert.DoesNotContain(row.Children, field => field.Name == "FiringRate");
     }
 
     private static int UAssetTableColumnCount(string tablePath, string rowStruct, string rowName)

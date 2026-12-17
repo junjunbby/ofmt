@@ -513,7 +513,7 @@ public static class AssetCommands
             : tableNameOption;
         var resolvedSchema = DataTableSchemas.Resolve(schemaLookupName, rowStructOption);
         var schema = parsed.Flags.Contains("no-schema") ? null : resolvedSchema;
-        var rowStruct = rowStructOption ?? resolvedSchema?.RowStruct ?? "FortItemRow";
+        var rowStruct = resolvedSchema?.RowStruct ?? rowStructOption ?? "FortItemRow";
         var result = UAssetWorkbench.CreateDataTable(
             output,
             tableNameOption,

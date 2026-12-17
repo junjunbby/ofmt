@@ -1605,14 +1605,32 @@ public sealed partial class MainWindow : Window
             Style = AppStyle("CheckBoxStyle"),
         };
         var preview = AssetDialogPreview();
+        var syncingStruct = false;
         void Update()
         {
-            var schema = DataTableSchemas.ForTableName(nameBox.Text) ?? DataTableSchemas.ForRowStruct(structBox.Text);
+            var tableSchema = DataTableSchemas.ForTableName(nameBox.Text);
+            if (tableSchema is not null &&
+                !string.Equals(structBox.Text, tableSchema.RowStruct, StringComparison.Ordinal) &&
+                !syncingStruct)
+            {
+                syncingStruct = true;
+                try
+                {
+                    structBox.Text = tableSchema.RowStruct;
+                }
+                finally
+                {
+                    syncingStruct = false;
+                }
+            }
+
+            var schema = tableSchema ?? DataTableSchemas.ForRowStruct(structBox.Text);
+            var effectiveStruct = tableSchema?.RowStruct ?? structBox.Text;
             var table = SafeAssetStem(nameBox.Text, "NewTable");
             var columns = schemaCheck.IsChecked == true && schema is not null
                 ? $"{schema.Columns.Count} schema columns"
                 : "no schema columns";
-            preview.Text = $"New: {table}.uasset  ·  struct {structBox.Text}  ·  row {(string.IsNullOrWhiteSpace(rowBox.Text) ? "(none)" : rowBox.Text)}  ·  {columns}  ·  package /Game/Athena/Items/{table}" +
+            preview.Text = $"New: {table}.uasset  ·  struct {effectiveStruct}  ·  row {(string.IsNullOrWhiteSpace(rowBox.Text) ? "(none)" : rowBox.Text)}  ·  {columns}  ·  package /Game/Athena/Items/{table}" +
                            (linkCheck.IsChecked == true ? "  ·  links item" : string.Empty);
         }
 
@@ -1654,10 +1672,11 @@ public sealed partial class MainWindow : Window
             return;
         }
 
+        var selectedSchema = DataTableSchemas.Resolve(nameBox.Text, structBox.Text);
         await WeaponViewModel.CreateDataTableForSelectedAsync(
             output,
             nameBox.Text,
-            structBox.Text,
+            selectedSchema?.RowStruct ?? structBox.Text,
             rowBox.Text,
             schemaCheck.IsChecked == true,
             linkCheck.IsChecked == true,
@@ -3691,13 +3710,31 @@ public sealed partial class MainWindow : Window
             Style = AppStyle("CheckBoxStyle"),
         };
         var preview = AssetDialogPreview();
+        var syncingStruct = false;
         void Update()
         {
-            var schema = DataTableSchemas.ForTableName(nameBox.Text) ?? DataTableSchemas.ForRowStruct(structBox.Text);
+            var tableSchema = DataTableSchemas.ForTableName(nameBox.Text);
+            if (tableSchema is not null &&
+                !string.Equals(structBox.Text, tableSchema.RowStruct, StringComparison.Ordinal) &&
+                !syncingStruct)
+            {
+                syncingStruct = true;
+                try
+                {
+                    structBox.Text = tableSchema.RowStruct;
+                }
+                finally
+                {
+                    syncingStruct = false;
+                }
+            }
+
+            var schema = tableSchema ?? DataTableSchemas.ForRowStruct(structBox.Text);
+            var effectiveStruct = tableSchema?.RowStruct ?? structBox.Text;
             var columns = schemaCheck.IsChecked == true && schema is not null && !string.IsNullOrWhiteSpace(rowBox.Text)
                 ? $"{schema.Columns.Count} schema columns"
                 : "no schema columns";
-            preview.Text = $"New: {SafeAssetStem(nameBox.Text, "NewItemTable")}.uasset  ·  struct {structBox.Text}  ·  first row {(string.IsNullOrWhiteSpace(rowBox.Text) ? "(none)" : rowBox.Text)}  ·  {columns}  ·  {(splitCheck.IsChecked == true ? "split" : "single file")}";
+            preview.Text = $"New: {SafeAssetStem(nameBox.Text, "NewItemTable")}.uasset  ·  struct {effectiveStruct}  ·  first row {(string.IsNullOrWhiteSpace(rowBox.Text) ? "(none)" : rowBox.Text)}  ·  {columns}  ·  {(splitCheck.IsChecked == true ? "split" : "single file")}";
         }
 
         nameBox.TextChanged += (_, _) => Update();
@@ -3738,11 +3775,13 @@ public sealed partial class MainWindow : Window
             return;
         }
 
+        var tableSchema = DataTableSchemas.ForTableName(nameBox.Text);
         var schema = schemaCheck.IsChecked == true
-            ? (DataTableSchemas.ForTableName(nameBox.Text) ?? DataTableSchemas.ForRowStruct(structBox.Text))
+            ? (tableSchema ?? DataTableSchemas.ForRowStruct(structBox.Text))
             : null;
+        var effectiveStruct = tableSchema?.RowStruct ?? schema?.RowStruct ?? structBox.Text;
         var columns = schema is not null && !string.IsNullOrWhiteSpace(rowBox.Text) ? schema.Columns : null;
-        if (await UAssetViewModel.CreateDataTableAsync(output, nameBox.Text, structBox.Text, rowBox.Text, splitCheck.IsChecked == true, overwrite: true, columns))
+        if (await UAssetViewModel.CreateDataTableAsync(output, nameBox.Text, effectiveStruct, rowBox.Text, splitCheck.IsChecked == true, overwrite: true, columns))
         {
             SelectAssetTab("TREE");
         }

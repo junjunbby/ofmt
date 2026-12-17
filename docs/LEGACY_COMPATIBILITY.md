@@ -15,7 +15,7 @@ ausschließlich `OFMT` / `OFMT_*` / `.ofmtraw.json`.
 | Env-Fallback `ONYXSTUDIO_*` | `OfmtIdentity.FindEnvironmentVariable` (liest `OFMT_*` zuerst) | Bestehende Skripte/Setups mit alten Variablen funktionieren weiter; `OFMT_*` hat immer Vorrang. | Alle dokumentierten Wege auf `OFMT_*` umgestellt sind und eine Übergangsfrist abgelaufen ist. |
 | Sidecar-Lesefallback `.onyxraw.json` | `src/Ofmt.Runtime/Cooking/RawAssetEditor.cs` (`LegacySidecarSuffix`) | Bereits gespeicherte Importeinstellungen gehen nicht verloren; beim Speichern entsteht `.ofmtraw.json`. | Keine alten Sidecars mehr im Umlauf sind. |
 | Produktname „Onyx Fortnite Modding Tool“ | `OfmtIdentity.ProductFullName`, UI/Manifest/Doku/Screenshots | Der Langname ist Teil der Marke OFMT („OFMT – Onyx Fortnite Modding Tool“) und kein Altrest. | – (Markenentscheidung) |
-| Fremdbibliotheken `UFMT/`, `UAssetAPI/` (lokal, nicht im Git-Baum) | Projektverweise | Werden für Build/Tests gebraucht; alte Bezeichner darin gehören zu den Upstream-Projekten. | – |
+| `UAssetAPI/UAssetAPI/` (versioniert, Projektverweis) sowie lokal ignorierte `UFMT/`-/UAssetAPI-Test- und Doku-Bäume | Projektverweise | `UAssetAPI/UAssetAPI` wird für den Build gebraucht und ist Teil des Repos; `UFMT/` und die ungenutzten UAssetAPI-Teile bleiben nur lokal. Alte Bezeichner darin gehören zu den Upstream-Projekten. | – |
 
 ## In Punkt 10 entfernt
 
