@@ -475,13 +475,13 @@ public static class ModCommands
 
     private static int SignatureCommand(string[] args)
     {
-        if (args.Length == 0 || args[0] != "list")
+        if (args.Length < 2 || args[0] != "list")
         {
             Console.Error.WriteLine("ERROR: use: mod sig list <PaksFolder>");
             return 1;
         }
 
-        var paks = Path.GetFullPath(args[1]);
+        var paks = Path.GetFullPath(args[1].Trim().Trim('"'));
         if (!Directory.Exists(paks))
         {
             throw new DirectoryNotFoundException($"Paks folder not found: {paks}");

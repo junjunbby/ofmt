@@ -674,6 +674,41 @@ public sealed class RoundBTests
     }
 
     [Fact]
+    public void PakPack_HandlesQuotedPathsWithSpaces_AndRemovesPakWhenRepakVerificationFails()
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        using var workspace = new TempWorkspace();
+        var staging = Path.Combine(workspace.Root, "sta ging");
+        var stagingContent = Path.Combine(staging, "FortniteGame", "Content");
+        Directory.CreateDirectory(stagingContent);
+        File.WriteAllBytes(Path.Combine(stagingContent, "Test File.uasset"), [1, 2, 3, 4, 5]);
+
+        var okRepak = Path.Combine(workspace.Root, "tools", "fake_repak_ok.sh");
+        Directory.CreateDirectory(Path.GetDirectoryName(okRepak)!);
+        File.WriteAllText(okRepak, "#!/bin/sh\nif [ \"$1\" = \"info\" ]; then echo \"pak info ok\"; exit 0; fi\nif [ \"$1\" = \"list\" ]; then echo \"FortniteGame/Content/Test File.uasset\"; exit 0; fi\nexit 4\n");
+        File.SetUnixFileMode(okRepak, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+
+        var pak = Path.Combine(workspace.Root, "out dir", "Mod P.pak");
+        var built = PakPackService.CreateClassicPak($"\"{staging}\"", $"\"{pak}\"", configuredRepakPath: okRepak);
+        Assert.Equal(Path.GetFullPath(pak), built.PakPath);
+        Assert.True(File.Exists(pak));
+        Assert.Contains(built.Verification, line => line.StartsWith("repak (", StringComparison.Ordinal));
+
+        var failingRepak = Path.Combine(workspace.Root, "tools", "fake_repak_fail.sh");
+        File.WriteAllText(failingRepak, "#!/bin/sh\necho repak broke\nexit 3\n");
+        File.SetUnixFileMode(failingRepak, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+        var badPak = Path.Combine(workspace.Root, "out dir", "Bad P.pak");
+        var failed = Assert.Throws<InvalidDataException>(() =>
+            PakPackService.CreateClassicPak(staging, badPak, configuredRepakPath: failingRepak));
+        Assert.Contains("repak info failed", failed.Message);
+        Assert.False(File.Exists(badPak), "A failed verification must not leave a new .pak behind.");
+    }
+
+    [Fact]
     public void ModToolsWindow_HasAllRequiredElementsAndHandlers_AndXamlIsWellFormed()
     {
         var xamlPath = Path.Combine(TestPaths.Root, "src", "OnyxStudio.App", "MainWindow.xaml");
@@ -757,6 +792,32 @@ public sealed class RoundBTests
         Assert.Equal("1, 2", platformText);
         Assert.True(StructuredValueCodec.TryApply(perPlatform, "3.5, 4.5, 5.5", out var platformError), platformError);
         Assert.Equal([3.5f, 4.5f, 5.5f], perPlatform.Value);
+    }
+
+    [Fact]
+    public void Rollback_RejectsManifestFileNamesThatEscapeThePaksFolder()
+    {
+        using var workspace = new TempWorkspace();
+        File.WriteAllBytes(Path.Combine(workspace.Paks, "pakchunk0-WindowsClient.sig"), Encoding.UTF8.GetBytes("base-signature"));
+        var sourceFolder = Path.Combine(workspace.Root, "output");
+        Directory.CreateDirectory(sourceFolder);
+        var newPak = Path.Combine(sourceFolder, "MyMod_P.pak");
+        File.WriteAllBytes(newPak, Encoding.UTF8.GetBytes("new-pak"));
+        var installer = new ModInstallerService();
+        var installed = installer.Install("MyMod_P", [newPak], workspace.Paks, allowOverwrite: true);
+        var victim = Path.Combine(Path.GetDirectoryName(workspace.Paks)!, "victim.txt");
+        File.WriteAllText(victim, "keep me");
+
+        var manifestText = File.ReadAllText(installed.ManifestPath);
+        Assert.Contains("\"fileName\": \"MyMod_P.pak\"", manifestText);
+        File.WriteAllText(installed.ManifestPath, manifestText.Replace("\"fileName\": \"MyMod_P.pak\"", "\"fileName\": \"../victim.txt\""));
+
+        var blocked = Assert.Throws<InvalidDataException>(() => installer.Rollback(workspace.Paks, "MyMod_P", installed.ManifestPath));
+        Assert.Contains("unsafe file name", blocked.Message);
+        Assert.True(File.Exists(victim));
+        Assert.Equal("keep me", File.ReadAllText(victim));
+        Assert.True(File.Exists(Path.Combine(workspace.Paks, "MyMod_P.pak")));
+        Assert.True(File.Exists(installed.ManifestPath));
     }
 
     [Fact]

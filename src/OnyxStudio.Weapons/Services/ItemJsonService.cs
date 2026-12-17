@@ -86,76 +86,17 @@ public static class ItemJsonService
             throw new InvalidOperationException("The output asset must be a .uasset file.");
         }
 
-        var text = File.ReadAllText(fullJson, Encoding.UTF8);
-        UAsset asset;
-        try
-        {
-            asset = UAsset.DeserializeJson(text);
-        }
-        catch (Exception exception) when (exception is not OperationCanceledException and not OutOfMemoryException)
-        {
-            throw new InvalidDataException(
-                $"'{Path.GetFileName(fullJson)}' is not a valid Onyx Studio/UAssetAPI asset JSON: {exception.Message}",
-                exception);
-        }
-
-        if (asset.Exports is null || asset.Exports.Count == 0)
-        {
-            throw new InvalidDataException($"'{Path.GetFileName(fullJson)}' contains no UAsset exports.");
-        }
-
-        Directory.CreateDirectory(Path.GetDirectoryName(fullOutput)!);
-        var uexp = Path.ChangeExtension(fullOutput, ".uexp");
-        var existing = new[] { fullOutput, uexp, Path.ChangeExtension(fullOutput, ".ubulk"), Path.ChangeExtension(fullOutput, ".uptnl") }
-            .Where(File.Exists)
-            .ToList();
-        if (existing.Count > 0 && !overwrite)
-        {
-            throw new InvalidOperationException(
-                $"Output asset already exists: {string.Join(", ", existing.Select(Path.GetFileName))}. " +
-                "Choose a new output path so originals are never overwritten (CLI: pass --overwrite explicitly if you really mean to replace your own copy). Nothing was written.");
-        }
-
-        foreach (var stale in existing)
-        {
-            File.Delete(stale);
-        }
-
-        asset.UseSeparateBulkDataFiles = splitExports;
-        try
-        {
-            asset.Write(fullOutput);
-        }
-        catch (Exception exception) when (exception is not OperationCanceledException and not OutOfMemoryException)
-        {
-            throw new InvalidDataException(
-                $"UAssetAPI could not write '{Path.GetFileName(fullOutput)}' from JSON: {exception.Message}",
-                exception);
-        }
-
-        if (!File.Exists(fullOutput) || new FileInfo(fullOutput).Length == 0)
-        {
-            throw new InvalidDataException("UAssetAPI did not create a non-empty .uasset file from the JSON.");
-        }
-
-        if (splitExports && (!File.Exists(uexp) || new FileInfo(uexp).Length == 0))
-        {
-            throw new InvalidDataException("Split JSON import did not create a non-empty .uexp file.");
-        }
-
-        var outputs = new[] { fullOutput, uexp, Path.ChangeExtension(fullOutput, ".ubulk"), Path.ChangeExtension(fullOutput, ".uptnl") }
-            .Where(File.Exists)
-            .ToList();
-
-        // Verify the written asset can be parsed again before the caller builds from it.
-        var session = UAssetSession.OpenItem(fullOutput);
+        // Reuse the staged, read-back-verified binary import path so an existing output is
+        // never deleted before the new .uasset/.uexp pair has been written and verified.
+        var imported = UAssetWorkbench.ImportJson(fullJson, fullOutput, splitExports, overwrite);
+        var session = UAssetSession.OpenItem(imported.OutputAssetPath);
         return new ItemJsonImportResult(
             fullJson,
-            fullOutput,
+            imported.OutputAssetPath,
             splitExports,
             session.ClassName,
             session.Stem,
-            outputs);
+            imported.OutputFiles);
     }
 
     /// <summary>
@@ -173,9 +114,7 @@ public static class ItemJsonService
         UAsset asset;
         try
         {
-            asset = UAssetSession.IsZenFile(fullPath)
-                ? UAssetSession.LoadAsset(fullPath, mappingsPath, requestedEngine)
-                : new UAsset(fullPath, EngineVersion.UNKNOWN);
+            asset = UAssetSession.LoadAsset(fullPath, mappingsPath, requestedEngine);
         }
         catch (Exception exception) when (exception is not OperationCanceledException and not OutOfMemoryException)
         {

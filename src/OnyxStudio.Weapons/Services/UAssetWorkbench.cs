@@ -32,6 +32,7 @@ public sealed class UAssetWorkbench
     private readonly Dictionary<string, string> _mapStructTypeOverrides = new(StringComparer.Ordinal);
     private readonly ZenPackage? _zen;
     private readonly ZenBinding? _zenBinding;
+    private readonly string? _legacyRawModeReason;
     private Dictionary<string, byte[]> _baselineFiles = new(StringComparer.OrdinalIgnoreCase);
     private Dictionary<string, string> _baselineLeaves = new(StringComparer.Ordinal);
 
@@ -44,7 +45,8 @@ public sealed class UAssetWorkbench
         Usmap? mappings,
         IReadOnlyDictionary<string, string> mapStructTypeOverrides,
         ZenPackage? zen = null,
-        ZenBinding? zenBinding = null)
+        ZenBinding? zenBinding = null,
+        string? legacyRawModeReason = null)
     {
         _asset = asset;
         SourceAssetPath = sourceAssetPath;
@@ -54,6 +56,7 @@ public sealed class UAssetWorkbench
         _mappings = mappings;
         _zen = zen;
         _zenBinding = zenBinding;
+        _legacyRawModeReason = legacyRawModeReason;
         foreach (var pair in mapStructTypeOverrides)
         {
             _mapStructTypeOverrides[pair.Key] = pair.Value;
@@ -83,7 +86,10 @@ public sealed class UAssetWorkbench
     public bool IsZenIoStore => _zen is not null;
     public ZenPackage? ZenPackage => _zen;
     public bool IsZenRawMode => _zenBinding?.IsRawMode ?? false;
+    public bool IsLegacyRawMode => _legacyRawModeReason is not null;
+    public bool IsRawMode => IsZenRawMode || IsLegacyRawMode;
     public string? ZenRawModeReason => _zenBinding?.RawModeReason;
+    public string? RawModeReason => _zenBinding?.RawModeReason ?? _legacyRawModeReason;
     public string ContainerFormat => _zen is null ? "Legacy UAsset" : _zen.DetectionMessage;
     public int NameCount => _asset.GetNameMapIndexList()?.Count ?? 0;
     public UAsset Asset => _asset;
@@ -222,22 +228,38 @@ public sealed class UAssetWorkbench
         }
 
         UAsset asset;
+        string? legacyRawModeReason = null;
+        UAsset ReadLegacyAsset(EngineVersion engine)
+        {
+            try
+            {
+                return CreateAndRead(assetPath, engine, mappings, normalizedOverrides);
+            }
+            catch (Exception exception) when (mappings is null && (exception is InvalidMappingsException || exception.InnerException is InvalidMappingsException))
+            {
+                legacyRawModeReason =
+                    "Keine Mappings geladen: Dieses Legacy-Asset speichert unversionierte Properties, deren Namen und Typen ohne passende .usmap nicht gelesen werden können. " +
+                    "Header, Namen, Imports und Exporte sind lesbar; die Exporte erscheinen als Raw-Daten mit FUnversionedHeader, Namen und Strings. Mit --mappings <datei.usmap> öffnen.";
+                return CreateAndRead(assetPath, engine, mappings, normalizedOverrides, skipParsingExports: true);
+            }
+        }
+
         try
         {
             if (requestedEngine == EngineVersion.UNKNOWN)
             {
                 try
                 {
-                    asset = CreateAndRead(assetPath, EngineVersion.UNKNOWN, mappings, normalizedOverrides);
+                    asset = ReadLegacyAsset(EngineVersion.UNKNOWN);
                 }
                 catch (UnknownEngineVersionException)
                 {
-                    asset = CreateAndRead(assetPath, EngineVersion.VER_UE4_26, mappings, normalizedOverrides);
+                    asset = ReadLegacyAsset(EngineVersion.VER_UE4_26);
                 }
             }
             else
             {
-                asset = CreateAndRead(assetPath, requestedEngine, mappings, normalizedOverrides);
+                asset = ReadLegacyAsset(requestedEngine);
             }
         }
         catch (Exception exception) when (exception is not OperationCanceledException and not OutOfMemoryException)
@@ -250,6 +272,30 @@ public sealed class UAssetWorkbench
                 exception);
         }
 
+        var rawFallbackExports = asset.Exports?
+            .Select((export, index) => (Export: export, Index: index))
+            .Where(item => item.Export is RawExport)
+            .ToList() ?? [];
+        if (rawFallbackExports.Count > 0)
+        {
+            if (mappings is null && asset.HasUnversionedProperties && legacyRawModeReason is null)
+            {
+                legacyRawModeReason =
+                    "Keine Mappings geladen: Dieses Legacy-Asset speichert unversionierte Properties, deren Namen und Typen ohne passende .usmap nicht gelesen werden können. " +
+                    "Header, Namen, Imports und Exporte sind lesbar; die Exporte erscheinen als Raw-Daten mit FUnversionedHeader, Namen und Strings. Mit --mappings <datei.usmap> öffnen.";
+            }
+            else if (legacyRawModeReason is null)
+            {
+                var first = rawFallbackExports[0];
+                var exportName = first.Export.ObjectName?.ToString() ?? $"(export #{first.Index})";
+                var rawSize = (first.Export as RawExport)?.Data?.Length ?? first.Export.SerialSize;
+                throw new InvalidDataException(
+                    $"Could not read '{Path.GetFileName(assetPath)}': export #{first.Index} '{exportName}' at offset {first.Export.SerialOffset} ({rawSize} byte(s)) " +
+                    "could not be decoded and was only kept as raw bytes. The file may be truncated/corrupt or the engine version/.usmap mappings may not match this asset. " +
+                    "No properties were shown silently; check the engine version, export the asset again or load the matching .usmap.");
+            }
+        }
+
         UAssetOpenGuard.ValidateHeaderCounts(
             Path.GetFileName(assetPath),
             assetInfo.Length,
@@ -260,18 +306,21 @@ public sealed class UAssetWorkbench
             asset.GetNameMapIndexList().Select(entry => entry?.ToString()),
             Path.GetFileName(assetPath));
 
-        return new UAssetWorkbench(asset, assetPath, uexpPath, requestedEngine, fullMappings, mappings, normalizedOverrides);
+        return new UAssetWorkbench(asset, assetPath, uexpPath, requestedEngine, fullMappings, mappings, normalizedOverrides,
+            legacyRawModeReason: legacyRawModeReason);
     }
 
     private static UAsset CreateAndRead(
         string assetPath,
         EngineVersion engineVersion,
         Usmap? mappings,
-        IReadOnlyDictionary<string, string> overrides)
+        IReadOnlyDictionary<string, string> overrides,
+        bool skipParsingExports = false)
     {
         var asset = new UAsset(engineVersion, mappings)
         {
             FilePath = assetPath,
+            CustomSerializationFlags = skipParsingExports ? CustomSerializationFlags.SkipParsingExports : CustomSerializationFlags.None,
         };
         ApplyMapStructTypeOverrides(asset, overrides);
         asset.Read(asset.PathToReader(assetPath));
@@ -332,6 +381,11 @@ public sealed class UAssetWorkbench
         Add("File", "Requested engine", UAssetEngineVersions.Label(_requestedEngine));
         Add("File", "Detected engine", UAssetEngineVersions.Label(DetectedEngineVersion));
         Add("File", "Mappings", _mappingsPath ?? "(none)");
+        if (_legacyRawModeReason is not null)
+        {
+            Add("File", "Write support", "read-only properties (raw fallback without mappings); unchanged save preserves raw bytes");
+            Add("Package", "Raw mode note", _legacyRawModeReason);
+        }
         if (_zen is not null)
         {
             Add("File", "Container format", _zen.DetectionMessage);
@@ -621,11 +675,13 @@ public sealed class UAssetWorkbench
 
         if (export is RawExport raw)
         {
-            var bytes = raw.Data?.Length ?? 0;
+            var rawBytes = raw.Data ?? [];
+            var bytes = rawBytes.Length;
+            var children = BuildRawExportChildren(exportIndex, rawBytes);
             nodes.Add(new UAssetTreeNode(
                 exportIndex, "Raw", "Raw data", "RawExport", $"{bytes} byte(s)", string.Empty,
                 UAssetValueKinds.Raw, false, false, UAssetAddKinds.None, false, false,
-                "Raw binary export. Edit it in UAssetGUI or the source tool; Onyx Studio saves it unchanged.", []));
+                "Raw binary export. Edit it in UAssetGUI or the source tool; Onyx Studio saves it unchanged. Open this node for the FUnversionedHeader, name references and readable strings.", children));
             return nodes;
         }
 
@@ -635,6 +691,94 @@ public sealed class UAssetWorkbench
             UAssetAddKinds.None, false, false,
             "This export type is not a property container. Onyx Studio keeps it unchanged on save; use UAssetGUI for specialised editors.", []));
         return nodes;
+    }
+
+    private List<UAssetTreeNode> BuildRawExportChildren(int exportIndex, byte[] rawBytes)
+    {
+        var children = new List<UAssetTreeNode>();
+        var header = ZenPackage.InspectUnversionedHeader(rawBytes);
+        var headerChildren = new List<UAssetTreeNode>();
+        if (header.Error is null)
+        {
+            int i = 0;
+            foreach (var schemaIndex in header.PresentSchemaIndices)
+            {
+                headerChildren.Add(new UAssetTreeNode(
+                    exportIndex, $"Raw/SchemaIndex[{i}]", $"Schema index {schemaIndex}", "Unversioned property (schema index)",
+                    "present", string.Empty, UAssetValueKinds.Raw, false, false, UAssetAddKinds.None, false, false,
+                    "Schema property index from the FUnversionedHeader. Load the matching .usmap mapping to resolve the property name, type and value.", []));
+                i++;
+            }
+        }
+
+        var headerValue = header.Error is null
+            ? $"{header.FragmentCount} fragment(s), {header.PresentSchemaIndices.Count} schema propert(ies), values at offset {header.ValuesOffset}"
+            : $"unreadable: {header.Error}";
+        children.Add(new UAssetTreeNode(
+            exportIndex, "Raw/UnversionedHeader", "Unversioned properties", "FUnversionedHeader", headerValue, string.Empty,
+            UAssetValueKinds.Raw, false, false, UAssetAddKinds.None, false, false,
+            header.Error is null
+                ? "The export starts with a valid FUnversionedHeader. Schema indices are visible, but without matching .usmap mappings the property names and typed values cannot be decoded; raw data is preserved unchanged."
+                : "No valid FUnversionedHeader was found at the export start. The raw export is still preserved unchanged; load matching .usmap mappings for typed properties.",
+            headerChildren));
+
+        var rawNames = _zen is { Names.Count: > 0 } zenNames
+            ? zenNames.Names
+            : _asset.GetNameMapIndexList()?.Select(name => name?.ToString() ?? string.Empty).ToList() ?? [];
+        if (rawNames.Count > 0)
+        {
+            var references = ZenPackage.FindRawNameReferences(rawBytes, rawNames);
+            var referenceChildren = new List<UAssetTreeNode>();
+            int ri = 0;
+            foreach (var reference in references)
+            {
+                referenceChildren.Add(new UAssetTreeNode(
+                    exportIndex, $"Raw/NameRef[{ri}]", reference.Name, $"FName reference #{reference.NameIndex}",
+                    $"first offset {reference.FirstOffset}, {reference.Occurrences} match(es)", string.Empty,
+                    UAssetValueKinds.Name, false, false, UAssetAddKinds.None, false, false,
+                    "Heuristic FName reference scan of the raw export bytes. Matches are informational; the export data stays byte-identical.", []));
+                ri++;
+            }
+            children.Add(new UAssetTreeNode(
+                exportIndex, "Raw/NameReferences", "Name references", "FName scan",
+                referenceChildren.Count == 0 ? "(none)" : $"{referenceChildren.Count} name(s)", string.Empty,
+                UAssetValueKinds.Raw, false, false, UAssetAddKinds.None, false, false,
+                "Names from the package name map that appear as index references inside the raw export.", referenceChildren));
+
+            var strings = ZenPackage.ExtractRawStrings(rawBytes);
+            var stringChildren = new List<UAssetTreeNode>();
+            int si = 0;
+            foreach (var entry in strings)
+            {
+                stringChildren.Add(new UAssetTreeNode(
+                    exportIndex, $"Raw/String[{si}]", entry.Text, "Readable string", $"offset {entry.Offset}", string.Empty,
+                    UAssetValueKinds.String, false, false, UAssetAddKinds.None, false, false,
+                    "Readable ASCII/UTF-16 string found in the raw export bytes.", []));
+                si++;
+            }
+            children.Add(new UAssetTreeNode(
+                exportIndex, "Raw/Strings", "Embedded strings", "String scan",
+                stringChildren.Count == 0 ? "(none)" : $"{stringChildren.Count} string(s)", string.Empty,
+                UAssetValueKinds.Raw, false, false, UAssetAddKinds.None, false, false,
+                "Readable strings found in the raw export bytes.", stringChildren));
+
+            var namesChildren = new List<UAssetTreeNode>();
+            for (int ni = 0; ni < rawNames.Count; ni++)
+            {
+                namesChildren.Add(new UAssetTreeNode(
+                    exportIndex, $"Raw/NameTable[{ni}]", rawNames[ni], "Name map entry", $"index {ni}", string.Empty,
+                    UAssetValueKinds.Name, false, false, UAssetAddKinds.None, false, false,
+                    "Entry from the package name map (index used by FName references).", []));
+            }
+            children.Add(new UAssetTreeNode(
+                exportIndex, "Raw/NameTableText", "Name table text (concatenated)",
+                "Name map", string.Concat(rawNames), string.Empty,
+                UAssetValueKinds.Raw, false, false, UAssetAddKinds.None, false, false,
+                "Raw concatenated name table text. The name batch stores names back-to-back in one string pool, which also makes plain text search find names across entry boundaries.",
+                namesChildren));
+        }
+
+        return children;
     }
 
     private UAssetTreeNode BuildRowNode(int exportIndex, string path, StructPropertyData row)
@@ -2678,7 +2822,7 @@ public sealed class UAssetWorkbench
             return new UAssetUndoSnapshot(deltaJson, IsDirty, clean, exportIndex, path);
         }
 
-        return CaptureUndoSnapshot(description);
+        return CaptureUndoSnapshot(clean);
     }
 
     private bool TryCapturePropertyDelta(int exportIndex, string path, out string json)
@@ -2887,6 +3031,14 @@ public sealed class UAssetWorkbench
         var uexp = Path.ChangeExtension(full, ".uexp");
         var ubulk = Path.ChangeExtension(full, ".ubulk");
         var uptnl = Path.ChangeExtension(full, ".uptnl");
+        foreach (var candidate in new[] { full, uexp, ubulk, uptnl })
+        {
+            if (Directory.Exists(candidate))
+            {
+                throw new IOException($"Output path is a folder: {candidate}. Choose a .uasset file path; nothing was written.");
+            }
+        }
+
         var candidates = new[] { full, uexp, ubulk, uptnl }.Where(File.Exists).ToList();
         if (candidates.Count > 0 && !overwrite)
         {
@@ -2901,7 +3053,7 @@ public sealed class UAssetWorkbench
         try
         {
             var unchangedLeaves = _baselineLeaves.Count > 0 && GetPendingChanges().Count == 0;
-            if (!IsDirty && unchangedLeaves && _baselineFiles.Count > 0 && (IsZenIoStore || splitExports == UAssetRoundTripGuard.BaselineHasUexp(_baselineFiles)))
+            if (!IsDirty && unchangedLeaves && _baselineFiles.Count > 0 && (IsZenIoStore || IsLegacyRawMode || splitExports == UAssetRoundTripGuard.BaselineHasUexp(_baselineFiles)))
             {
                 UAssetRoundTripGuard.WriteBaseline(_baselineFiles, stagedFull);
                 var roundTripSummary = UAssetRoundTripGuard.VerifyStaged(_baselineFiles, stagedFull);
@@ -3142,6 +3294,14 @@ public sealed class UAssetWorkbench
             Path.ChangeExtension(finalAssetPath, ".ubulk"),
             Path.ChangeExtension(finalAssetPath, ".uptnl"),
         };
+        foreach (var candidate in candidates)
+        {
+            if (Directory.Exists(candidate))
+            {
+                throw new IOException($"Output path is a folder: {candidate}. Choose a file path; nothing was written.");
+            }
+        }
+
         var existing = candidates.Where(File.Exists).ToList();
         if (existing.Count > 0 && !overwrite)
         {
@@ -3149,14 +3309,59 @@ public sealed class UAssetWorkbench
                 $"Output already exists ({string.Join(", ", existing.Select(Path.GetFileName))}). Choose a new path so existing files are never overwritten, or enable overwrite for your own output copy. Nothing was written.");
         }
 
-        foreach (var stale in existing)
+        var backupDirectory = Path.Combine(stagingDirectory, "_onyx_backup_" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(backupDirectory);
+        var backedUp = new List<(string Original, string Backup)>();
+        var movedNew = new List<string>();
+        try
         {
-            File.Delete(stale);
-        }
+            foreach (var file in existing)
+            {
+                var backup = Path.Combine(backupDirectory, Path.GetFileName(file));
+                File.Move(file, backup);
+                backedUp.Add((file, backup));
+            }
 
-        foreach (var staged in Directory.GetFiles(stagingDirectory))
+            foreach (var staged in Directory.GetFiles(stagingDirectory))
+            {
+                var target = Path.Combine(finalDirectory, Path.GetFileName(staged));
+                File.Move(staged, target, overwrite: true);
+                movedNew.Add(target);
+            }
+        }
+        catch
         {
-            File.Move(staged, Path.Combine(finalDirectory, Path.GetFileName(staged)), overwrite: true);
+            foreach (var newFile in movedNew)
+            {
+                try
+                {
+                    if (File.Exists(newFile))
+                    {
+                        File.Delete(newFile);
+                    }
+                }
+                catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+                {
+                    // Best effort rollback; the original save error is rethrown below.
+                }
+            }
+
+            foreach (var (original, backup) in backedUp)
+            {
+                try
+                {
+                    if (File.Exists(backup) && !File.Exists(original))
+                    {
+                        File.Move(backup, original);
+                    }
+                }
+                catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+                {
+                    // Best effort rollback; the original save error is rethrown below.
+                }
+            }
+
+            throw;
         }
     }
 
@@ -3410,7 +3615,8 @@ public sealed class UAssetWorkbench
             protectedPaths.Add(Path.ChangeExtension(SourceAssetPath, extension));
         }
 
-        if (protectedPaths.Any(path => string.Equals(Path.GetFullPath(path), fullOutput, StringComparison.OrdinalIgnoreCase)))
+        var comparison = OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
+        if (protectedPaths.Any(path => string.Equals(Path.GetFullPath(path), fullOutput, comparison)))
         {
             throw new InvalidOperationException(
                 $"Refusing to overwrite the source file with the {what} export. Choose another output path; the loaded asset stays untouched on disk.");

@@ -16,14 +16,25 @@ public static class PakPackService
         string? configuredRepakPath = null,
         string? configuredUnrealPakPath = null)
     {
-        if (!Directory.Exists(stagingRoot))
+        if (string.IsNullOrWhiteSpace(stagingRoot))
         {
-            throw new DirectoryNotFoundException($"Staging folder not found: {stagingRoot}");
+            throw new ArgumentException("Choose a staging folder to pack.", nameof(stagingRoot));
+        }
+
+        if (string.IsNullOrWhiteSpace(pakFilePath))
+        {
+            throw new ArgumentException("Choose an output .pak path.", nameof(pakFilePath));
+        }
+
+        var stagingFull = Path.GetFullPath(stagingRoot.Trim().Trim('"'));
+        if (!Directory.Exists(stagingFull))
+        {
+            throw new DirectoryNotFoundException($"Staging folder not found: {stagingFull}");
         }
 
         var files = Directory
-            .EnumerateFiles(stagingRoot, "*", SearchOption.AllDirectories)
-            .OrderBy(path => path, StringComparer.OrdinalIgnoreCase)
+            .EnumerateFiles(stagingFull, "*", SearchOption.AllDirectories)
+            .OrderBy(path => path, OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal)
             .ToList();
         if (files.Count == 0)
         {
@@ -31,7 +42,7 @@ public static class PakPackService
         }
 
         var entries = files
-            .Select(file => new PakEntry(file, Path.GetRelativePath(stagingRoot, file).Replace('\\', '/')))
+            .Select(file => new PakEntry(file, Path.GetRelativePath(stagingFull, file).Replace('\\', '/')))
             .ToList();
         foreach (var entry in entries)
         {
@@ -41,10 +52,16 @@ public static class PakPackService
             }
         }
 
-        Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(pakFilePath))!);
-        if (File.Exists(pakFilePath))
+        var fullPak = Path.GetFullPath(pakFilePath.Trim().Trim('"'));
+        if (Directory.Exists(fullPak))
         {
-            throw new IOException($"Pak output already exists: {pakFilePath}");
+            throw new IOException($"Pak output path is a folder: {fullPak}");
+        }
+
+        Directory.CreateDirectory(Path.GetDirectoryName(fullPak)!);
+        if (File.Exists(fullPak))
+        {
+            throw new IOException($"Pak output already exists: {fullPak}");
         }
 
         var verification = new List<string>();
@@ -60,38 +77,60 @@ public static class PakPackService
             unrealPak = ToolAutoLocator.FindUnrealPak(null, Environment.GetEnvironmentVariable("ONYXSTUDIO_UNREAL_EDITOR"));
         }
 
-        if (unrealPak is not null)
+        var createdDuringThisCall = false;
+        try
         {
-            BuildWithUnrealPak(unrealPak, stagingRoot, pakFilePath, entries, verification);
-        }
-        else
-        {
-            using (var stream = new FileStream(pakFilePath, FileMode.CreateNew, FileAccess.ReadWrite, FileShare.None))
+            if (unrealPak is not null)
             {
-                var builder = new PakBuilder().Compression([PakCompression.Zlib]);
-                var writer = builder.Writer(stream, PakVersion.V8B, MountPoint, 0);
-                foreach (var entry in entries)
+                createdDuringThisCall = true;
+                BuildWithUnrealPak(unrealPak, stagingFull, fullPak, entries, verification);
+            }
+            else
+            {
+                using (var stream = new FileStream(fullPak, FileMode.CreateNew, FileAccess.ReadWrite, FileShare.None))
                 {
-                    writer.WriteFile(entry.EntryPath, File.ReadAllBytes(entry.FilePath));
+                    createdDuringThisCall = true;
+                    var builder = new PakBuilder().Compression([PakCompression.Zlib]);
+                    var writer = builder.Writer(stream, PakVersion.V8B, MountPoint, 0);
+                    foreach (var entry in entries)
+                    {
+                        writer.WriteFile(entry.EntryPath, File.ReadAllBytes(entry.FilePath));
+                    }
+
+                    writer.WriteIndex();
                 }
 
-                writer.WriteIndex();
+                VerifyWithBuiltInReader(fullPak, entries, verification, allowV8A: false);
             }
 
-            VerifyWithBuiltInReader(pakFilePath, entries, verification, allowV8A: false);
-        }
+            var repak = FindRepak(configuredRepakPath);
+            if (repak is not null)
+            {
+                VerifyWithRepak(repak, fullPak, entries, verification);
+            }
+            else
+            {
+                verification.Add("repak was not found; built-in PakReader verification passed. Install repak for an independent cross-check.");
+            }
 
-        var repak = FindRepak(configuredRepakPath);
-        if (repak is not null)
-        {
-            VerifyWithRepak(repak, pakFilePath, entries, verification);
+            return new ClassicPakBuildResult(fullPak, entries.Select(entry => entry.EntryPath).ToList(), verification, repak?.ExecutablePath);
         }
-        else
+        catch
         {
-            verification.Add("repak was not found; built-in PakReader verification passed. Install repak for an independent cross-check.");
-        }
+            if (createdDuringThisCall && File.Exists(fullPak))
+            {
+                try
+                {
+                    File.Delete(fullPak);
+                }
+                catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+                {
+                    // Do not hide the pack/verification error; a leftover pak is reported by the caller's retry.
+                }
+            }
 
-        return new ClassicPakBuildResult(Path.GetFullPath(pakFilePath), entries.Select(entry => entry.EntryPath).ToList(), verification, repak?.ExecutablePath);
+            throw;
+        }
     }
 
     public static ExternalTool? FindUnrealPak(string? configuredPath = null)
@@ -273,11 +312,14 @@ public static class PakPackService
                 throw new InvalidDataException($"repak list failed: {list.CombinedOutput}");
             }
 
-            var listed = list.StdOut.Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
-                .Select(line => line.Split(' ', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault())
-                .Where(value => !string.IsNullOrWhiteSpace(value))
-                .ToHashSet(StringComparer.Ordinal);
-            var missing = entries.Where(entry => !listed.Contains(entry.EntryPath)).Select(entry => entry.EntryPath).ToList();
+            var listedLines = list.StdOut.Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+            var listed = listedLines.ToHashSet(StringComparer.Ordinal);
+            var missing = entries
+                .Where(entry => !listed.Contains(entry.EntryPath) &&
+                    !listedLines.Any(line => line.EndsWith(" " + entry.EntryPath, StringComparison.Ordinal) ||
+                                             line.EndsWith("\t" + entry.EntryPath, StringComparison.Ordinal)))
+                .Select(entry => entry.EntryPath)
+                .ToList();
             if (missing.Count > 0)
             {
                 throw new InvalidDataException($"repak list did not show: {string.Join(", ", missing)}");

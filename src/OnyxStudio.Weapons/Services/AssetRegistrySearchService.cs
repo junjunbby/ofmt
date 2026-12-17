@@ -521,9 +521,16 @@ internal static class Lz4Frame
             var offset = 4;
             var flags = input[offset++];
             var blockDescriptor = input[offset++];
-            if ((flags & 0x02) != 0 || (flags & 0x01) != 0)
+            if ((flags >> 6) != 1 || (flags & 0x02) != 0)
             {
-                // Independent blocks are required; dictionary IDs are skipped below.
+                // Invalid version or reserved flag bit.
+                return false;
+            }
+
+            if ((blockDescriptor & 0x0F) != 0)
+            {
+                // Reserved bits in the block descriptor must be zero.
+                return false;
             }
 
             if ((flags & 0x08) != 0)
@@ -548,8 +555,12 @@ internal static class Lz4Frame
                 5 => 256 * 1024,
                 6 => 1024 * 1024,
                 7 => 4 * 1024 * 1024,
-                _ => 4 * 1024 * 1024,
+                _ => 0,
             };
+            if (maxBlock == 0)
+            {
+                return false;
+            }
             var blockChecksum = (flags & 0x10) != 0;
             using var result = new MemoryStream();
             while (true)
@@ -575,6 +586,11 @@ internal static class Lz4Frame
 
                 if (uncompressed)
                 {
+                    if (size > maxBlock)
+                    {
+                        return false;
+                    }
+
                     result.Write(input, offset, size);
                 }
                 else if (!TryDecompressBlock(input, offset, size, maxBlock, result))
@@ -592,6 +608,10 @@ internal static class Lz4Frame
             if ((flags & 0x04) != 0)
             {
                 offset += 4; // content checksum
+                if (offset > input.Length)
+                {
+                    return false;
+                }
             }
 
             output = result.ToArray();
@@ -629,7 +649,7 @@ internal static class Lz4Frame
                 while (extra == 255);
             }
 
-            if (position + literalLength > end)
+            if (position + literalLength > end || result.Position - blockStart + literalLength > maxBlock)
             {
                 return false;
             }

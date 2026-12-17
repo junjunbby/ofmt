@@ -252,6 +252,16 @@ public sealed class RoundCTests
         Assert.Throws<InvalidOperationException>(() => LocresService.WithValue(loaded, "Missing_Key", "x"));
         var duplicate = loaded with { Entries = loaded.Entries.Concat([new LocresEntry("Items", "Rifle_Name", "x", 0, 0, 0)]).ToList() };
         Assert.Throws<InvalidOperationException>(() => LocresService.WithValue(duplicate, "Rifle_Name", "x"));
+
+        // A source Locres with duplicate Namespace::Key rows must still save without crashing after writing.
+        var duplicateSourcePath = Path.Combine(temp.Root, "DuplicateSource.locres");
+        var duplicateEntries = entries.Concat([new LocresEntry("Weapons", "Rifle_Name", "Second value", 0x4444u, 0xAAAAu, 0xBBBBu)]).ToList();
+        File.WriteAllBytes(duplicateSourcePath, LocresService.Serialize(new LocresDocument(duplicateSourcePath, 3, duplicateEntries)));
+        var duplicateLoaded = LocresService.Load(duplicateSourcePath);
+        var duplicateOutput = Path.Combine(temp.Root, "DuplicateCopy.locres");
+        var duplicateSave = LocresService.Save(duplicateLoaded, duplicateOutput);
+        Assert.Equal(0, duplicateSave.ChangedCount);
+        Assert.Equal(4, LocresService.Load(duplicateOutput).Entries.Count);
     }
 
     [Fact]
@@ -262,6 +272,10 @@ public sealed class RoundCTests
         File.WriteAllBytes(path, [0x0E, 0x14, 0x74, 0x75, 0x67, 0x4A, 0x03, 0xFC, 0x4A, 0x15, 0x90, 0x9D, 0xC3, 0x37, 0x7F, 0x1B, 0x03, 0x01]);
         var exception = Assert.Throws<InvalidDataException>(() => LocresService.Load(path));
         Assert.Contains("Locres", exception.Message);
+
+        var overflowPath = Path.Combine(temp.Root, "Overflow.locres");
+        File.WriteAllBytes(overflowPath, [1, 0, 0, 0, 0, 0, 0, 0x80]);
+        Assert.Throws<InvalidDataException>(() => LocresService.Load(overflowPath));
     }
 
     [Fact]
@@ -300,6 +314,18 @@ public sealed class RoundCTests
         var search = AssetRegistrySearchService.Search(lz4, "WID_TestRifle");
         Assert.Single(search.Entries);
         Assert.Equal(2, AssetRegistrySearchService.LoadFbkpPaths(lz4).Count);
+
+        var badReserved = WrapLz4Uncompressed(body);
+        badReserved[4] |= 0x02;
+        var badReservedPath = Path.Combine(temp.Root, "bad-reserved.fbkp");
+        File.WriteAllBytes(badReservedPath, badReserved);
+        Assert.Throws<InvalidDataException>(() => AssetRegistrySearchService.Load(badReservedPath));
+
+        var badBlock = WrapLz4Uncompressed(body);
+        badBlock[5] = 0x30;
+        var badBlockPath = Path.Combine(temp.Root, "bad-block.fbkp");
+        File.WriteAllBytes(badBlockPath, badBlock);
+        Assert.Throws<InvalidDataException>(() => AssetRegistrySearchService.Load(badBlockPath));
     }
 
     [Fact]
@@ -360,6 +386,18 @@ public sealed class RoundCTests
         Assert.Equal(4, backResult.Height);
         Assert.Throws<InvalidOperationException>(() => TextureEditorService.Convert(source, source));
         Assert.Throws<InvalidOperationException>(() => TextureEditorService.Convert(source, Path.Combine(temp.Root, "x.gif")));
+        var broken = Path.Combine(temp.Root, "broken.png");
+        File.WriteAllBytes(broken, [1, 2, 3, 4]);
+        Assert.Throws<InvalidDataException>(() => TextureEditorService.Inspect(broken));
+
+        if (!OperatingSystem.IsWindows())
+        {
+            var lowerCaseOutput = Path.Combine(temp.Root, "t_normal.png");
+            var lowerResult = TextureEditorService.Convert(source, lowerCaseOutput);
+            Assert.True(File.Exists(lowerCaseOutput));
+            Assert.True(File.Exists(source));
+            Assert.Equal("PNG", lowerResult.OutputFormat);
+        }
     }
 
     [Fact]
@@ -371,9 +409,15 @@ public sealed class RoundCTests
         WriteMinimalWav(raw, 1);
         WriteMinimalWav(replacement, 2);
 
+        var originalBytes = File.ReadAllBytes(raw);
         var converted = SoundService.ConvertToWav(raw, Path.Combine(temp.Root, "copy.wav"));
         Assert.Equal("copy", converted.Tool);
         Assert.True(File.Exists(converted.OutputPath));
+        Assert.Equal(originalBytes, File.ReadAllBytes(converted.OutputPath));
+        Assert.Throws<ArgumentException>(() => SoundService.ConvertToWav(raw, "  "));
+        var samePath = SoundService.ConvertToWav(raw, raw, overwrite: true);
+        Assert.Equal(raw, samePath.OutputPath);
+        Assert.Equal(originalBytes, File.ReadAllBytes(raw));
 
         var oldLength = new FileInfo(raw).Length;
         var replaced = SoundService.ReplaceInRawAsset(raw, replacement);
@@ -444,6 +488,32 @@ public sealed class RoundCTests
     }
 
     [Fact]
+    public void BuildDiff_KeepsCaseDistinctFilesOnCaseSensitiveFilesystems()
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        using var temp = new TempDir("build-diff-case");
+        var left = Path.Combine(temp.Root, "left");
+        var right = Path.Combine(temp.Root, "right");
+        Directory.CreateDirectory(left);
+        Directory.CreateDirectory(right);
+        File.WriteAllText(Path.Combine(left, "Weapon_A.uasset"), "upper-left");
+        File.WriteAllText(Path.Combine(left, "weapon_a.uasset"), "lower-left");
+        File.WriteAllText(Path.Combine(right, "Weapon_A.uasset"), "upper-left");
+        File.WriteAllText(Path.Combine(right, "weapon_a.uasset"), "lower-right");
+
+        var diff = BuildDiffService.CompareBuilds(left, right);
+        Assert.Equal(1, diff.ChangedCount);
+        Assert.Equal(0, diff.AddedCount);
+        Assert.Equal(0, diff.RemovedCount);
+        var changed = Assert.Single(diff.Entries);
+        Assert.Equal("weapon_a.uasset", changed.RelativePath);
+    }
+
+    [Fact]
     public async Task BlenderCli_ConvertsPskWithOptionalPsa_AndReportsMissingBlender()
     {
         using var temp = new TempDir("blender-cli");
@@ -508,11 +578,14 @@ public sealed class RoundCTests
             return Task.FromResult(new RawCookResult(request.ModName, temp.Root, string.Empty, string.Empty, null!, [], [], []));
         });
 
-        var result = await queue.RunAsync(new RawCookRequest { ModName = "Queue" }, [a, b, c]);
-        Assert.Equal(3, result.Items.Count);
+        var missing = Path.Combine(temp.Root, "T_Missing.png");
+        var result = await queue.RunAsync(new RawCookRequest { ModName = "Queue" }, [a, "", "bad\0name.png", missing, b, c]);
+        Assert.Equal(6, result.Items.Count);
         Assert.Equal(2, result.SucceededCount);
-        Assert.Equal(1, result.FailedCount);
+        Assert.Equal(4, result.FailedCount);
         Assert.Contains(result.Items, item => !item.Success && item.Message.Contains("simulated cook failure"));
+        Assert.Contains(result.Items, item => !item.Success && item.Message.Contains("empty", StringComparison.OrdinalIgnoreCase));
+        Assert.Contains(result.Items, item => !item.Success && item.Message.Contains("not found", StringComparison.OrdinalIgnoreCase));
         Assert.Equal(3, seen.Count);
         Assert.All(seen, request => Assert.True(Directory.Exists(request.RawAssetsFolder) || request.RawAssetsFolder.Contains("T_")));
         Assert.Contains(seen, request => request.ModName == "Queue_T_A");

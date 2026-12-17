@@ -36,41 +36,47 @@ public sealed class CookQueueService
             for (var index = 0; index < assetPaths.Count; index++)
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                var assetPath = assetPaths[index];
-                var source = Path.GetFullPath(assetPath.Trim().Trim('"'));
-                if (!File.Exists(source))
-                {
-                    results.Add(new CookQueueItemResult(source, false, $"File not found: {source}"));
-                    continue;
-                }
-
-                var itemFolder = Path.Combine(queueRoot, $"{index:D3}_{Path.GetFileNameWithoutExtension(source)}");
-                Directory.CreateDirectory(itemFolder);
-                var staged = Path.Combine(itemFolder, Path.GetFileName(source));
-                File.Copy(source, staged, overwrite: true);
-                var sidecar = RawAssetEditor.SidecarPathFor(source);
-                if (File.Exists(sidecar))
-                {
-                    File.Copy(sidecar, RawAssetEditor.SidecarPathFor(staged), overwrite: true);
-                }
-
-                if (Path.GetExtension(source).Equals(".psk", StringComparison.OrdinalIgnoreCase))
-                {
-                    var psa = Path.ChangeExtension(source, ".psa");
-                    if (File.Exists(psa))
-                    {
-                        File.Copy(psa, Path.ChangeExtension(staged, ".psa"), overwrite: true);
-                    }
-                }
-
-                var assetName = Path.GetFileNameWithoutExtension(source);
-                var request = template with
-                {
-                    RawAssetsFolder = itemFolder,
-                    ModName = $"{template.ModName}_{assetName}",
-                };
+                var assetPath = assetPaths[index] ?? string.Empty;
+                var source = assetPath;
                 try
                 {
+                    if (string.IsNullOrWhiteSpace(assetPath))
+                    {
+                        throw new InvalidOperationException("Raw asset path is empty.");
+                    }
+
+                    source = Path.GetFullPath(assetPath.Trim().Trim('"'));
+                    if (!File.Exists(source))
+                    {
+                        results.Add(new CookQueueItemResult(source, false, $"File not found: {source}"));
+                        continue;
+                    }
+
+                    var itemFolder = Path.Combine(queueRoot, $"{index:D3}_{Path.GetFileNameWithoutExtension(source)}");
+                    Directory.CreateDirectory(itemFolder);
+                    var staged = Path.Combine(itemFolder, Path.GetFileName(source));
+                    File.Copy(source, staged, overwrite: true);
+                    var sidecar = RawAssetEditor.SidecarPathFor(source);
+                    if (File.Exists(sidecar))
+                    {
+                        File.Copy(sidecar, RawAssetEditor.SidecarPathFor(staged), overwrite: true);
+                    }
+
+                    if (Path.GetExtension(source).Equals(".psk", StringComparison.OrdinalIgnoreCase))
+                    {
+                        var psa = Path.ChangeExtension(source, ".psa");
+                        if (File.Exists(psa))
+                        {
+                            File.Copy(psa, Path.ChangeExtension(staged, ".psa"), overwrite: true);
+                        }
+                    }
+
+                    var assetName = Path.GetFileNameWithoutExtension(source);
+                    var request = template with
+                    {
+                        RawAssetsFolder = itemFolder,
+                        ModName = $"{template.ModName}_{assetName}",
+                    };
                     var result = await _runner(request, progress, cancellationToken);
                     results.Add(new CookQueueItemResult(source, true,
                         $"Cooked {assetName}: {result.Assets.Count} asset(s), {result.Warnings.Count} warning(s)."));

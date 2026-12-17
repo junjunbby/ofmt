@@ -16,8 +16,9 @@ public static class BuildDiffService
         var filter = NormalizeFilter(extensionFilter);
         var leftFiles = EnumerateFiles(left, filter);
         var rightFiles = EnumerateFiles(right, filter);
-        var allPaths = leftFiles.Keys.Union(rightFiles.Keys, StringComparer.OrdinalIgnoreCase)
-            .OrderBy(path => path, StringComparer.OrdinalIgnoreCase)
+        var pathComparer = OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal;
+        var allPaths = leftFiles.Keys.Union(rightFiles.Keys, pathComparer)
+            .OrderBy(path => path, pathComparer)
             .ToList();
         var entries = new List<BuildDiffEntry>();
         foreach (var relative in allPaths)
@@ -87,7 +88,8 @@ public static class BuildDiffService
 
     private static Dictionary<string, string> EnumerateFiles(string root, string? extensionFilter)
     {
-        var result = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        var pathComparer = OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal;
+        var result = new Dictionary<string, string>(pathComparer);
         foreach (var file in Directory.EnumerateFiles(root, "*", SearchOption.AllDirectories))
         {
             if (extensionFilter is not null && !Path.GetExtension(file).Equals(extensionFilter, StringComparison.OrdinalIgnoreCase))

@@ -257,7 +257,7 @@ public sealed class ZenPackage
         int pos = 52;
         if (package.HasVersioningInfo)
         {
-            Require(data, pos, 16);
+            Require(data, pos, 20);
             uint zenVersion = ReadU32(data, pos);
             int fileVersionUe4 = ReadI32(data, pos + 4);
             int fileVersionUe5 = ReadI32(data, pos + 8);
@@ -692,6 +692,146 @@ public sealed class ZenPackage
             }
         }
         return names;
+    }
+
+    // ------------------------------------------------------------------ raw export inspection
+
+    public sealed record ZenRawHeaderInfo(
+        int FragmentCount,
+        int ZeroMaskBits,
+        int ZeroMaskOffset,
+        int ValuesOffset,
+        IReadOnlyList<int> PresentSchemaIndices,
+        string? Error);
+
+    /// <summary>
+    /// Reads the FUnversionedHeader at the start of an export blob without needing schema mappings.
+    /// This lets raw-mode trees show which schema properties are present instead of hiding the blob
+    /// behind a single byte count.
+    /// </summary>
+    public static ZenRawHeaderInfo InspectUnversionedHeader(ReadOnlySpan<byte> blob)
+    {
+        var indices = new List<int>();
+        int pos = 0;
+        int zeroMaskBits = 0;
+        int fragmentCount = 0;
+        bool last = false;
+        int nextSchemaIndex = 0;
+        while (pos + 2 <= blob.Length)
+        {
+            if (++fragmentCount > 4096)
+            {
+                return new ZenRawHeaderInfo(fragmentCount, zeroMaskBits, 0, pos, indices, "unversioned header fragment chain exceeds 4096 entries");
+            }
+            ushort raw = BinaryPrimitives.ReadUInt16LittleEndian(blob[pos..]);
+            pos += 2;
+            int skip = raw & 0x7F;
+            bool hasZeroes = (raw & 0x80) != 0;
+            int valueNum = (raw >> 9) & 0x7F;
+            bool isLast = (raw & 0x100) != 0;
+            int first = nextSchemaIndex + skip;
+            for (int i = 0; i < valueNum; i++) indices.Add(first + i);
+            nextSchemaIndex = first + valueNum;
+            if (hasZeroes) zeroMaskBits += valueNum;
+            if (isLast)
+            {
+                last = true;
+                break;
+            }
+        }
+
+        if (!last)
+        {
+            return new ZenRawHeaderInfo(fragmentCount, zeroMaskBits, 0, pos, indices, "unversioned header has no end fragment (truncated or not an unversioned export)");
+        }
+
+        int zeroMaskOffset = pos;
+        int zeroMaskBytes = zeroMaskBits <= 0 ? 0 : zeroMaskBits <= 8 ? 1 : zeroMaskBits <= 16 ? 2 : ((zeroMaskBits + 31) / 32) * 4;
+        if (pos + zeroMaskBytes > blob.Length)
+        {
+            return new ZenRawHeaderInfo(fragmentCount, zeroMaskBits, zeroMaskOffset, pos, indices, $"zero mask ({zeroMaskBytes} byte(s)) extends past the export end");
+        }
+
+        return new ZenRawHeaderInfo(fragmentCount, zeroMaskBits, zeroMaskOffset, pos + zeroMaskBytes, indices, null);
+    }
+
+    public sealed record ZenRawNameReference(int NameIndex, string Name, int FirstOffset, int Occurrences);
+
+    /// <summary>Heuristically finds FName references (index + number pairs) inside an export blob.</summary>
+    public static List<ZenRawNameReference> FindRawNameReferences(ReadOnlySpan<byte> blob, IReadOnlyList<string> names)
+    {
+        var found = new Dictionary<int, (int Offset, int Count)>();
+        for (int i = 0; i + 8 <= blob.Length; i++)
+        {
+            uint index = BinaryPrimitives.ReadUInt32LittleEndian(blob[i..]);
+            if (index == 0 || index >= (uint)names.Count) continue;
+            uint number = BinaryPrimitives.ReadUInt32LittleEndian(blob[(i + 4)..]);
+            if (number > 1_000_000) continue;
+            if (found.TryGetValue((int)index, out var entry))
+            {
+                found[(int)index] = (entry.Offset, entry.Count + 1);
+            }
+            else
+            {
+                found[(int)index] = (i, 1);
+            }
+        }
+
+        return found
+            .Select(pair => new ZenRawNameReference(pair.Key, names[pair.Key], pair.Value.Offset, pair.Value.Count))
+            .OrderBy(item => item.FirstOffset)
+            .ThenBy(item => item.NameIndex)
+            .ToList();
+    }
+
+    public sealed record ZenRawString(int Offset, string Text);
+
+    /// <summary>Extracts readable ASCII/UTF-16 strings from raw export bytes as a visible hex fallback.</summary>
+    public static List<ZenRawString> ExtractRawStrings(ReadOnlySpan<byte> blob, int maxResults = 256)
+    {
+        var results = new List<ZenRawString>();
+        int i = 0;
+        while (i < blob.Length && results.Count < maxResults)
+        {
+            if (blob[i] >= 0x20 && blob[i] < 0x7F)
+            {
+                int start = i;
+                while (i < blob.Length && blob[i] >= 0x20 && blob[i] < 0x7F) i++;
+                int len = i - start;
+                if (len >= 4)
+                {
+                    var text = Encoding.ASCII.GetString(blob.Slice(start, Math.Min(len, 512)));
+                    results.Add(new ZenRawString(start, text));
+                }
+                continue;
+            }
+            i++;
+        }
+
+        // UTF-16LE runs (for example localized text) that ASCII scanning cannot see.
+        int u = 0;
+        while (u + 8 <= blob.Length && results.Count < maxResults)
+        {
+            if (blob[u] >= 0x20 && blob[u] < 0x7F && blob[u + 1] == 0)
+            {
+                int start = u;
+                int chars = 0;
+                while (u + 2 <= blob.Length && blob[u] >= 0x20 && blob[u] < 0x7F && blob[u + 1] == 0)
+                {
+                    u += 2;
+                    chars++;
+                }
+                if (chars >= 4 && !results.Any(item => start >= item.Offset && start < item.Offset + item.Text.Length))
+                {
+                    var text = Encoding.Unicode.GetString(blob.Slice(start, Math.Min(chars, 256) * 2));
+                    results.Add(new ZenRawString(start, text));
+                }
+                continue;
+            }
+            u++;
+        }
+
+        return results.OrderBy(item => item.Offset).ToList();
     }
 
     // ------------------------------------------------------------------ reading helpers

@@ -53,7 +53,8 @@ public static class TextureEditorService
             throw new InvalidOperationException($"Unsupported texture output '{extension}'. Supported: .png, .tga, .jpg, .bmp, .dds.");
         }
 
-        if (output.Equals(input, StringComparison.OrdinalIgnoreCase) && !overwrite)
+        var pathComparison = OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
+        if (output.Equals(input, pathComparison) && !overwrite)
         {
             throw new InvalidOperationException("Refusing to overwrite the source texture. Choose a new output path or enable overwrite.");
         }
@@ -130,13 +131,25 @@ public static class TextureEditorService
 
     public static string Inspect(string path)
     {
+        if (string.IsNullOrWhiteSpace(path))
+        {
+            throw new ArgumentException("Choose a texture file to inspect.", nameof(path));
+        }
+
         var full = Path.GetFullPath(path.Trim().Trim('"'));
         if (!File.Exists(full))
         {
             throw new FileNotFoundException($"Texture file not found: {full}", full);
         }
 
-        using var image = new MagickImage(full);
-        return $"{Path.GetFileName(full)}: {image.Width}x{image.Height}, {image.Format}, depth {image.Depth}, alpha {(image.HasAlpha ? "yes" : "no")}.";
+        try
+        {
+            using var image = new MagickImage(full);
+            return $"{Path.GetFileName(full)}: {image.Width}x{image.Height}, {image.Format}, depth {image.Depth}, alpha {(image.HasAlpha ? "yes" : "no")}.";
+        }
+        catch (MagickException exception)
+        {
+            throw new InvalidDataException($"Texture '{Path.GetFileName(full)}' could not be read: {exception.Message}", exception);
+        }
     }
 }

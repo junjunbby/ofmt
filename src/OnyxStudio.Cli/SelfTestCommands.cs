@@ -483,8 +483,6 @@ public static class SelfTestCommands
                 File.WriteAllBytes(truncated, validBytes[..Math.Max(32, validBytes.Length / 3)]);
                 Expect<InvalidDataException>(() => UAssetWorkbench.Open(truncated, EngineVersion.VER_UE4_26), "Could not read", "truncated .uasset");
 
-                return "Empty/garbage/truncated assets, .umap, missing paths, invalid overrides/clipboard and missing .usmap all report what happened and what to do.";
-
                 Expect<FileNotFoundException>(() => UAssetWorkbench.Open(Path.Combine(root, "missing.uasset")), "not found", "missing asset");
                 Expect<InvalidOperationException>(() => UAssetWorkbench.ParseMapStructOverrides("NoEqualsSign"), "MapPropertyName=KeyStruct:ValueStruct", "bad map override");
                 Expect<InvalidOperationException>(() => UAssetWorkbench.ParseClipboard("not json"), "clipboard", "bad clipboard");

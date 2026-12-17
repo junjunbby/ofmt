@@ -399,11 +399,43 @@ public sealed class ModInstallerService
                 resolvedManifest ?? Path.Combine(paksFolder ?? string.Empty, BackupFolderName));
         }
 
-        var manifest = JsonSerializer.Deserialize<InstallManifest>(File.ReadAllText(resolvedManifest), JsonOptions)
-            ?? throw new InvalidDataException($"Install manifest '{resolvedManifest}' is empty or invalid.");
+        InstallManifest manifest;
+        try
+        {
+            manifest = JsonSerializer.Deserialize<InstallManifest>(File.ReadAllText(resolvedManifest), JsonOptions)
+                ?? throw new InvalidDataException($"Install manifest '{resolvedManifest}' is empty or invalid.");
+        }
+        catch (JsonException exception)
+        {
+            throw new InvalidDataException($"Install manifest '{resolvedManifest}' is not valid JSON: {exception.Message}", exception);
+        }
+
+        if (manifest.Installed is null || manifest.Backups is null || string.IsNullOrWhiteSpace(manifest.PaksFolder))
+        {
+            throw new InvalidDataException($"Install manifest '{resolvedManifest}' is incomplete (missing installed/backup file lists or Paks folder).");
+        }
+
         var destinationFolder = string.IsNullOrWhiteSpace(paksFolder)
             ? manifest.PaksFolder
             : Path.GetFullPath(paksFolder.Trim().Trim('"'));
+        destinationFolder = Path.GetFullPath(destinationFolder.Trim().Trim('"'));
+
+        // Validate every name and backup path before any file is touched. A manually edited or
+        // corrupted manifest must never be able to delete or overwrite files outside the Paks folder.
+        foreach (var installed in manifest.Installed)
+        {
+            ValidateManifestFileName(installed.FileName, "Installed");
+        }
+
+        foreach (var backup in manifest.Backups)
+        {
+            ValidateManifestFileName(backup.FileName, "Backups");
+            if (backup.Existed)
+            {
+                ValidateBackupPath(backup.BackupPath, resolvedManifest, backup.FileName);
+            }
+        }
+
         var removed = new List<string>();
         var restored = new List<string>();
         var verification = new List<string>();
@@ -523,6 +555,41 @@ public sealed class ModInstallerService
             restored,
             verification,
             $"Uninstalled {manifest.BaseName}: {removed.Count} file(s) removed, {restored.Count} backup(s) restored.");
+    }
+
+    private static void ValidateManifestFileName(string? fileName, string section)
+    {
+        var invalid = string.IsNullOrWhiteSpace(fileName)
+            || fileName is "." or ".."
+            || fileName.Contains('/') || fileName.Contains('\\') || fileName.Contains(':')
+            || Path.GetFileName(fileName) != fileName
+            || fileName.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0;
+        if (invalid)
+        {
+            throw new InvalidDataException(
+                $"Install manifest contains an unsafe file name in '{section}': '{fileName}'. Rollback stopped before touching any file.");
+        }
+    }
+
+    private static void ValidateBackupPath(string? backupPath, string manifestPath, string fileName)
+    {
+        var manifestDirectory = Path.GetFullPath(Path.GetDirectoryName(manifestPath) ?? string.Empty);
+        if (string.IsNullOrWhiteSpace(backupPath) || !Path.IsPathRooted(backupPath))
+        {
+            throw new InvalidDataException(
+                $"Install manifest backup path for '{fileName}' is not an absolute path. Rollback stopped before touching any file.");
+        }
+
+        var fullBackup = Path.GetFullPath(backupPath);
+        var comparison = OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
+        var prefix = manifestDirectory.EndsWith(Path.DirectorySeparatorChar)
+            ? manifestDirectory
+            : manifestDirectory + Path.DirectorySeparatorChar;
+        if (!fullBackup.StartsWith(prefix, comparison))
+        {
+            throw new InvalidDataException(
+                $"Install manifest backup path for '{fileName}' points outside the backup folder ({backupPath}). Rollback stopped before touching any file.");
+        }
     }
 
     public string? FindManifest(string paksFolder, string baseName, string? backupRoot = null)

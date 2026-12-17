@@ -209,7 +209,8 @@ public static class LocresService
         }
 
         var source = Path.GetFullPath(document.SourcePath);
-        if (full.Equals(source, StringComparison.OrdinalIgnoreCase) && !overwrite)
+        var pathComparison = OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
+        if (full.Equals(source, pathComparison) && !overwrite)
         {
             throw new InvalidOperationException("Refusing to overwrite the source .locres. Choose a new output path or enable overwrite for your own copy.");
         }
@@ -264,12 +265,25 @@ public static class LocresService
             if (File.Exists(source))
             {
                 var original = Load(source);
-                var originalValues = original.Entries.ToDictionary(entry => (entry.Namespace, entry.Key), entry => entry.Value);
-                changedCount = document.Entries.Count(entry =>
-                    !originalValues.TryGetValue((entry.Namespace, entry.Key), out var oldValue) || oldValue != entry.Value);
+                changedCount = 0;
+                for (var index = 0; index < document.Entries.Count; index++)
+                {
+                    if (index >= original.Entries.Count)
+                    {
+                        changedCount++;
+                        continue;
+                    }
+
+                    var expected = document.Entries[index];
+                    var actual = original.Entries[index];
+                    if (expected.Namespace != actual.Namespace || expected.Key != actual.Key || expected.Value != actual.Value)
+                    {
+                        changedCount++;
+                    }
+                }
             }
         }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidDataException)
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidDataException or ArgumentException)
         {
             // Changed count is informational only; saving already verified the output.
         }
@@ -421,11 +435,12 @@ public static class LocresService
             return text.TrimEnd('\0');
         }
 
-        var chars = -length;
-        if (chars > 25_000_000)
+        if (length < -25_000_000)
         {
             throw new InvalidDataException($"FString length {length} is invalid.");
         }
+
+        var chars = -length;
 
         var utf16 = reader.ReadBytes(chars * 2);
         if (utf16.Length != chars * 2)

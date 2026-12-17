@@ -41,9 +41,20 @@ public static class SoundService
         foreach (var env in new[] { "ONYXSTUDIO_VGMSTREAM", "VGMSTREAM_PATH" })
         {
             var value = Environment.GetEnvironmentVariable(env);
-            if (!string.IsNullOrWhiteSpace(value) && File.Exists(value))
+            if (!string.IsNullOrWhiteSpace(value))
             {
-                return Path.GetFullPath(value);
+                try
+                {
+                    var full = Path.GetFullPath(value.Trim().Trim('"'));
+                    if (File.Exists(full))
+                    {
+                        return full;
+                    }
+                }
+                catch (Exception exception) when (exception is ArgumentException or NotSupportedException or PathTooLongException)
+                {
+                    // Ignore malformed environment values.
+                }
             }
         }
 
@@ -87,13 +98,20 @@ public static class SoundService
             throw new FileNotFoundException($"Sound file not found: {input}", input);
         }
 
+        if (string.IsNullOrWhiteSpace(outputPath))
+        {
+            throw new ArgumentException("Choose an output .wav path.", nameof(outputPath));
+        }
+
         var output = Path.GetFullPath(outputPath.Trim().Trim('"'));
         if (!output.EndsWith(".wav", StringComparison.OrdinalIgnoreCase))
         {
             output += ".wav";
         }
 
-        if (output.Equals(input, StringComparison.OrdinalIgnoreCase) && !overwrite)
+        var pathComparison = OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
+        var sameFile = output.Equals(input, pathComparison);
+        if (sameFile && !overwrite)
         {
             throw new InvalidOperationException("Refusing to overwrite the source sound. Choose a new output path or enable overwrite.");
         }
@@ -107,8 +125,33 @@ public static class SoundService
         var extension = Path.GetExtension(input).ToLowerInvariant();
         if (extension == ".wav")
         {
-            File.Copy(input, output, overwrite: true);
-            return new SoundConvertResult(input, output, "copy", $"WAV copied to '{Path.GetFileName(output)}'.");
+            if (sameFile)
+            {
+                return new SoundConvertResult(input, output, "copy", $"Source '{Path.GetFileName(input)}' is already a WAV file; kept unchanged.");
+            }
+
+            var copyTemp = output + $".onyx-{Guid.NewGuid():N}.tmp.wav";
+            try
+            {
+                File.Copy(input, copyTemp, overwrite: false);
+                var sourceLength = new FileInfo(input).Length;
+                if (new FileInfo(copyTemp).Length != sourceLength)
+                {
+                    throw new IOException($"WAV copy verification failed for '{Path.GetFileName(output)}': size differs from source.");
+                }
+
+                File.Move(copyTemp, output, overwrite: true);
+                if (!File.Exists(output) || new FileInfo(output).Length != sourceLength)
+                {
+                    throw new IOException($"WAV copy read-back failed for '{Path.GetFileName(output)}'.");
+                }
+
+                return new SoundConvertResult(input, output, "copy", $"WAV copied to '{Path.GetFileName(output)}'.");
+            }
+            finally
+            {
+                TryDeleteFile(copyTemp);
+            }
         }
 
         var vgmstream = FindVgmstream(vgmstreamPath)
@@ -156,22 +199,35 @@ public static class SoundService
                     $"vgmstream-cli failed for '{Path.GetFileName(input)}' (exit {process.ExitCode}). {detail}");
             }
 
+            var decodedLength = new FileInfo(temp).Length;
             File.Move(temp, output, overwrite: true);
+            if (!File.Exists(output) || new FileInfo(output).Length != decodedLength)
+            {
+                throw new IOException($"vgmstream-cli output read-back failed for '{Path.GetFileName(output)}'.");
+            }
+
             return new SoundConvertResult(input, output, "vgmstream", $"Decoded '{Path.GetFileName(input)}' to WAV with vgmstream-cli.");
         }
         finally
         {
-            if (File.Exists(temp))
-            {
-                try
-                {
-                    File.Delete(temp);
-                }
-                catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
-                {
-                    // Temp cleanup is best effort.
-                }
-            }
+            TryDeleteFile(temp);
+        }
+    }
+
+    private static void TryDeleteFile(string path)
+    {
+        if (!File.Exists(path))
+        {
+            return;
+        }
+
+        try
+        {
+            File.Delete(path);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            // Temp cleanup is best effort.
         }
     }
 

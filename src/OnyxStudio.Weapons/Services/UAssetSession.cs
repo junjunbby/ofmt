@@ -49,43 +49,16 @@ internal sealed class UAssetSession
 
     public static UAsset LoadAsset(string filePath, string? mappingsPath = null, EngineVersion requestedEngine = EngineVersion.UNKNOWN)
     {
-        if (IsZenFile(filePath))
-        {
-            var workbench = UAssetWorkbench.Open(filePath, requestedEngine, mappingsPath);
-            if (workbench.IsZenRawMode)
-            {
-                throw new InvalidDataException(
-                    $"{workbench.ContainerFormat}: Zum Lesen der Properties in Item Studio/CLI wird eine passende .usmap benötigt (--mappings <datei.usmap>). {workbench.ZenRawModeReason}");
-            }
-
-            return workbench.Asset;
-        }
-
-        try
-        {
-            return new UAsset(filePath, EngineVersion.UNKNOWN);
-        }
-        catch (UnknownEngineVersionException)
-        {
-            return new UAsset(filePath, EngineVersion.VER_UE4_26);
-        }
-        catch (FormatException exception)
+        // Use the workbench for legacy and Zen files so mappings, engine fallback, guards and
+        // raw-mode detection behave the same everywhere (Item Studio, CLI, JSON export).
+        var workbench = UAssetWorkbench.Open(filePath, requestedEngine, mappingsPath);
+        if (workbench.IsRawMode)
         {
             throw new InvalidDataException(
-                $"UAssetAPI could not parse '{Path.GetFileName(filePath)}': {exception.Message}. " +
-                "If the asset is unversioned, a matching .usmap file is required; Fortnite 14.60 cooked assets are expected to be versioned.",
-                exception);
+                $"{workbench.ContainerFormat}: Zum Lesen der Properties in Item Studio/CLI wird eine passende .usmap benötigt (--mappings <datei.usmap>). {workbench.RawModeReason}");
         }
-        catch (Exception exception) when (exception is ArgumentOutOfRangeException or IndexOutOfRangeException or InvalidOperationException or EndOfStreamException or OverflowException)
-        {
-            var hasCompanion = File.Exists(Path.ChangeExtension(filePath, ".uexp"));
-            var hint = hasCompanion
-                ? string.Empty
-                : " If this is a split export, place the matching .uexp file next to the .uasset.";
-            throw new InvalidDataException(
-                $"UAssetAPI could not parse '{Path.GetFileName(filePath)}': {exception.Message}.{hint}",
-                exception);
-        }
+
+        return workbench.Asset;
     }
 
     /// <summary>Opens any readable item definition (weapon or other item kind). Classification happens in ItemClassifier.</summary>
@@ -131,7 +104,7 @@ internal sealed class UAssetSession
             chosen.Normal,
             chosen.ClassName)
         {
-            HadSeparateUexp = File.Exists(Path.ChangeExtension(filePath, "uexp")),
+            HadSeparateUexp = File.Exists(Path.ChangeExtension(filePath, ".uexp")),
         };
     }
 
@@ -163,7 +136,7 @@ internal sealed class UAssetSession
         var className = export.GetExportClassType()?.ToString() ?? "DataTable";
         return new UAssetSession(Path.GetFullPath(filePath), asset, export, tableExport, className)
         {
-            HadSeparateUexp = File.Exists(Path.ChangeExtension(filePath, "uexp")),
+            HadSeparateUexp = File.Exists(Path.ChangeExtension(filePath, ".uexp")),
         };
     }
 
