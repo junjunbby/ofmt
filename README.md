@@ -86,6 +86,8 @@ Existing raw-asset sidecars named `<file>.onyxraw.json` are still read and are r
 - [Raw Assets / Cooking and retoc](docs/RAW_ASSETS_AND_RETOC.md)
 - [UAsset Workbench features](docs/UASSET_WORKBENCH_FEATURES.md)
 - [Weapon modding](docs/PHASE4_WEAPON_MODDING.md) and [Item Studio](docs/PHASE5_ITEM_STUDIO.md)
+- [Custom items: CID/EID/HID/HS/CP, montages, sound cues and AssetRegistry.bin](docs/CUSTOM_ITEMS.md)
+- [UAssetGUI parity and property types](docs/UASSETGUI_PARITY.md)
 - [Troubleshooting](docs/TROUBLESHOOTING.md) and [Windows smoke test](docs/WINDOWS_SMOKE_TEST.md)
 - [Design system](docs/DESIGN_SYSTEM.md)
 - [Third-party notices](docs/THIRD_PARTY_NOTICES.md)

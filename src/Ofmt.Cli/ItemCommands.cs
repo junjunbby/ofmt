@@ -53,6 +53,7 @@ public static class ItemCommands
                 "descriptions" => Descriptions(rest),
                 "create-table" => CreateItemTable(rest),
                 "link-table" => LinkItemTable(rest),
+                "custom" => Custom(rest),
                 "cook" => await Cook(rest),
                 "build" => await WeaponCommands.RunAsync(["build", .. rest]),
                 "pak" => PakDispatch(rest),
@@ -1354,6 +1355,218 @@ public static class ItemCommands
         return 0;
     }
 
+    private static int Custom(string[] args)
+    {
+        if (args.Length == 0 || IsHelp(args[0]))
+        {
+            Console.WriteLine("""
+                items custom build <manifest.json> --out <dir> [--base-registry <AssetRegistry.bin>] [--no-registry]
+                                    [--mappings <file.usmap>] [--overwrite] [--json <file>]
+                    Validate user-provided templates (CID/EID/HID/HS/CP, Montage, SoundCue), stage them
+                    under FortniteGame/Content with patched object/name references, write
+                    custom-items.manifest.json and create or update AssetRegistry.bin.
+                    OFMT ships no Fortnite game assets; see docs/CUSTOM_ITEMS.md.
+
+                items custom registry <contentRootFolder> --out <AssetRegistry.bin> [--base <registry.bin>]
+                                       [--mappings <file.usmap>] [--overwrite] [--json <file>]
+                    Scan .uasset files under a content root (or FortniteGame/Content) and write or update
+                    an AssetRegistry.bin for all packages.
+                """);
+            return 0;
+        }
+
+        var rest = args.Skip(1).ToArray();
+        return args[0].ToLowerInvariant() switch
+        {
+            "build" or "pack" => CustomBuild(rest),
+            "registry" or "registry-build" or "index" => CustomRegistry(rest),
+            _ => Unknown($"custom {args[0]}"),
+        };
+    }
+
+    private static int CustomBuild(string[] args)
+    {
+        var positional = new List<string>();
+        string? output = null;
+        string? baseRegistry = null;
+        string? mappings = null;
+        string? jsonPath = null;
+        var writeRegistry = true;
+        var overwrite = false;
+        for (var index = 0; index < args.Length; index++)
+        {
+            switch (args[index])
+            {
+                case "--out" when index + 1 < args.Length:
+                    output = args[++index];
+                    break;
+                case "--base-registry" or "--base" when index + 1 < args.Length:
+                    baseRegistry = args[++index];
+                    break;
+                case "--mappings" or "--usmap" when index + 1 < args.Length:
+                    mappings = args[++index];
+                    break;
+                case "--json" when index + 1 < args.Length:
+                    jsonPath = args[++index];
+                    break;
+                case "--no-registry":
+                    writeRegistry = false;
+                    break;
+                case "--overwrite":
+                    overwrite = true;
+                    break;
+                default:
+                    positional.Add(args[index]);
+                    break;
+            }
+        }
+
+        if (positional.Count != 1 || string.IsNullOrWhiteSpace(output))
+        {
+            Console.Error.WriteLine("ERROR: use: items custom build <manifest.json> --out <dir> [--base-registry <AssetRegistry.bin>] [--no-registry] [--mappings <file.usmap>] [--overwrite] [--json <file>]");
+            return 1;
+        }
+
+        var result = CustomItemPackService.Build(
+            positional[0],
+            output,
+            baseRegistry,
+            overwrite,
+            writeRegistry,
+            mappings);
+        Console.WriteLine($"Custom item pack: {result.Assets.Count} asset(s) -> {result.OutputDirectory}");
+        Console.WriteLine($"Content: {result.ContentDirectory}");
+        foreach (var asset in result.Assets)
+        {
+            Console.WriteLine($"  [{asset.Role}] {asset.AssetName}  ({asset.ClassName})");
+            Console.WriteLine($"      package: {asset.PackageName}");
+            Console.WriteLine($"      object:  {asset.ObjectPath}");
+            foreach (var file in asset.OutputFiles)
+            {
+                Console.WriteLine($"      file:    {file}");
+            }
+
+            if (asset.DependsOn.Count > 0)
+            {
+                Console.WriteLine($"      depends: {string.Join(", ", asset.DependsOn)}");
+            }
+        }
+
+        if (result.RegistryPath is not null)
+        {
+            Console.WriteLine($"AssetRegistry: {result.RegistryPath} ({result.RegistryEntryCount} entries, {result.RegistryAddedCount} added, {result.RegistryUpdatedCount} updated)");
+        }
+        else
+        {
+            Console.WriteLine("AssetRegistry: skipped (--no-registry)");
+        }
+
+        Console.WriteLine($"Manifest: {result.ManifestPath}");
+        foreach (var line in result.Verification)
+        {
+            Console.WriteLine($"  {line}");
+        }
+
+        foreach (var warning in result.Warnings)
+        {
+            Console.WriteLine($"WARN: {warning}");
+        }
+
+        if (jsonPath is not null)
+        {
+            WriteJson(jsonPath, new
+            {
+                outputDirectory = result.OutputDirectory,
+                contentDirectory = result.ContentDirectory,
+                manifestPath = result.ManifestPath,
+                registryPath = result.RegistryPath,
+                registryEntryCount = result.RegistryEntryCount,
+                registryAddedCount = result.RegistryAddedCount,
+                registryUpdatedCount = result.RegistryUpdatedCount,
+                assets = result.Assets,
+                verification = result.Verification,
+                warnings = result.Warnings,
+            });
+        }
+
+        return 0;
+    }
+
+    private static int CustomRegistry(string[] args)
+    {
+        var positional = new List<string>();
+        string? output = null;
+        string? baseRegistry = null;
+        string? mappings = null;
+        string? jsonPath = null;
+        var overwrite = false;
+        for (var index = 0; index < args.Length; index++)
+        {
+            switch (args[index])
+            {
+                case "--out" when index + 1 < args.Length:
+                    output = args[++index];
+                    break;
+                case "--base" or "--base-registry" when index + 1 < args.Length:
+                    baseRegistry = args[++index];
+                    break;
+                case "--mappings" or "--usmap" when index + 1 < args.Length:
+                    mappings = args[++index];
+                    break;
+                case "--json" when index + 1 < args.Length:
+                    jsonPath = args[++index];
+                    break;
+                case "--overwrite":
+                    overwrite = true;
+                    break;
+                default:
+                    positional.Add(args[index]);
+                    break;
+            }
+        }
+
+        if (positional.Count != 1 || string.IsNullOrWhiteSpace(output))
+        {
+            Console.Error.WriteLine("ERROR: use: items custom registry <contentRootFolder> --out <AssetRegistry.bin> [--base <registry.bin>] [--mappings <file.usmap>] [--overwrite] [--json <file>]");
+            return 1;
+        }
+
+        var result = CustomItemPackService.BuildRegistryFromFolder(
+            positional[0],
+            output,
+            baseRegistry,
+            overwrite,
+            mappings);
+        Console.WriteLine($"AssetRegistry: {result.OutputPath} ({result.TotalEntries} entries, {result.AddedEntries} added, {result.UpdatedEntries} updated from {result.ScannedAssetCount} .uasset file(s))");
+        Console.WriteLine($"Content root: {result.ContentRoot}");
+        foreach (var line in result.Verification)
+        {
+            Console.WriteLine($"  {line}");
+        }
+
+        foreach (var warning in result.Warnings)
+        {
+            Console.WriteLine($"WARN: {warning}");
+        }
+
+        if (jsonPath is not null)
+        {
+            WriteJson(jsonPath, new
+            {
+                contentRoot = result.ContentRoot,
+                outputPath = result.OutputPath,
+                scannedAssetCount = result.ScannedAssetCount,
+                addedEntries = result.AddedEntries,
+                updatedEntries = result.UpdatedEntries,
+                totalEntries = result.TotalEntries,
+                warnings = result.Warnings,
+                verification = result.Verification,
+            });
+        }
+
+        return 0;
+    }
+
     private static async Task<int> Cook(string[] args)
     {
         var positional = new List<string>();
@@ -1653,6 +1866,18 @@ public static class ItemCommands
                              [--single|--split] [--overwrite]
                 Link an existing item to a row of an existing DataTable and save a verified copy.
                 The original item file is never overwritten.
+
+            items custom build <manifest.json> --out <dir> [--base-registry <AssetRegistry.bin>] [--no-registry]
+                                [--mappings <file.usmap>] [--overwrite] [--json <file>]
+                Validate user-provided templates (CID/EID/HID/HS/CP, Montage, SoundCue), stage them
+                under FortniteGame/Content with patched object/name references, write
+                custom-items.manifest.json and create or update AssetRegistry.bin. OFMT ships no
+                game assets; see docs/CUSTOM_ITEMS.md for the manifest format and what to prepare.
+
+            items custom registry <contentRootFolder> --out <AssetRegistry.bin> [--base <registry.bin>]
+                                   [--mappings <file.usmap>] [--overwrite] [--json <file>]
+                Scan .uasset files under a content root (or FortniteGame/Content) and write or update
+                an AssetRegistry.bin for all packages.
 
             items cook [--project <file.uproject>] [--editor <UnrealEditor-Cmd.exe>] [--staging <dir>]
                        [--name <modName>] [--container classic|iostore] [--paks <folder>] [--deploy]
