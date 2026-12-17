@@ -660,11 +660,8 @@ public sealed class UAssetWorkbench
                     nodes.Add(BuildNode(exportIndex, $"Data[{i}]", table.Data[i]));
                 }
             }
-
-            return nodes;
         }
-
-        if (export is NormalExport normal)
+        else if (export is NormalExport normal)
         {
             if (normal.Data is not null)
             {
@@ -673,11 +670,8 @@ public sealed class UAssetWorkbench
                     nodes.Add(BuildNode(exportIndex, $"Data[{i}]", normal.Data[i]));
                 }
             }
-
-            return nodes;
         }
-
-        if (export is RawExport raw)
+        else if (export is RawExport raw)
         {
             var rawBytes = raw.Data ?? [];
             var bytes = rawBytes.Length;
@@ -686,14 +680,29 @@ public sealed class UAssetWorkbench
                 exportIndex, "Raw", "Raw data", "RawExport", $"{bytes} byte(s)", string.Empty,
                 UAssetValueKinds.Raw, false, false, UAssetAddKinds.None, false, false,
                 "Raw binary export. Edit it in UAssetGUI or the source tool; Onyx Studio saves it unchanged. Open this node for the FUnversionedHeader, name references and readable strings.", children));
-            return nodes;
+        }
+        else
+        {
+            nodes.Add(new UAssetTreeNode(
+                exportIndex, "Raw", export.ObjectName?.ToString() ?? "Export", export.GetType().Name,
+                $"{export.SerialSize} byte(s)", string.Empty, UAssetValueKinds.Raw, false, false,
+                UAssetAddKinds.None, false, false,
+                "This export type is not a property container. Onyx Studio keeps it unchanged on save; use UAssetGUI for specialised editors.", []));
         }
 
-        nodes.Add(new UAssetTreeNode(
-            exportIndex, "Raw", export.ObjectName?.ToString() ?? "Export", export.GetType().Name,
-            $"{export.SerialSize} byte(s)", string.Empty, UAssetValueKinds.Raw, false, false,
-            UAssetAddKinds.None, false, false,
-            "This export type is not a property container. Onyx Studio keeps it unchanged on save; use UAssetGUI for specialised editors.", []));
+        if (nodes.Count == 0)
+        {
+            var className = export.GetExportClassType()?.ToString() ?? export.GetType().Name;
+            var value = export is DataTableExport
+                ? $"0 rows · 0 properties · {export.SerialSize} byte(s)"
+                : $"0 properties · {export.SerialSize} byte(s)";
+            nodes.Add(new UAssetTreeNode(
+                exportIndex, "Export", export.ObjectName?.ToString() ?? "Export", className,
+                value, string.Empty,
+                UAssetValueKinds.Raw, false, false, UAssetAddKinds.None, false, false,
+                "This export has a valid header and class but no rows or serialized properties. Onyx Studio keeps it unchanged on save.", []));
+        }
+
         return nodes;
     }
 

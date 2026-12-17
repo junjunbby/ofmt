@@ -219,15 +219,126 @@ public sealed class RoundDTests
     {
         var path = Path.Combine(RealFixtureDirectory, "ObjectPivotPoint.uasset");
         var source = File.ReadAllBytes(path);
+        Assert.Equal(111555, source.Length);
+        Assert.Equal("f4c2213a6bd1aaf89d6c797f01841e7465d2a91ec4defbf41a9fcc6369f30351", Convert.ToHexString(SHA256.HashData(source)).ToLowerInvariant());
         Assert.True(source.Length >= 4 && source[0] == 0xC1 && source[1] == 0x83 && source[2] == 0x2A && source[3] == 0x9E);
         var baseline = UAssetRoundTripGuard.Capture(path);
+        Assert.Single(baseline);
+        Assert.True(baseline.ContainsKey(".uasset"));
         var workbench = UAssetWorkbench.Open(path);
         Assert.False(workbench.IsZenIoStore);
-        Assert.NotEmpty(workbench.ReadExports());
-        Assert.NotEmpty(AllTreeText(workbench));
+        Assert.False(workbench.IsRawMode);
+        Assert.False(workbench.IsLegacyRawMode);
+        Assert.Equal(EngineVersion.VER_UE4_26, workbench.DetectedEngineVersion);
+        Assert.Equal(46, workbench.NameCount);
+        Assert.Equal(9, workbench.ImportCount);
+        Assert.Equal(8, workbench.ExportCount);
+
+        var header = workbench.ReadHeaderFields();
+        Assert.Contains(header, field => field.Label == "Detected engine" && field.Value == "UE 4.26");
+        Assert.Contains(header, field => field.Label == "Legacy file version" && field.Value == "-7");
+        Assert.Contains(header, field => field.Label == "Object version UE4" && field.Value == "521");
+        Assert.Contains(header, field => field.Label == "Has unversioned properties" && field.Value == "False");
+        Assert.Contains(header, field => field.Label == "Name map entries" && field.Value == "46");
+        Assert.Contains(header, field => field.Label == "Imports" && field.Value == "9");
+        Assert.Contains(header, field => field.Label == "Exports" && field.Value == "8");
+        Assert.Contains(header, field => field.Label == "SHA-256" && field.Value == "f4c2213a6bd1aaf89d6c797f01841e7465d2a91ec4defbf41a9fcc6369f30351");
+
+        var names = workbench.ReadNameMap();
+        Assert.Equal(46, names.Count);
+        foreach (var expectedName in new[]
+                 {
+                     "ObjectPivotPoint", "MaterialFunction", "MaterialExpressionEditorX", "MaterialExpressionConstant3Vector",
+                     "MaterialExpressionFunctionOutput", "MaterialExpressionTransformPosition", "SceneThumbnailInfoWithPrimitive",
+                     "TRANSFORMPOSSOURCE_World", "Mesh Particle Pivot Location",
+                     "/Engine/Functions/Engine_MaterialFunctions02/WorldPositionOffset/ObjectPivotPoint",
+                 })
+        {
+            Assert.Contains(names, entry => entry.Value == expectedName);
+        }
+
+        var imports = workbench.ReadImports();
+        Assert.Equal(9, imports.Count);
+        Assert.Contains(imports, import => import.ClassName == "Class" && import.ObjectName == "MaterialFunction");
+        Assert.Contains(imports, import => import.ObjectName == "SceneThumbnailInfoWithPrimitive" && import.PackageName == "/Script/UnrealEd");
+        Assert.Contains(imports, import => import.ClassName == "Package" && import.ObjectName == "/Script/Engine");
+
+        var exports = workbench.ReadExports();
+        Assert.Equal(8, exports.Count);
+        var function = exports.Single(entry => entry.ObjectName == "ObjectPivotPoint");
+        Assert.Equal("MaterialFunction", function.ClassName);
+        Assert.Equal(4, function.PropertyCount);
+        var meta = exports.Single(entry => entry.ObjectName == "PackageMetaData");
+        Assert.Equal("MetaData", meta.ClassName);
+        Assert.Equal(0, meta.PropertyCount);
+        Assert.Equal("MetaDataExport", meta.Kind);
+        var thumbnail = exports.Single(entry => entry.ObjectName == "SceneThumbnailInfoWithPrimitive_0");
+        Assert.Equal("SceneThumbnailInfoWithPrimitive", thumbnail.ClassName);
+        Assert.Equal(0, thumbnail.PropertyCount);
+        Assert.Equal("NormalExport", thumbnail.Kind);
+
+        for (var exportIndex = 0; exportIndex < workbench.ExportCount; exportIndex++)
+        {
+            Assert.NotEmpty(workbench.BuildExportTree(exportIndex));
+        }
+
+        var export0 = Flatten(workbench.BuildExportTree(0)).ToList();
+        Assert.Contains(export0, node => node.Name == "MaterialExpressionEditorX" && node.Type == "Int" && node.Value == "-128");
+        Assert.Contains(export0, node => node.Name == "MaterialExpressionEditorY" && node.Type == "Int" && node.Value == "432");
+        Assert.Contains(export0, node => node.Name == "Function" && node.Value.Contains("ObjectPivotPoint", StringComparison.Ordinal));
+
+        var export2 = Flatten(workbench.BuildExportTree(2)).ToList();
+        Assert.Contains(export2, node => node.Name == "OutputName" && node.Type == "Name" && node.Value == "Mesh Particle Pivot Location");
+        Assert.Contains(export2, node => node.Name == "Description" && node.Value == "Returns the object's pivot point in world space. This only works with the vertex shader.");
+        Assert.Contains(export2, node => node.Name == "bLastPreviewed" && node.Type == "Bool" && node.Value == "true");
+
+        var export3 = Flatten(workbench.BuildExportTree(3)).ToList();
+        Assert.Contains(export3, node => node.Name == "TransformType" && node.Type.Contains("EMaterialPositionTransformSource", StringComparison.Ordinal)
+            && node.Value.Contains("TRANSFORMPOSSOURCE_World", StringComparison.Ordinal));
+
+        var export5 = Flatten(workbench.BuildExportTree(5)).ToList();
+        var expressions = export5.Single(node => node.Name == "FunctionExpressions");
+        Assert.Equal("Array · ObjectProperty", expressions.Type);
+        Assert.Equal("5 element(s)", expressions.Value);
+        Assert.Contains(expressions.Children, node => node.Name == "0" && node.Value.Contains("MaterialExpressionFunctionOutput_0", StringComparison.Ordinal));
+        Assert.Contains(export5, node => node.Name == "CombinedOutputTypes" && node.Type == "UInt32" && node.Value == "15");
+        Assert.Contains(export5, node => node.Name == "ThumbnailInfo" && node.Value.Contains("SceneThumbnailInfoWithPrimitive_0", StringComparison.Ordinal));
+
+        // Propertyless exports (MetaDataExport and NormalExport) must stay visible instead of showing an empty tree.
+        var metaPlaceholder = Assert.Single(workbench.BuildExportTree(6));
+        Assert.Equal("Export", metaPlaceholder.Path);
+        Assert.Equal("PackageMetaData", metaPlaceholder.Name);
+        Assert.Equal("MetaData", metaPlaceholder.Type);
+        Assert.StartsWith("0 properties", metaPlaceholder.Value, StringComparison.Ordinal);
+        Assert.False(metaPlaceholder.Editable);
+        var thumbnailPlaceholder = Assert.Single(workbench.BuildExportTree(7));
+        Assert.Equal("Export", thumbnailPlaceholder.Path);
+        Assert.Equal("SceneThumbnailInfoWithPrimitive_0", thumbnailPlaceholder.Name);
+        Assert.Equal("SceneThumbnailInfoWithPrimitive", thumbnailPlaceholder.Type);
+        Assert.StartsWith("0 properties", thumbnailPlaceholder.Value, StringComparison.Ordinal);
+        Assert.False(thumbnailPlaceholder.Editable);
+
+        var treeText = AllTreeText(workbench);
+        Assert.Contains("MaterialExpressionEditorX", treeText);
+        Assert.Contains("Mesh Particle Pivot Location", treeText);
+        Assert.Contains("TRANSFORMPOSSOURCE_World", treeText);
+        Assert.Contains("FunctionExpressions", treeText);
+        Assert.Contains("CombinedOutputTypes", treeText);
+        Assert.Contains("0 properties", treeText);
+        Assert.DoesNotContain("RawExport", treeText);
+
+        // The CLI/Item Studio property-tree path reads typed versioned properties for legacy assets.
+        var propertyTree = ItemJsonService.ReadPropertyTree(path);
+        var propertyFlat = Flatten(propertyTree).ToList();
+        Assert.Contains(propertyFlat, node => node.Name == "MaterialExpressionEditorX" && node.DisplayValue == "-128");
+        Assert.Contains(propertyFlat, node => node.Name == "Function" && node.DisplayValue.Contains("ObjectPivotPoint", StringComparison.Ordinal));
+        Assert.DoesNotContain(propertyFlat, node => node.Type == "RawExport");
+
         using var temp = new TempDirectory();
         var savedPath = Path.Combine(temp.Root, "ObjectPivotPointCopy.uasset");
-        workbench.SaveBinary(savedPath, splitExports: baseline.ContainsKey(".uexp"));
+        var result = workbench.SaveBinary(savedPath, splitExports: baseline.ContainsKey(".uexp"));
+        Assert.Contains("Saved", result.Summary);
+        Assert.Contains("Legacy", result.Summary);
         var saved = UAssetRoundTripGuard.Capture(savedPath);
         Assert.Equal(baseline.Count, saved.Count);
         foreach (var (extension, expected) in baseline)
@@ -235,6 +346,7 @@ public sealed class RoundDTests
             Assert.True(saved.ContainsKey(extension), $"Saved ObjectPivotPoint copy is missing {extension}.");
             Assert.Equal(expected, saved[extension]);
         }
+        Assert.Equal(source, File.ReadAllBytes(savedPath));
     }
 
     [Fact]
