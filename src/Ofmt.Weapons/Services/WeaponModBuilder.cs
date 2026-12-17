@@ -118,7 +118,7 @@ public sealed class WeaponModBuilder
 
                 try
                 {
-                    var checkTable = UAssetSession.OpenDataTable(target.StatTablePath);
+                    var checkTable = UAssetSession.OpenDataTable(target.StatTablePath, request.MappingsPath);
                     if (checkTable.FindRow(target.StatRowName) is null)
                     {
                         throw new InvalidOperationException(
@@ -149,7 +149,7 @@ public sealed class WeaponModBuilder
                     throw new FileNotFoundException($"Replacement weapon file not found: {sourcePath}", sourcePath);
                 }
 
-                var fresh = WeaponAssetReader.ReadSingleForValidation(sourcePath);
+                var fresh = WeaponAssetReader.ReadSingleForValidation(sourcePath, request.MappingsPath);
                 selectedRecord = selected.Sha256.Equals(fresh.Sha256, StringComparison.OrdinalIgnoreCase) ? selected : fresh;
                 replacementFresh = fresh;
             }
@@ -171,7 +171,7 @@ public sealed class WeaponModBuilder
                     throw new InvalidOperationException("A custom weapon asset must be a .uasset file.");
                 }
 
-                selectedRecord = WeaponAssetReader.ReadSingleForValidation(sourcePath);
+                selectedRecord = WeaponAssetReader.ReadSingleForValidation(sourcePath, request.MappingsPath);
                 replacementFresh = selectedRecord;
             }
 
@@ -194,7 +194,7 @@ public sealed class WeaponModBuilder
         }
         else if (request.Mode == WeaponReplaceMode.UAssetGuiEdited)
         {
-            var prepared = WeaponEditedAssetInspector.Prepare(target, request.EditedWeaponPath, request.EditedDataTablePath);
+            var prepared = WeaponEditedAssetInspector.Prepare(target, request.EditedWeaponPath, request.EditedDataTablePath, request.MappingsPath);
             editedWeaponPath = prepared.WeaponPath;
             editedWeaponFresh = prepared.Weapon;
             editedTablePath = prepared.TablePath;

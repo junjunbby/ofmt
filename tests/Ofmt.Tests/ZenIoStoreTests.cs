@@ -944,21 +944,42 @@ public sealed class ZenIoStoreTests
         var iconNode = Assert.Single(propertyTree, node => node.Name == "MiniMapIconBrush");
         Assert.Contains(iconNode.Children, child => child.Name == "ResourceObject" && child.DisplayValue == "WID_Assault_Auto_SR_Ore_T06  [/Game/Items/Weapons/Ranged/Assault/Auto_High/WID_Assault_Auto_SR_Ore_T06]");
 
-        // Item Studio-style read: the handle resolves to its table path, but the table file is not supplied.
+        // Item Studio-style read: the real AthenaRangedWeapons fixture sits next to the weapon,
+        // so WeaponStatHandle resolves and all 164 linked stat values are loaded.
         var record = WeaponAssetReader.ReadSingleForValidation(RealWeaponPath, RealWeaponTrimmedMappingsPath);
         Assert.Equal("FortWeaponRangedItemDefinition", record.ClassName);
         Assert.Equal("AthenaRangedWeapons", record.StatTableName);
         Assert.Equal("Assault_Auto_Athena_VR_Ore_T03", record.StatRowName);
         Assert.Equal("/Game/Athena/Items/Weapons/AthenaRangedWeapons", record.StatTableImportPath);
-        Assert.False(record.HasLinkedStats);
-        Assert.Contains(record.Warnings, warning =>
-            warning.Contains("AthenaRangedWeapons") &&
-            warning.Contains("/Game/Athena/Items/Weapons/AthenaRangedWeapons") &&
-            warning.Contains("not in the scanned folder"));
-        Assert.Equal(41, record.RawPropertyCount);
+        Assert.True(record.HasLinkedStats);
+        Assert.Equal(RealAssetPath("AthenaRangedWeapons.uasset"), record.StatTablePath);
+        Assert.Equal("DataTable", record.StatTableClassName);
+        Assert.DoesNotContain(record.Warnings, warning => warning.Contains("not in the scanned folder"));
+        Assert.Equal(41 + 164, record.RawPropertyCount);
+        var statProperties = record.Properties.Where(property => property.AssetRole == WeaponRoles.Stats).ToList();
+        Assert.Equal(164, statProperties.Count);
+        Assert.Equal("35", Assert.Single(statProperties, property => property.RawName == "DmgPB").RawValue);
+        Assert.Equal("28", Assert.Single(statProperties, property => property.RawName == "DmgMid").RawValue);
+        Assert.Equal("30", Assert.Single(statProperties, property => property.RawName == "ClipSize").RawValue);
+        Assert.Equal(5.5, Assert.Single(statProperties, property => property.RawName == "FiringRate").NumericValue!.Value, 3);
+        Assert.Equal(28, record.Stats.DamageMid!.Value, 3);
         var gameplayTagsProperty = Assert.Single(record.Properties, property => property.RawName == "GameplayTags");
         Assert.Contains("9 tag(s)", gameplayTagsProperty.DisplayValue);
         Assert.Contains(record.Properties, property => property.RawName == "AnalyticTags" && property.DisplayValue.Contains("2 tag(s)"));
+
+        // Without a nearby table the handle stays unresolved and the warning explains why.
+        using var isolatedWorkspace = new TempWorkspace();
+        var isolatedPath = isolatedWorkspace.PathOf(Path.Combine("isolated", RealWeaponFileName));
+        Directory.CreateDirectory(Path.GetDirectoryName(isolatedPath)!);
+        File.Copy(RealWeaponPath, isolatedPath);
+        var isolated = WeaponAssetReader.ReadSingleForValidation(isolatedPath, RealWeaponTrimmedMappingsPath);
+        Assert.False(isolated.HasLinkedStats);
+        Assert.Null(isolated.StatTablePath);
+        Assert.Equal(41, isolated.RawPropertyCount);
+        Assert.Contains(isolated.Warnings, warning =>
+            warning.Contains("AthenaRangedWeapons") &&
+            warning.Contains("/Game/Athena/Items/Weapons/AthenaRangedWeapons") &&
+            warning.Contains("not in the scanned folder"));
     }
 
     [Fact]

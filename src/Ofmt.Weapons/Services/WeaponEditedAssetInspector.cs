@@ -29,7 +29,7 @@ public static class WeaponEditedAssetInspector
             $"Item '{item.Id}' ({item.ClassName}) is marked as not supported ({role}): {item.SupportNote ?? "unknown item kind"} Nothing was written.");
     }
 
-    public static PreparedEditedAssets Prepare(WeaponRecord target, string? editedWeaponPath, string? editedTablePath)
+    public static PreparedEditedAssets Prepare(WeaponRecord target, string? editedWeaponPath, string? editedTablePath, string? mappingsPath = null)
     {
         RequireSupported(target, "target");
         var weaponPath = NormalizeOptional(editedWeaponPath);
@@ -46,13 +46,13 @@ public static class WeaponEditedAssetInspector
                 "Choose different files for the edited weapon and the edited DataTable. Nothing was written.");
         }
 
-        var weapon = weaponPath is null ? null : ValidateEditedWeapon(target, weaponPath);
-        var table = tablePath is null ? null : ValidateEditedDataTable(target, tablePath);
-        var changes = WeaponModPlanner.PlanEditedAssetChanges(target, weapon, table?.RowProperties, table?.TablePath);
+        var weapon = weaponPath is null ? null : ValidateEditedWeapon(target, weaponPath, mappingsPath);
+        var table = tablePath is null ? null : ValidateEditedDataTable(target, tablePath, mappingsPath);
+        var changes = WeaponModPlanner.PlanEditedAssetChanges(target, weapon, table?.RowProperties, table?.TablePath, mappingsPath);
         return new PreparedEditedAssets(weaponPath, weapon, tablePath, table?.RowProperties, changes);
     }
 
-    public static WeaponRecord ValidateEditedWeapon(WeaponRecord target, string path)
+    public static WeaponRecord ValidateEditedWeapon(WeaponRecord target, string path, string? mappingsPath = null)
     {
         var fullPath = NormalizeRequired(path);
         if (!File.Exists(fullPath))
@@ -75,7 +75,7 @@ public static class WeaponEditedAssetInspector
         WeaponRecord edited;
         try
         {
-            edited = WeaponAssetReader.ReadSingleForValidation(fullPath);
+            edited = WeaponAssetReader.ReadSingleForValidation(fullPath, mappingsPath);
         }
         catch (Exception exception)
         {
@@ -95,7 +95,7 @@ public static class WeaponEditedAssetInspector
         return edited;
     }
 
-    public static EditedDataTableSource ValidateEditedDataTable(WeaponRecord target, string path)
+    public static EditedDataTableSource ValidateEditedDataTable(WeaponRecord target, string path, string? mappingsPath = null)
     {
         var fullPath = NormalizeRequired(path);
         if (!File.Exists(fullPath))
@@ -133,7 +133,7 @@ public static class WeaponEditedAssetInspector
         IReadOnlyList<WeaponProperty> properties;
         try
         {
-            properties = WeaponAssetReader.ReadDataTableRowProperties(fullPath, target.StatRowName!);
+            properties = WeaponAssetReader.ReadDataTableRowProperties(fullPath, target.StatRowName!, mappingsPath);
         }
         catch (Exception exception)
         {

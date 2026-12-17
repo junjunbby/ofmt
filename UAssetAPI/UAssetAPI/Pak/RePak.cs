@@ -83,6 +83,9 @@ public enum PakCompression : byte
 
 public class PakBuilder : SafeHandleZeroOrMinusOneIsInvalid
 {
+    private static readonly object NativeLibraryLock = new();
+    private static bool _nativeLibraryLoaded;
+
     public PakBuilder() : base(true)
     {
         try
@@ -93,35 +96,67 @@ public class PakBuilder : SafeHandleZeroOrMinusOneIsInvalid
         {
             if (ex is DllNotFoundException || ex is BadImageFormatException)
             {
-                // extract dll if needed
-                string outPath = Path.Combine(AppContext.BaseDirectory, RuntimeInformation.IsOSPlatform(OSPlatform.Linux) ? "repak_bind.so" : "repak_bind.dll");
-                string resourceName = RuntimeInformation.IsOSPlatform(OSPlatform.Linux) ? "UAssetAPI.repak_bind.so.gz" : "UAssetAPI.repak_bind.dll.gz";
-                using (var resource = typeof(PropertyData).Assembly.GetManifestResourceStream(resourceName))
-                {
-                    if (resource != null)
-                    {
-                        using (var file = new FileStream(outPath, FileMode.Create, FileAccess.Write))
-                        {
-                            using (var gzipStream = new GZipStream(resource, CompressionMode.Decompress))
-                            {
-                                gzipStream.CopyTo(file);
-                            }
-                        }
-                    }
-                    else
-                    {
-                        throw new DllNotFoundException("Failed to find resource: " + resourceName);
-                    }
-                }
-
-                NativeLibrary.Load(outPath);
-
+                EnsureNativeLibraryExtracted();
                 SetHandle(RePakInterop.pak_builder_new());
             }
             else
             {
                 throw;
             }
+        }
+    }
+
+    private static void EnsureNativeLibraryExtracted()
+    {
+        if (_nativeLibraryLoaded)
+        {
+            return;
+        }
+
+        lock (NativeLibraryLock)
+        {
+            if (_nativeLibraryLoaded)
+            {
+                return;
+            }
+
+            // Extract the embedded native library once per process. Parallel callers must
+            // never overwrite the DLL while another thread or native loader uses it.
+            string outPath = Path.Combine(AppContext.BaseDirectory, RuntimeInformation.IsOSPlatform(OSPlatform.Linux) ? "repak_bind.so" : "repak_bind.dll");
+            string resourceName = RuntimeInformation.IsOSPlatform(OSPlatform.Linux) ? "UAssetAPI.repak_bind.so.gz" : "UAssetAPI.repak_bind.dll.gz";
+            if (!File.Exists(outPath))
+            {
+                using var resource = typeof(PropertyData).Assembly.GetManifestResourceStream(resourceName)
+                    ?? throw new DllNotFoundException("Failed to find resource: " + resourceName);
+                string tempPath = outPath + "." + Environment.ProcessId + "." + Guid.NewGuid().ToString("N") + ".tmp";
+                try
+                {
+                    using (var file = new FileStream(tempPath, FileMode.CreateNew, FileAccess.Write))
+                    using (var gzipStream = new GZipStream(resource, CompressionMode.Decompress))
+                    {
+                        gzipStream.CopyTo(file);
+                    }
+
+                    try
+                    {
+                        File.Move(tempPath, outPath);
+                    }
+                    catch (IOException) when (File.Exists(outPath))
+                    {
+                        // Another process created it first; use the existing file.
+                    }
+                }
+                finally
+                {
+                    if (File.Exists(tempPath))
+                    {
+                        try { File.Delete(tempPath); } catch (IOException) { } catch (UnauthorizedAccessException) { }
+                    }
+                }
+            }
+
+            NativeLibrary.Load(outPath);
+            _nativeLibraryLoaded = true;
         }
     }
     protected override bool ReleaseHandle()

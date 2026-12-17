@@ -448,7 +448,8 @@ public static class WeaponCommands
                 var prepared = WeaponEditedAssetInspector.Prepare(
                     target,
                     string.IsNullOrWhiteSpace(editedWid) ? null : editedWid,
-                    string.IsNullOrWhiteSpace(editedTable) ? null : editedTable);
+                    string.IsNullOrWhiteSpace(editedTable) ? null : editedTable,
+                    mappingsPath);
                 editedWid = prepared.WeaponPath;
                 editedTable = prepared.TablePath;
                 changes = prepared.Changes.ToList();

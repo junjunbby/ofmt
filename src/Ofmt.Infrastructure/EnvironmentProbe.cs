@@ -13,7 +13,7 @@ public static class EnvironmentProbe
             RuntimeInformation.OSDescription,
             RuntimeInformation.ProcessArchitecture.ToString(),
             RuntimeInformation.FrameworkDescription,
-            assembly.GetName().Version?.ToString() ?? "0.1.0",
+            assembly.GetName().Version?.ToString() ?? "0.2.0",
             webView2Version);
     }
 }

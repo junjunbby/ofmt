@@ -142,10 +142,23 @@ public static class ItemJsonService
         if (export is null)
         {
             throw new InvalidDataException(
-                $"'{Path.GetFileName(fullPath)}' has no item definition export (DataTables can be inspected with weapons/item scan properties).");
+                $"'{Path.GetFileName(fullPath)}' has no readable export.");
         }
 
-        return ItemPropertyTree.BuildList(export.Data, asset);
+        var properties = new List<ItemPropertyNode>(ItemPropertyTree.BuildList(export.Data, asset));
+        if (export is UAssetAPI.ExportTypes.DataTableExport table && table.Table?.Data is not null)
+        {
+            foreach (var row in table.Table.Data)
+            {
+                var rowName = row.Name?.ToString() ?? string.Empty;
+                var rowType = row.StructType?.ToString() ?? "Struct";
+                var fields = ItemPropertyTree.BuildList(row.Value ?? [], asset);
+                var summary = $"{fields.Count} field(s)";
+                properties.Add(new ItemPropertyNode(rowName, $"Row · {rowType}", summary, summary, false, fields));
+            }
+        }
+
+        return properties;
     }
 
     private static ItemPropertyNode ToRawItemPropertyNode(UAssetTreeNode node)

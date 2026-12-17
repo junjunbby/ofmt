@@ -954,7 +954,10 @@ public sealed class UAssetWorkbench
             case ObjectPropertyData objectData:
             {
                 var rawIndex = objectData.Value?.Index ?? 0;
-                return Leaf(exportIndex, path, name, "Object", DescribePackageIndex(objectData.Value), UAssetValueKinds.Object,
+                var objectDisplay = objectData.Value is null || objectData.Value.IsNull()
+                    ? "(null)"
+                    : DescribePackageIndex(objectData.Value);
+                return Leaf(exportIndex, path, name, "Object", objectDisplay, UAssetValueKinds.Object,
                     isNumeric: true,
                     rawValue: rawIndex.ToString(CultureInfo.InvariantCulture),
                     hint: "Package index: positive = export (1-based), negative = import (-1 = first import), 0 = null.");
@@ -3522,13 +3525,15 @@ public sealed class UAssetWorkbench
 
             try
             {
+                // Serialization stores the base name index plus the numeric instance number.
+                // Only the base name belongs in the name map; adding the synthesized
+                // ToString() form (for example "Row_1") bloats headers with unused names.
                 Add(fname.Value?.ToString());
             }
             catch (InvalidOperationException)
             {
+                Add(fname.ToString());
             }
-
-            Add(fname.ToString());
         }
 
         void Visit(PropertyData? property)
@@ -3617,7 +3622,13 @@ public sealed class UAssetWorkbench
                 foreach (var row in table.Table.Data)
                 {
                     AddFName(row.Name);
-                    Visit(row);
+                    // DataTable rows are raw structs: the row "StructProperty" type name is
+                    // never written to the export blob, so only the row fields need names.
+                    AddFName(row.StructType);
+                    foreach (var field in row.Value ?? [])
+                    {
+                        Visit(field);
+                    }
                 }
             }
 

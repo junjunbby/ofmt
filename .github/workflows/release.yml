@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: 'Release tag, for example v0.1.0'
+        description: 'Release tag, for example v0.2.0'
         required: true
         type: string
 
@@ -93,6 +93,7 @@ jobs:
             '',
             'Highlights:',
             '- Item modding: scan items and weapons, edit properties, compare changes, build and deploy mod packages.',
+            '- Real Fortnite 14.60 Zen support: weapons, ammo, Material/MaterialInstance and DataTables (`AthenaRangedWeapons`, `LootLevelData`) with typed rows, verified edits and byte-identical unchanged round-trips.',
             '- Raw asset cooking: edit textures, sounds and meshes, then run the Unreal import, cook and package workflow.',
             '- Property and stat editor, plus the UAsset Workbench with tree, JSON, header, imports/exports, DataTables, diff and `.usmap` tools.',
             '- Custom items: CID/EID/HID/HS/CP, montages, sound cues and `AssetRegistry.bin`.',

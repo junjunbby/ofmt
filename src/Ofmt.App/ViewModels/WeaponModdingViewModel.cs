@@ -1291,7 +1291,7 @@ public sealed class WeaponModdingViewModel : ObservableObject
             var (record, assetPath) = await Task.Run(() =>
             {
                 var imported = ItemJsonService.ImportJson(jsonPath, Path.Combine(tempDirectory, target.Id + ".uasset"), splitExports: true);
-                var validated = WeaponEditedAssetInspector.ValidateEditedWeapon(target, imported.OutputAssetPath);
+                var validated = WeaponEditedAssetInspector.ValidateEditedWeapon(target, imported.OutputAssetPath, MappingsPathOrNull());
                 return (validated, imported.OutputAssetPath);
             });
 
@@ -1923,7 +1923,7 @@ public sealed class WeaponModdingViewModel : ObservableObject
         RefreshModePreview();
         try
         {
-            var record = await Task.Run(() => WeaponEditedAssetInspector.ValidateEditedWeapon(target, path));
+            var record = await Task.Run(() => WeaponEditedAssetInspector.ValidateEditedWeapon(target, path, MappingsPathOrNull()));
 
             if (!ReferenceEquals(_selectedWeapon, selected))
             {
@@ -1980,7 +1980,7 @@ public sealed class WeaponModdingViewModel : ObservableObject
         var rowName = target.StatRowName ?? "?";
         try
         {
-            var source = await Task.Run(() => WeaponEditedAssetInspector.ValidateEditedDataTable(target, path));
+            var source = await Task.Run(() => WeaponEditedAssetInspector.ValidateEditedDataTable(target, path, MappingsPathOrNull()));
 
             if (!ReferenceEquals(_selectedWeapon, selected))
             {
@@ -2651,7 +2651,7 @@ public sealed class WeaponModdingViewModel : ObservableObject
                 {
                     var tablePath = _editedTableProperties is not null ? EditedTablePath : null;
                     foreach (var change in WeaponModPlanner.PlanEditedAssetChanges(
-                                 _selectedWeapon.Record, _editedWeaponPreview, _editedTableProperties, tablePath))
+                                 _selectedWeapon.Record, _editedWeaponPreview, _editedTableProperties, tablePath, MappingsPathOrNull()))
                     {
                         DiffEntries.Add(change);
                     }

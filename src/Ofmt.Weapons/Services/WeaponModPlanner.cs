@@ -118,7 +118,8 @@ public static class WeaponModPlanner
         WeaponRecord target,
         WeaponRecord? editedWeapon,
         IReadOnlyList<WeaponProperty>? editedTableProperties,
-        string? editedTablePath = null)
+        string? editedTablePath = null,
+        string? mappingsPath = null)
     {
         WeaponEditedAssetInspector.RequireSupported(target, "target");
         if (editedWeapon is null && (editedTableProperties is null || string.IsNullOrWhiteSpace(editedTablePath)))
@@ -180,19 +181,19 @@ public static class WeaponModPlanner
                 Path.GetFileName(editedTablePath),
                 $"Replace linked stat table for row '{target.StatRowName}' with '{Path.GetFileName(editedTablePath)}'."));
             CompareAllProperties(changes, WeaponRoles.Stats, target.Properties, editedTableProperties);
-            CompareOtherDataTableRows(changes, target, editedTablePath);
+            CompareOtherDataTableRows(changes, target, editedTablePath, mappingsPath);
         }
 
         return changes;
     }
 
-    private static void CompareOtherDataTableRows(List<WeaponChange> changes, WeaponRecord target, string editedTablePath)
+    private static void CompareOtherDataTableRows(List<WeaponChange> changes, WeaponRecord target, string editedTablePath, string? mappingsPath)
     {
         // The whole DataTable is packaged, so changes outside the target row must also be visible before writing.
-        var oldRows = WeaponAssetReader.ReadDataTableRows(target.StatTablePath!)
+        var oldRows = WeaponAssetReader.ReadDataTableRows(target.StatTablePath!, mappingsPath)
             .Where(row => !row.RowName.Equals(target.StatRowName, StringComparison.OrdinalIgnoreCase))
             .ToList();
-        var newRows = WeaponAssetReader.ReadDataTableRows(editedTablePath)
+        var newRows = WeaponAssetReader.ReadDataTableRows(editedTablePath, mappingsPath)
             .Where(row => !row.RowName.Equals(target.StatRowName, StringComparison.OrdinalIgnoreCase))
             .ToList();
         var newByRow = new Dictionary<string, WeaponDataTableRow>(StringComparer.OrdinalIgnoreCase);
