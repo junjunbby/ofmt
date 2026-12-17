@@ -50,7 +50,7 @@ public sealed class WeaponAssetReader
         public WeaponRecord Record { get; set; } = null!;
     }
 
-    private sealed class PreviewResolution
+    public sealed class PreviewResolution
     {
         public string? IconPath { get; init; }
         public string? ModelPath { get; init; }
@@ -436,7 +436,40 @@ public sealed class WeaponAssetReader
         CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        var session = UAssetSession.OpenItem(filePath, mappingsPath);
+        UAssetSession session;
+        try
+        {
+            session = UAssetSession.OpenItem(filePath, mappingsPath);
+        }
+        catch (Exception exception) when (exception is InvalidDataException or FormatException or IOException or UnauthorizedAccessException or IndexOutOfRangeException or ArgumentException)
+        {
+            var jsonPath = Path.ChangeExtension(filePath, ".json");
+            if (File.Exists(jsonPath) && FModelJsonItemService.LooksLikeFModelJson(jsonPath))
+            {
+                var fallbackJson = FModelJsonItemService.Read(jsonPath);
+                var fallbackRef = new StatReference
+                {
+                    TableName = fallbackJson.TableName,
+                    RowName = fallbackJson.RowName,
+                    TablePackagePath = fallbackJson.TablePackagePath,
+                    HasHandle = !string.IsNullOrWhiteSpace(fallbackJson.TableName) || !string.IsNullOrWhiteSpace(fallbackJson.RowName),
+                };
+                var fallbackTable = FindTableFile(fallbackRef, filePath, lookup) ?? FindTableFileNearby(fallbackRef.TableName, filePath);
+                var fallbackRecord = FModelJsonItemService.BuildFallbackRecord(
+                    filePath,
+                    scanRoot,
+                    jsonPath,
+                    mappingsPath,
+                    fallbackTable,
+                    exception.Message);
+                itemWarnings.Add(
+                    $"'{Path.GetFileName(filePath)}' was loaded from the FModel JSON sidecar '{Path.GetFileName(jsonPath)}' because the .uasset did not match the current mappings.");
+                return fallbackRecord;
+            }
+
+            throw;
+        }
+
         var stem = session.Stem;
         var propertyNames = session.NormalExport.Data.Select(property => property.Name.ToString()).ToList();
         var structHandles = session.NormalExport.Data
@@ -620,7 +653,9 @@ public sealed class WeaponAssetReader
                 .ToList();
         }
 
-        var preview = ResolvePreview(filePath, previewIndex, cancellationToken);
+        var meshAssetNames = ExtractPreviewAssetNames(properties, icon: false);
+        var iconAssetNames = ExtractPreviewAssetNames(properties, icon: true);
+        var preview = ResolvePreview(filePath, previewIndex, cancellationToken, meshAssetNames, iconAssetNames);
         var statProperties = properties.Where(property => property.AssetRole == WeaponRoles.Stats).ToList();
         var stats = BuildSummary(statProperties);
         var displayName = !string.IsNullOrWhiteSpace(displayNameText) ? displayNameText! : stem;
@@ -704,7 +739,9 @@ public sealed class WeaponAssetReader
     /// Single-file scans only have one lookup entry. Find the linked DataTable in the asset folder,
     /// nearby DataTables folders or a parent folder so a single exported item still resolves its row.
     /// </summary>
-    private static string? FindTableFileNearby(string? tableName, string assetPath)
+    public static string? FindNearbyTable(string? tableName, string assetPath) => FindTableFileNearby(tableName, assetPath);
+
+    public static string? FindTableFileNearby(string? tableName, string assetPath)
     {
         if (string.IsNullOrWhiteSpace(tableName))
         {
@@ -1274,6 +1311,50 @@ public sealed class WeaponAssetReader
         }
     }
 
+    public static WeaponStatSummary BuildStatSummary(IEnumerable<WeaponProperty> statProperties) =>
+        BuildSummary(statProperties.Where(property => property.AssetRole == WeaponRoles.Stats).ToList());
+
+    public static PreviewResolution ResolvePreviewForNames(
+        string assetFilePath,
+        IReadOnlyList<string> meshAssetNames,
+        IReadOnlyList<string> iconAssetNames,
+        string? scanRoot = null)
+    {
+        var full = Path.GetFullPath(assetFilePath);
+        var root = string.IsNullOrWhiteSpace(scanRoot) ? Path.GetDirectoryName(full)! : Path.GetFullPath(scanRoot);
+        var index = BuildPreviewLookup(root, CancellationToken.None, out _);
+        return ResolvePreview(full, index, CancellationToken.None, meshAssetNames, iconAssetNames);
+    }
+
+    private static List<string> ExtractPreviewAssetNames(IEnumerable<WeaponProperty> properties, bool icon)
+    {
+        var names = new List<string>();
+        foreach (var property in properties)
+        {
+            if (property.Kind != WeaponPropertyKind.Reference)
+            {
+                continue;
+            }
+
+            var reference = RawAssetReference.Parse(property.RawValue, property.RawName);
+            if (reference is null)
+            {
+                continue;
+            }
+
+            if (icon && reference.IsIcon)
+            {
+                names.Add(reference.AssetName);
+            }
+            else if (!icon && reference.IsMesh)
+            {
+                names.Add(reference.AssetName);
+            }
+        }
+
+        return names.Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+    }
+
     private static Dictionary<string, List<string>> BuildPreviewLookup(string scanRoot, CancellationToken cancellationToken, out string signature)
     {
         var lookup = new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase);
@@ -1311,7 +1392,9 @@ public sealed class WeaponAssetReader
     private static PreviewResolution ResolvePreview(
         string assetPath,
         Dictionary<string, List<string>> previewIndex,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        IReadOnlyList<string>? meshAssetNames = null,
+        IReadOnlyList<string>? iconAssetNames = null)
     {
         cancellationToken.ThrowIfCancellationRequested();
         var assetDirectory = Path.GetDirectoryName(assetPath)!;
@@ -1354,6 +1437,17 @@ public sealed class WeaponAssetReader
         }
 
         iconPath ??= FindPreviewFile(assetPath, previewIndex, ["", "_Icon"], PreviewImageExtensions, isModel: false);
+        if (iconPath is null && iconAssetNames is not null)
+        {
+            foreach (var iconName in iconAssetNames)
+            {
+                iconPath = FindPreviewByStem(previewIndex, iconName, PreviewImageExtensions);
+                if (iconPath is not null)
+                {
+                    break;
+                }
+            }
+        }
 
         if (!string.IsNullOrWhiteSpace(sidecarModel))
         {
@@ -1375,9 +1469,26 @@ public sealed class WeaponAssetReader
             modelFormat = modelPath is null ? null : Path.GetExtension(modelPath).TrimStart('.').ToLowerInvariant();
         }
 
+        if (modelPath is null && meshAssetNames is not null)
+        {
+            foreach (var meshName in meshAssetNames)
+            {
+                modelPath = FindPreviewByStem(previewIndex, meshName, PreviewModelExtensions);
+                if (modelPath is not null)
+                {
+                    break;
+                }
+            }
+
+            modelFormat = modelPath is null ? null : Path.GetExtension(modelPath).TrimStart('.').ToLowerInvariant();
+        }
+
         if (modelPath is null)
         {
-            note ??= $"No 3D model resolved for {stem}. Export the mesh with FModel/Blender or place {stem}.obj, {stem}.fbx, {stem}.glb or {stem}.gltf next to the asset, or add {stem}.preview.json.";
+            var expectedMesh = meshAssetNames is { Count: > 0 }
+                ? $" The asset references mesh '{meshAssetNames[0]}'. Export that mesh from FModel as {meshAssetNames[0]}.glb/.fbx/.obj next to the asset, or add {stem}.preview.json."
+                : $" Export the mesh with FModel/Blender or place {stem}.obj, {stem}.fbx, {stem}.glb or {stem}.gltf next to the asset, or add {stem}.preview.json.";
+            note ??= $"No 3D model resolved for {stem}.{expectedMesh}";
         }
 
         return new PreviewResolution
@@ -1387,6 +1498,29 @@ public sealed class WeaponAssetReader
             ModelFormat = modelFormat,
             Note = note,
         };
+    }
+
+    private static string? FindPreviewByStem(
+        Dictionary<string, List<string>> previewIndex,
+        string stem,
+        string[] extensions)
+    {
+        foreach (var candidateStem in new[] { stem, stem + "_Model", stem + "_Mesh" })
+        {
+            if (!previewIndex.TryGetValue(candidateStem, out var files))
+            {
+                continue;
+            }
+
+            var match = files.FirstOrDefault(file =>
+                extensions.Contains(Path.GetExtension(file), StringComparer.OrdinalIgnoreCase));
+            if (match is not null)
+            {
+                return match;
+            }
+        }
+
+        return null;
     }
 
     private static string? FindPreviewFile(
@@ -1560,6 +1694,7 @@ public sealed class WeaponAssetReader
         }
 
         AppendFileStamp(builder, Path.ChangeExtension(assetPath, ".preview.json"));
+        AppendFileStamp(builder, Path.ChangeExtension(assetPath, ".json"));
         if (record is not null)
         {
             if (!string.IsNullOrWhiteSpace(record.StatTablePath))

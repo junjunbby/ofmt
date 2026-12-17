@@ -100,6 +100,29 @@ public sealed class RawAssetEditor
         return RawAssetKind.Other;
     }
 
+    public static string? ReadSidecarContentPath(string filePath)
+    {
+        var sidecar = FindExistingSidecar(filePath);
+        if (sidecar is null)
+        {
+            return null;
+        }
+
+        try
+        {
+            var dto = JsonSerializer.Deserialize<SidecarDto>(File.ReadAllText(sidecar), JsonOptions);
+            var contentPath = dto?.ContentPath?.Trim();
+            return !string.IsNullOrWhiteSpace(contentPath) && contentPath.StartsWith('/') ? contentPath : null;
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or JsonException)
+        {
+            return null;
+        }
+    }
+
+    public static string DefaultContentPath(RawAssetKind kind, string assetName) =>
+        $"/Game/OFMTCooked/{FolderFor(kind)}/{assetName}";
+
     public static RawAssetProperties ReadSidecar(string filePath)
     {
         var sidecar = FindExistingSidecar(filePath);
@@ -157,7 +180,7 @@ public sealed class RawAssetEditor
         }
 
         var assetName = MakeAssetName(Path.GetFileNameWithoutExtension(fullPath));
-        var contentPath = $"/Game/OFMTCooked/{FolderFor(kind)}/{assetName}";
+        var contentPath = ReadSidecarContentPath(fullPath) ?? DefaultContentPath(kind, assetName);
         var fileInfo = new FileInfo(fullPath);
         var common = new RawAssetDocument
         {
@@ -453,7 +476,7 @@ public sealed class RawAssetEditor
         };
     }
 
-    private static string FolderFor(RawAssetKind kind) => kind switch
+    public static string FolderFor(RawAssetKind kind) => kind switch
     {
         RawAssetKind.Texture => "Textures",
         RawAssetKind.Sound => "Sounds",

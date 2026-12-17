@@ -1212,6 +1212,7 @@
                                                 <ColumnDefinition Width="*" />
                                                 <ColumnDefinition Width="118" />
                                                 <ColumnDefinition Width="Auto" />
+                                                <ColumnDefinition Width="Auto" />
                                             </Grid.ColumnDefinitions>
                                             <StackPanel Spacing="2">
                                                 <TextBlock Text="{x:Bind Label}" FontSize="12" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
@@ -1224,7 +1225,13 @@
                                             <ui:NumberText Grid.Column="2" Text="{x:Bind RawLine}" Tone="ReadOnly" BaseMono="True"
                                                            TextSize="9" TextAlignment="Right" HorizontalAlignment="Stretch" VerticalAlignment="Center"
                                                            MaxLines="2" />
-                                            <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
+                                            <Button Grid.Column="3" Content="{x:Bind RawImportLabel, Mode=OneWay}"
+                                                    Visibility="{x:Bind RawImportVisibility, Mode=OneWay}"
+                                                    Style="{StaticResource QuietButtonStyle}" Padding="7,4" FontSize="8" MinHeight="24"
+                                                    ToolTipService.ToolTip="{x:Bind RawImportTooltip}"
+                                                    AutomationProperties.AutomationId="WeaponPropertyImportRawButton"
+                                                    Click="WeaponPropertyImportRaw_Click" Tag="{Binding}" />
+                                            <StackPanel Grid.Column="4" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
                                                 <Border Style="{StaticResource BadgeStyle}">
                                                     <TextBlock Text="{x:Bind RoleLabel}" FontSize="8" FontWeight="SemiBold" CharacterSpacing="40"
                                                                Foreground="{x:Bind RoleBrush}" />
@@ -1268,6 +1275,35 @@
                             </Border>
 
                             <StackPanel Spacing="6">
+                                <TextBlock Text="STATS WORKFLOW" Style="{StaticResource FieldLabelStyle}" />
+                                <ComboBox SelectedIndex="{Binding StatsModeIndex, Mode=TwoWay}"
+                                          Style="{StaticResource InputComboBoxStyle}" FontSize="11"
+                                          AutomationProperties.AutomationId="WeaponStatsModeCombo" AutomationProperties.Name="Stats workflow">
+                                    <ComboBoxItem Content="MANUAL · edit stats and properties here" />
+                                    <ComboBoxItem Content="JSON · import FModel item JSON (stats only)" />
+                                </ComboBox>
+                            </StackPanel>
+
+                            <StackPanel Spacing="10" Visibility="{Binding JsonStatsModeVisibility, Mode=OneWay}">
+                                <TextBlock Text="Import the FModel JSON exported for this item. OFMT reads DataList, WeaponStatHandle and the item Properties, then loads the linked stat row from the local DataTable so you can edit the values below."
+                                           Style="{StaticResource MutedCaptionStyle}" TextWrapping="Wrap" />
+                                <Button Content="IMPORT FMODEL JSON" Style="{StaticResource PrimaryButtonStyle}"
+                                        HorizontalAlignment="Left" Padding="12,8" FontSize="10"
+                                        AutomationProperties.AutomationId="ItemImportFModelJsonButton"
+                                        Click="ItemImportFModelJson_Click" />
+                                <TextBlock Text="{Binding FModelImportStatus, Mode=OneWay}" Style="{StaticResource CaptionStyle}"
+                                           TextWrapping="Wrap" AutomationProperties.AutomationId="ItemFModelImportStatus" />
+                                <Border Style="{StaticResource InsetBoxStyle}" Visibility="{Binding FModelImportDetailsVisibility, Mode=OneWay}">
+                                    <TextBlock Text="{Binding FModelImportDetails, Mode=OneWay}" Style="{StaticResource MutedCaptionStyle}"
+                                               TextWrapping="Wrap" AutomationProperties.AutomationId="ItemFModelImportDetails" />
+                                </Border>
+                                <Border Style="{StaticResource WarningBannerStyle}" Visibility="{Binding FModelImportWarningsVisibility, Mode=OneWay}">
+                                    <TextBlock Text="{Binding FModelImportWarnings, Mode=OneWay}" FontSize="11"
+                                               Foreground="{StaticResource WarningBrush}" TextWrapping="Wrap" />
+                                </Border>
+                            </StackPanel>
+
+                            <StackPanel Spacing="6" Visibility="{Binding ManualApproachVisibility, Mode=OneWay}">
                                 <TextBlock Text="Approach" Style="{StaticResource FieldLabelStyle}" />
                                 <ComboBox SelectedIndex="{Binding ModeIndex, Mode=TwoWay}"
                                           Style="{StaticResource InputComboBoxStyle}" FontSize="11"

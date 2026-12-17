@@ -67,7 +67,7 @@ public sealed record WeaponStatSummary(
     int? PelletsPerShot,
     double? CalculatedDps);
 
-public sealed class WeaponRecord
+public sealed record WeaponRecord
 {
     public required string Id { get; init; }
 

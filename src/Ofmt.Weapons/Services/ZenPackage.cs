@@ -870,6 +870,59 @@ public sealed class ZenPackage
 
     // ------------------------------------------------------------------ writing
 
+    /// <summary>
+    /// Keeps the Zen export map in sync with renamed exports of the synthetic UAssetAPI package
+    /// (for example when a replacement WID is staged under the target item export name).
+    /// </summary>
+    public void ApplyExportObjectNames(UAsset asset, IReadOnlyList<string> names)
+    {
+        var count = Math.Min(ExportMap.Count, asset.Exports.Count);
+        for (var i = 0; i < count; i++)
+        {
+            var wanted = asset.Exports[i].ObjectName?.ToString();
+            if (string.IsNullOrWhiteSpace(wanted) || ExportMap[i].ObjectNameText(names).Equals(wanted, StringComparison.Ordinal))
+            {
+                continue;
+            }
+
+            var index = -1;
+            for (var n = 0; n < names.Count; n++)
+            {
+                if (names[n].Equals(wanted, StringComparison.Ordinal))
+                {
+                    index = n;
+                    break;
+                }
+            }
+
+            if (index < 0)
+            {
+                throw new InvalidDataException(
+                    $"Zen export #{i} cannot be renamed to '{wanted}': the name is missing from the name map.");
+            }
+
+            var oldIndex = ExportMap[i].ObjectNameIndex;
+            var oldNumber = ExportMap[i].ObjectNameNumber;
+            var wantedNumber = 0u;
+            if (wanted.Length > names[index].Length + 1 && wanted.StartsWith(names[index] + "_", StringComparison.Ordinal))
+            {
+                var suffix = wanted[(names[index].Length + 1)..];
+                if (uint.TryParse(suffix, out var parsed) && parsed > 0 && parsed < 1_000_000)
+                {
+                    wantedNumber = parsed + 1;
+                }
+            }
+
+            ExportMap[i].ObjectNameIndexAndType = (ExportMap[i].ObjectNameIndexAndType & 0xC000_0000u) | (uint)index;
+            ExportMap[i].ObjectNameNumber = wantedNumber;
+            if (i == 0 && SummaryNameIndex == oldIndex && SummaryNameNumber == oldNumber)
+            {
+                SummaryNameIndex = (uint)index;
+                SummaryNameNumber = wantedNumber;
+            }
+        }
+    }
+
     public byte[] Rebuild(IReadOnlyList<string> names, IReadOnlyList<byte[]> exportBlobs)
     {
         if (names.Count == 0) throw new InvalidDataException("Zen package cannot be written without names.");

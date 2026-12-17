@@ -118,6 +118,21 @@ public static class ItemJsonService
         }
         catch (Exception exception) when (exception is not OperationCanceledException and not OutOfMemoryException)
         {
+            var fmodelSidecar = Path.ChangeExtension(fullPath, ".json");
+            if (File.Exists(fmodelSidecar) && FModelJsonItemService.LooksLikeFModelJson(fmodelSidecar))
+            {
+                var json = FModelJsonItemService.Read(fmodelSidecar);
+                return json.Properties
+                    .Select(entry => new ItemPropertyNode(
+                        entry.RawName,
+                        entry.Kind.ToString(),
+                        entry.DisplayValue,
+                        entry.RawValue,
+                        false,
+                        []))
+                    .ToList();
+            }
+
             throw new InvalidDataException(
                 $"Could not read '{Path.GetFileName(fullPath)}': {exception.Message}",
                 exception);

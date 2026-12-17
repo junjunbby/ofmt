@@ -11,6 +11,7 @@ using Ofmt.AppLogic;
 using Ofmt.Weapons.Models;
 using Ofmt.Weapons.Services;
 using Ofmt.Assets;
+using Ofmt.Core;
 using Ofmt.Core.Models;
 using Ofmt.Infrastructure.Blender;
 using Ofmt.Infrastructure.Logging;
@@ -1390,6 +1391,71 @@ public sealed partial class MainWindow : Window
 
     private async void WeaponsImportEditedJson_Click(object sender, RoutedEventArgs e) =>
         await PickAndImportItemJsonAsync();
+
+    private async void ItemImportFModelJson_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            var picker = new FileOpenPicker();
+            picker.FileTypeFilter.Add(".json");
+            InitializeWithWindow.Initialize(picker, WindowNative.GetWindowHandle(this));
+            var file = await picker.PickSingleFileAsync();
+            if (file is not null)
+            {
+                await WeaponViewModel.ImportFModelJsonAsync(file.Path);
+            }
+        }
+        catch (Exception exception)
+        {
+            _logger.Error("FModel JSON picker failed.", exception);
+            WeaponViewModel.Log($"ERROR: FModel JSON picker failed: {exception.Message}");
+        }
+    }
+
+    private async void WeaponPropertyImportRaw_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not Button button ||
+            button.Tag is not WeaponPropertyRow row ||
+            row.RawReference is not { } reference)
+        {
+            return;
+        }
+
+        try
+        {
+            var extensions = reference.IsMesh
+                ? new[] { ".fbx", ".glb", ".gltf", ".obj", ".psk" }
+                : reference.IsSound
+                    ? new[] { ".wav", ".ogg", ".mp3", ".flac" }
+                    : new[] { ".png", ".tga", ".jpg", ".jpeg", ".bmp", ".dds" };
+            var source = await PickSingleFileAsync(extensions);
+            if (source is null)
+            {
+                return;
+            }
+
+            var rawFolder = string.IsNullOrWhiteSpace(RawCookingViewModel.RawAssetsFolder)
+                ? Path.Combine(_settings.CookStagingRoot ?? OfmtIdentity.LocalDataRoot, "RawAssets")
+                : RawCookingViewModel.RawAssetsFolder;
+            var result = await Task.Run(() => RawImportIntakeService.Import(
+                source,
+                rawFolder,
+                reference.PackagePath,
+                reference.AssetName));
+            await RawCookingViewModel.LoadRawAssetsAsync();
+            RawCookingViewModel.SelectedRawAsset = RawCookingViewModel.RawAssets
+                .FirstOrDefault(document => string.Equals(document.FilePath, result.FilePath, StringComparison.OrdinalIgnoreCase));
+            row.MarkRawImported();
+            RawCookingViewModel.Log($"IMPORT RAW: {result.Kind} '{Path.GetFileName(source)}' -> {result.FilePath} ({result.ContentPath})", LogLevel.Success);
+            WeaponViewModel.Log($"IMPORT RAW: {row.RawName} -> {result.FileName} [{result.Kind}] target {result.ContentPath}; saved in Raw Assets tab ({rawFolder})");
+        }
+        catch (Exception exception)
+        {
+            _logger.Error("Import raw for property failed.", exception);
+            RawCookingViewModel.Log($"IMPORT RAW failed: {exception.Message}", LogLevel.Error);
+            WeaponViewModel.Log($"ERROR: IMPORT RAW failed: {exception.Message}");
+        }
+    }
 
     private async Task PickAndImportItemJsonAsync()
     {

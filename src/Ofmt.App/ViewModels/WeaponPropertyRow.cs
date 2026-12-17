@@ -1,15 +1,21 @@
+using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Media;
 using Ofmt.App.Controls;
 using Ofmt.App.Theme;
 using Ofmt.Weapons.Models;
+using Ofmt.Weapons.Services;
 
 namespace Ofmt.App.ViewModels;
 
-public sealed class WeaponPropertyRow
+public sealed class WeaponPropertyRow : ObservableObject
 {
+    private bool _rawImported;
+    private readonly RawAssetReference? _rawReference;
+
     public WeaponPropertyRow(WeaponProperty property)
     {
         Property = property;
+        _rawReference = RawAssetReference.Parse(property.RawValue, property.RawName);
     }
 
     public WeaponProperty Property { get; }
@@ -49,6 +55,33 @@ public sealed class WeaponPropertyRow
     public string TooltipText => string.IsNullOrWhiteSpace(Property.Description)
         ? $"{Property.Label} ({Property.RawName}) = {Property.DisplayValue}"
         : $"{Property.Label} ({Property.RawName}) = {Property.DisplayValue}\n{Property.Description}";
+
+    /// <summary>True for asset references that need a cooked raw asset (mesh, texture, material, sound).</summary>
+    public bool NeedsRawImport => Property.Kind == WeaponPropertyKind.Reference && _rawReference?.NeedsCook == true;
+
+    public Visibility RawImportVisibility => NeedsRawImport ? Visibility.Visible : Visibility.Collapsed;
+
+    public string RawImportLabel => _rawImported ? "RAW ✓" : "IMPORT RAW";
+
+    public string RawImportTooltip => _rawReference is null
+        ? "Import a local FModel export into the Raw Assets folder."
+        : $"Import a local file for '{_rawReference.AssetName}' into the Raw Assets tab (target {_rawReference.PackagePath}).";
+
+    public RawAssetReference? RawReference => _rawReference;
+
+    public bool IsRawImported => _rawImported;
+
+    public void MarkRawImported()
+    {
+        if (_rawImported)
+        {
+            return;
+        }
+
+        _rawImported = true;
+        Raise(nameof(IsRawImported));
+        Raise(nameof(RawImportLabel));
+    }
 
     public override string ToString() => $"{RawName}: {RawValue} → {DisplayValue}";
 }

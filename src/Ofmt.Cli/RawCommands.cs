@@ -36,6 +36,8 @@ public static class RawCommands
                     return Info(positional, options);
                 case "list":
                     return List(positional);
+                case "import":
+                    return Import(positional, options);
                 case "library":
                     return Library(options);
                 case "cook":
@@ -117,6 +119,33 @@ public static class RawCommands
             Console.WriteLine($"  {Path.GetRelativePath(positional[0], file)}  [{document.KindLabel}]  {document.SizeText}");
         }
 
+        return 0;
+    }
+
+    private static int Import(List<string> positional, Dictionary<string, List<string>> options)
+    {
+        if (positional.Count == 0)
+        {
+            Console.Error.WriteLine("ERROR: use: raw import <sourceFile> --folder <rawAssetsFolder> [--content </Game/Path/Asset>] [--name <AssetName>]");
+            return 1;
+        }
+
+        var folder = Value(options, "--folder") ?? Value(options, "--raw-folder");
+        if (string.IsNullOrWhiteSpace(folder))
+        {
+            Console.Error.WriteLine("ERROR: --folder <rawAssetsFolder> is required for raw import.");
+            return 1;
+        }
+
+        var result = RawImportIntakeService.Import(
+            positional[0],
+            folder,
+            Value(options, "--content") ?? Value(options, "--target-content"),
+            Value(options, "--name") ?? Value(options, "--target-name"));
+        Console.WriteLine($"Imported raw asset: {result.AssetName} [{result.Kind}]");
+        Console.WriteLine($"  file={result.FilePath}");
+        Console.WriteLine($"  sidecar={result.SidecarPath}");
+        Console.WriteLine($"  contentPath={result.ContentPath}  bytes={result.SizeBytes}");
         return 0;
     }
 
@@ -249,6 +278,8 @@ public static class RawCommands
             raw — Raw Assets / Cooking (OFMT)
               raw info <file> [--json <file>]         Inspect texture/sound/mesh metadata, waveform and sidecar properties
               raw list <folder>                       List supported raw assets in a folder
+              raw import <file> --folder <dir> [--content </Game/Path/Asset>] [--name <Name>]
+                                                      Copy a mesh/texture/sound into the Raw Assets folder and write its sidecar
               raw cook <rawFolder> [options]          Prepare → (Blender PSK/PSA) → UE Python import → UE cook → raw library
                   --editor <exe> --project <.uproject> --blender <exe> --staging <dir> --paks <folder>
                   --name <modName> --container classic|iostore --platform WindowsNoEditor --deploy --timeout <min> --json <file>

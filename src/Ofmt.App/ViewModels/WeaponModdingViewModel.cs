@@ -77,6 +77,10 @@ public sealed class WeaponModdingViewModel : ObservableObject
     private string _editPropertyLabel = "No property selected";
     private string _editPropertyHint = "Select an editable property in the list.";
     private string _editValue = string.Empty;
+    private int _statsModeIndex;
+    private string _fmodelImportStatus = "No FModel JSON imported yet. Importing a FModel .json loads the item properties and the linked stat row values into OFMT.";
+    private string _fmodelImportDetails = string.Empty;
+    private string _fmodelImportWarnings = string.Empty;
     private bool _canAddChange;
     private bool _isBusy;
     private bool _isDeployed;
@@ -413,6 +417,67 @@ public sealed class WeaponModdingViewModel : ObservableObject
             }
         }
     }
+
+    /// <summary>0 = edit stats/properties manually, 1 = import FModel JSON for stats.</summary>
+    public int StatsModeIndex
+    {
+        get => _statsModeIndex;
+        set
+        {
+            if (value is < 0 or > 1)
+            {
+                return;
+            }
+
+            if (Set(ref _statsModeIndex, value))
+            {
+                Raise(nameof(ManualApproachVisibility));
+                Raise(nameof(JsonStatsModeVisibility));
+                if (value == 1 && ModeIndex != 1)
+                {
+                    ModeIndex = 1;
+                }
+            }
+        }
+    }
+
+    public Visibility ManualApproachVisibility => StatsModeIndex == 0 ? Visibility.Visible : Visibility.Collapsed;
+
+    public Visibility JsonStatsModeVisibility => StatsModeIndex == 1 ? Visibility.Visible : Visibility.Collapsed;
+
+    public string FModelImportStatus
+    {
+        get => _fmodelImportStatus;
+        private set => Set(ref _fmodelImportStatus, value);
+    }
+
+    public string FModelImportDetails
+    {
+        get => _fmodelImportDetails;
+        private set
+        {
+            if (Set(ref _fmodelImportDetails, value))
+            {
+                Raise(nameof(FModelImportDetailsVisibility));
+            }
+        }
+    }
+
+    public Visibility FModelImportDetailsVisibility => string.IsNullOrWhiteSpace(FModelImportDetails) ? Visibility.Collapsed : Visibility.Visible;
+
+    public string FModelImportWarnings
+    {
+        get => _fmodelImportWarnings;
+        private set
+        {
+            if (Set(ref _fmodelImportWarnings, value))
+            {
+                Raise(nameof(FModelImportWarningsVisibility));
+            }
+        }
+    }
+
+    public Visibility FModelImportWarningsVisibility => string.IsNullOrWhiteSpace(FModelImportWarnings) ? Visibility.Collapsed : Visibility.Visible;
 
     public Visibility UAssetGuiModeVisibility => ModeIndex == 0 ? Visibility.Visible : Visibility.Collapsed;
 
@@ -1253,6 +1318,93 @@ public sealed class WeaponModdingViewModel : ObservableObject
         finally
         {
             IsBusy = false;
+        }
+    }
+
+    /// <summary>
+    /// Imports an FModel item JSON (for example WID_Shotgun_RadicalPump_Athena_UR.json) for stats only:
+    /// reads the properties/DataList/WeaponStatHandle and loads the linked DataTable row from the
+    /// local stat table so the values become editable in the property list.
+    /// </summary>
+    public async Task ImportFModelJsonAsync(string jsonPath)
+    {
+        if (string.IsNullOrWhiteSpace(jsonPath))
+        {
+            return;
+        }
+
+        if (_selectedWeapon is null)
+        {
+            FModelImportStatus = "Select an item before importing an FModel JSON.";
+            SetStatus("Select an item before importing an FModel JSON.", error: true);
+            return;
+        }
+
+        if (!_selectedWeapon.Record.Supported)
+        {
+            FModelImportStatus = "This item kind is read-only. JSON import is disabled.";
+            SetStatus("This item kind is read-only. JSON import is disabled.", error: true);
+            return;
+        }
+
+        var selected = _selectedWeapon;
+        var target = selected.Record;
+        InvalidateBuildResult();
+        FModelImportStatus = $"Reading {Path.GetFileName(jsonPath)} …";
+        FModelImportDetails = string.Empty;
+        FModelImportWarnings = string.Empty;
+        try
+        {
+            var result = await Task.Run(() =>
+            {
+                var json = FModelJsonItemService.Read(jsonPath);
+                return FModelJsonItemService.ApplyToRecord(target, json, MappingsPathOrNull());
+            });
+
+            if (!ReferenceEquals(_selectedWeapon, selected))
+            {
+                return;
+            }
+
+            var updated = result.Record;
+            var index = _allWeapons.FindIndex(item => string.Equals(item.Id, target.Id, StringComparison.OrdinalIgnoreCase));
+            if (index >= 0)
+            {
+                _allWeapons[index] = updated;
+            }
+
+            StatsModeIndex = 1;
+            ModeIndex = 1;
+            FModelImportDetails =
+                $"{updated.DisplayName}  ·  {updated.ClassName}  ·  rarity {updated.RarityText}  ·  " +
+                $"{result.Json.Properties.Count} JSON properties  ·  " +
+                (result.StatsImported
+                    ? $"stat row {updated.StatRowName} loaded from {Path.GetFileName(result.StatTablePath ?? updated.StatTablePath ?? "DataTable")} ({result.StatCount} values)"
+                    : $"stat row {updated.StatRowName ?? "—"} not loaded");
+            FModelImportWarnings = string.Join(Environment.NewLine, result.Warnings);
+            FModelImportStatus = result.StatsImported
+                ? $"FModel JSON imported: {Path.GetFileName(jsonPath)}. Stat values are editable in the property list and can be staged as changes."
+                : $"FModel JSON imported: {Path.GetFileName(jsonPath)}. Item properties are shown; stat values need a matching local DataTable row.";
+            ApplyWeaponFilter();
+            RefreshModePreview();
+            SetStatus(FModelImportStatus, success: true);
+            Log($"FMODEL JSON imported: {Path.GetFileName(jsonPath)} -> {updated.DisplayName} ({updated.ClassName}), " +
+                $"table {updated.StatTableName ?? "—"} row {updated.StatRowName ?? "—"}, {result.StatCount} stat value(s), {result.Warnings.Count} warning(s)");
+            foreach (var warning in result.Warnings)
+            {
+                Log($"WARN: {warning}");
+            }
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException and not OutOfMemoryException)
+        {
+            if (!ReferenceEquals(_selectedWeapon, selected))
+            {
+                return;
+            }
+
+            FModelImportStatus = $"FModel JSON rejected: {exception.Message}";
+            SetStatus(FModelImportStatus, error: true);
+            Log($"ERROR: FModel JSON rejected: {exception.Message}");
         }
     }
 

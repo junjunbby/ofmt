@@ -49,6 +49,7 @@ public static class ItemCommands
                 "properties" or "props" => Properties(rest),
                 "export-json" => ExportJson(rest),
                 "import-json" => ImportJson(rest),
+                "fmodel-import" => FModelImport(rest),
                 "viewport" => Viewport(rest),
                 "descriptions" => Descriptions(rest),
                 "create-table" => CreateItemTable(rest),
@@ -587,6 +588,96 @@ public static class ItemCommands
         foreach (var warning in record.Warnings)
         {
             Console.WriteLine($"WARN: {warning}");
+        }
+
+        return 0;
+    }
+
+    private static int FModelImport(string[] args)
+    {
+        var positional = new List<string>();
+        string? itemId = null;
+        string? mappingsPath = null;
+        string? jsonOut = null;
+        for (var index = 0; index < args.Length; index++)
+        {
+            switch (args[index])
+            {
+                case "--item" or "--weapon" when index + 1 < args.Length:
+                    itemId = args[++index];
+                    break;
+                case "--mappings" when index + 1 < args.Length:
+                    mappingsPath = args[++index];
+                    break;
+                case "--json" when index + 1 < args.Length:
+                    jsonOut = args[++index];
+                    break;
+                default:
+                    positional.Add(args[index]);
+                    break;
+            }
+        }
+
+        const string usage = "items fmodel-import <item.uasset|folder> <fmodel.json> [--item <id>] [--mappings <file.usmap>] [--json <file>]";
+        if (HasDanglingOption(positional, usage) || positional.Count == 0)
+        {
+            Console.Error.WriteLine("ERROR: " + usage);
+            return 1;
+        }
+
+        if (positional.Count < 2)
+        {
+            Console.Error.WriteLine("ERROR: " + usage);
+            return 1;
+        }
+
+        var scanned = new WeaponAssetReader { MappingsPath = mappingsPath }
+            .Scan(positional[0], new ItemScanOptions { ResolveNearbyDataTables = true, UseCache = false });
+        var target = PickItem(scanned, itemId, "items fmodel-import");
+        if (target is null)
+        {
+            return 2;
+        }
+
+        var json = FModelJsonItemService.Read(positional[1]);
+        var result = FModelJsonItemService.ApplyToRecord(target, json, mappingsPath);
+        var updated = result.Record;
+        Console.WriteLine($"FModel JSON: {Path.GetFileName(json.JsonPath)} -> {updated.DisplayName} ({updated.ClassName})");
+        Console.WriteLine($"  folder={Path.GetDirectoryName(json.JsonPath)}  package={json.PackagePath}");
+        Console.WriteLine($"  table={updated.StatTableName ?? "—"}  row={updated.StatRowName ?? "—"}  tablePath={updated.StatTablePath ?? "—"}  stats={result.StatCount}  linked={updated.HasLinkedStats}");
+        Console.WriteLine($"  model={(string.IsNullOrWhiteSpace(updated.ModelPath) ? "none" : updated.ModelPath)}  icon={(string.IsNullOrWhiteSpace(updated.IconPath) ? "none" : updated.IconPath)}");
+        if (!string.IsNullOrWhiteSpace(updated.PreviewNote))
+        {
+            Console.WriteLine($"  preview: {updated.PreviewNote}");
+        }
+
+        foreach (var warning in result.Warnings)
+        {
+            Console.WriteLine($"  WARN: {warning}");
+        }
+
+        var editableStats = updated.Properties.Where(property => property.AssetRole == WeaponRoles.Stats && property.Editable).ToList();
+        Console.WriteLine($"  properties={updated.Properties.Count}  editableStats={editableStats.Count}");
+        foreach (var property in updated.Properties.Where(property => property.AssetRole == WeaponRoles.Weapon).Take(40))
+        {
+            Console.WriteLine($"  [item] {property.RawName} = {property.DisplayValue}");
+        }
+
+        foreach (var property in editableStats.Take(20))
+        {
+            Console.WriteLine($"  [stat] {property.RawName} = {property.DisplayValue} [raw {property.RawValue}]");
+        }
+
+        if (jsonOut is not null)
+        {
+            WriteJson(jsonOut, new
+            {
+                jsonPath = json.JsonPath,
+                itemId = target.Id,
+                record = updated,
+                statCount = result.StatCount,
+                warnings = result.Warnings,
+            });
         }
 
         return 0;
@@ -1833,6 +1924,12 @@ public static class ItemCommands
             items viewport <fileOrFolder> [--item <id>] [--json <file>]
                 Build the viewport payload for an item: in-game style card (name, rarity colour,
                 icon, ammo type, description, stats) plus model and honest no-model hint.
+
+            items fmodel-import <item.uasset|folder> <fmodel.json> [--item <id>]
+                                [--mappings <file.usmap>] [--json <file>]
+                Import an FModel item JSON (stats only): read DataList / WeaponStatHandle /
+                Properties, load the linked stat row from the local DataTable and report the
+                editable stat values and resolved model/icon.
 
             items build <fileOrFolder> [--item <id>] [--item-json <file.json>]
                         [--set <[Role.]Property=Value> ...]

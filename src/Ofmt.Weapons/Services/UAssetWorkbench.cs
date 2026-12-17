@@ -3156,6 +3156,7 @@ public sealed class UAssetWorkbench
                 {
                     var blobs = _zenBinding.SerializeExportBlobs(_asset);
                     var names = _asset.GetNameMapIndexList().Select(name => name?.ToString() ?? string.Empty).ToList();
+                    _zen.ApplyExportObjectNames(_asset, names);
                     zenBytes = _zen.Rebuild(names, blobs);
                 }
                 catch (Exception exception) when (exception is not OperationCanceledException and not OutOfMemoryException)
