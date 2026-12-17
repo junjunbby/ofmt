@@ -686,7 +686,7 @@ public sealed partial class MainWindow : Window
             return;
         }
 
-        string? selected;
+        string? selected = null;
         switch (key)
         {
             case "RawAssetsFolder":

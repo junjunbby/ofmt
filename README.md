@@ -25,6 +25,12 @@ OFMT works only on local files that you provide. Original files are never overwr
 - **Unreal Engine 4.26** for cooking Models/Sounds/Textures (Fortnite 14.60 is based on UE 4.26).
 - Optional tools depending on your workflow: **FModel** (asset export), **UAssetGUI** (visual asset editing), **Blender** (FBX export/verification and PSK/PSA conversion), **retoc** and **repak** (largely bundled), and **vgmstream-cli** for extra sound formats. Paths can be set in **Settings → Paths & Tools** or through `OFMT_*` environment variables.
 
+## Download
+
+The [latest release](https://github.com/junjunbby/ofmt/releases) contains one file: **`ofmt.exe`**. It is a self-contained Windows x64 single-file build of the OFMT desktop app; no installer and no separate DLLs are needed. Run it directly; on first start, the app extracts its runtime and bundled tools to your user temp and local data folders. The prebuilt executable does not require the .NET SDK.
+
+Requirements for the prebuilt executable: Windows 10/11 x64 and the Microsoft Edge WebView2 Runtime.
+
 ## Build and Run
 
 From the repository root (where `OFMT.slnx` lives):
@@ -59,8 +65,8 @@ On non-Windows hosts add `-p:EnableWindowsTargeting=true`. The test suite includ
 ## CI, Builds and Releases
 
 - `.github/workflows/ci.yml` runs on `windows-latest` for pushes to `main`, pull requests and manual dispatch: restore, build the complete solution (WinUI app, CLI, libraries, tests), run the xUnit suite, verify `ofmt.exe` and upload the app output as the `ofmt-win-x64` artifact together with the test results. No custom secrets are needed.
-- `.github/workflows/release.yml` runs for version tags (`v*`) or manual dispatch with a tag: it publishes the self-contained WinUI app and CLI for `win-x64`, checks that both contain `ofmt.exe`, creates `OFMT-win-x64.zip`, `ofmt-cli-win-x64.zip` and `SHA256SUMS.txt`, and attaches them to the GitHub release.
-- Local Windows equivalent: `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\build-release.ps1` writes the same archives and checksums to `release/`.
+- `.github/workflows/release.yml` runs for version tags (`v*`) or manual dispatch with a tag: it restores and publishes the WinUI app as a self-contained single-file `win-x64` executable, verifies that the publish folder contains exactly one file (`ofmt.exe`), and attaches `ofmt.exe` to the GitHub release.
+- Local Windows equivalent: `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\build-release.ps1` publishes the same single-file executable to `release\ofmt.exe`.
 
 ## Settings, Data Folder and Legacy Migration
 

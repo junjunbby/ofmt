@@ -148,6 +148,13 @@ public sealed class RoundCTests
         Assert.True(BundledTools.HasEmbeddedResource(BundledTools.RepakApacheResource));
         Assert.True(BundledTools.HasEmbeddedResource(BundledTools.RetocLicenseResource));
         Assert.Equal(2, BundledTools.Tools.Count);
+        var defaultDirectory = Path.GetFullPath(BundledTools.DefaultToolsDirectory);
+        var expectedRoots = new[]
+        {
+            Path.GetFullPath(AppContext.BaseDirectory),
+            Path.GetFullPath(Ofmt.Core.OfmtIdentity.LocalDataRoot),
+        };
+        Assert.Contains(expectedRoots, root => string.Equals(defaultDirectory, Path.Combine(root, "Tools"), StringComparison.OrdinalIgnoreCase));
 
         using var temp = new TempDir("bundled-tools");
         var written = BundledTools.ExtractTo(temp.Root);

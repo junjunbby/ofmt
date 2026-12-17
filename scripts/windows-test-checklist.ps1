@@ -21,7 +21,7 @@
     Skip "dotnet test".
 
 .PARAMETER RunReleaseBuild
-    Also run scripts\build-release.ps1 (win-x64 self-contained archives + SHA256SUMS.txt).
+    Also run scripts\build-release.ps1 (win-x64 self-contained single-file ofmt.exe).
 
 .PARAMETER ReportDirectory
     Where the report and logs are written. Default: <repo>\artifacts\windows-test-checklist.
@@ -219,7 +219,7 @@ if ($RunReleaseBuild) {
         Add-Check "release build" "FAIL" "scripts\build-release.ps1 not found."
     }
 } else {
-    Add-Check "release build" "WARN" "Not run (-RunReleaseBuild not set). Run it separately for the release zip check."
+    Add-Check "release build" "WARN" "Not run (-RunReleaseBuild not set). Run it separately for the single-file release check."
 }
 
 # ---------------------------------------------------------------------------

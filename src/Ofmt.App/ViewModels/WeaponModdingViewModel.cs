@@ -1432,9 +1432,9 @@ public sealed class WeaponModdingViewModel : ObservableObject
 
         if (!asset.IsValid)
         {
-            var message = $"Raw asset '{asset.AssetName}' has missing cooked files in {asset.LibraryRoot}. Re-cook it in Raw Assets / Cooking.";
-            SetStatus(message, error: true);
-            Log($"ERROR: {message}");
+            var invalidMessage = $"Raw asset '{asset.AssetName}' has missing cooked files in {asset.LibraryRoot}. Re-cook it in Raw Assets / Cooking.";
+            SetStatus(invalidMessage, error: true);
+            Log($"ERROR: {invalidMessage}");
             return;
         }
 

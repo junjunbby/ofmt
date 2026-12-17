@@ -23,7 +23,7 @@ The script needs the **.NET 10 SDK** and runs without Unreal, Fortnite and admin
 | CLI self-test | `ofmt.dll selftest --json ...` | `selftest.log` / `selftest.json` |
 | Smoke test | `scripts\windows-smoke.ps1 -SkipBuild` (paths, tool detection, cook dry-run) | `smoke\smoke-report.json` |
 | App EXE | `src\Ofmt.App\bin\Release\net10.0-windows10.0.19041.0\win-x64\ofmt.exe` exists | `report.md` |
-| Optional release | `scripts\build-release.ps1` (archive + SHA256 in `release\`) | `release-build.log` |
+| Optional release | `scripts\build-release.ps1` (single-file `ofmt.exe` in `release\`) | `release-build.log` |
 
 Options: `-SkipBuild`, `-SkipTests`, `-RunReleaseBuild`, `-Configuration Release`,
 `-ReportDirectory artifacts\windows-test-checklist`. Report: `report.md` in the report folder.

@@ -16,7 +16,7 @@ permissions:
 
 jobs:
   release:
-    name: Build and publish windows-x64 release assets
+    name: Build single-file ofmt.exe and publish release
     runs-on: windows-latest
     timeout-minutes: 60
     env:
@@ -30,41 +30,51 @@ jobs:
         with:
           dotnet-version: '10.0.x'
 
-      - name: Restore
-        run: dotnet restore OFMT.slnx
+      - name: Restore WinUI app (win-x64)
+        run: dotnet restore src/Ofmt.App/Ofmt.App.csproj -r win-x64
 
-      - name: Publish self-contained WinUI app (win-x64)
+      - name: Publish self-contained single-file WinUI app (win-x64)
         run: >-
           dotnet publish src/Ofmt.App/Ofmt.App.csproj
           -c Release -r win-x64 --self-contained true
+          -p:Platform=x64
+          -p:PublishSingleFile=true
+          -p:IncludeNativeLibrariesForSelfExtract=true
+          -p:EnableCompressionInSingleFile=true
           -p:WindowsAppSDKSelfContained=true
+          -p:WindowsPackageType=None
+          -p:EnableMsixTooling=true
+          -p:IncludeAllContentForSelfExtract=true
           -p:PublishReadyToRun=false -p:PublishTrimmed=false
+          -p:DebugType=None -p:DebugSymbols=false
           -o publish/ofmt-win-x64 --nologo
 
-      - name: Publish self-contained CLI (win-x64)
-        run: >-
-          dotnet publish src/Ofmt.Cli/Ofmt.Cli.csproj
-          -c Release -r win-x64 --self-contained true
-          -p:PublishReadyToRun=false -p:PublishTrimmed=false
-          -o publish/ofmt-cli-win-x64 --nologo
-
-      - name: Package release assets and checksums
+      - name: Verify single-file publish output
         shell: pwsh
         run: |
-          if (-not (Test-Path "publish/ofmt-win-x64/ofmt.exe")) {
-            throw "The self-contained app publish did not produce publish/ofmt-win-x64/ofmt.exe."
+          $publishDir = "publish/ofmt-win-x64"
+          if (-not (Test-Path -LiteralPath (Join-Path $publishDir "ofmt.exe"))) {
+            throw "The publish step did not produce $publishDir/ofmt.exe."
           }
-          if (-not (Test-Path "publish/ofmt-cli-win-x64/ofmt.exe")) {
-            throw "The self-contained CLI publish did not produce publish/ofmt-cli-win-x64/ofmt.exe."
+          $entries = @(Get-ChildItem -LiteralPath $publishDir -Force)
+          $unexpected = @($entries | Where-Object { $_.Name -ne "ofmt.exe" })
+          if ($unexpected.Count -gt 0) {
+            Write-Host "Publish folder contents:"
+            $entries | ForEach-Object { Write-Host ("  " + $_.Name) }
+            throw "Expected exactly one file (ofmt.exe) in $publishDir, found $($unexpected.Count) other item(s)."
           }
-          Compress-Archive -Path "publish/ofmt-win-x64" -DestinationPath "publish/OFMT-win-x64.zip" -Force
-          Compress-Archive -Path "publish/ofmt-cli-win-x64" -DestinationPath "publish/ofmt-cli-win-x64.zip" -Force
-          $lines = Get-ChildItem "publish/*.zip" | ForEach-Object {
-            $hash = (Get-FileHash -Path $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
-            "$hash  $($_.Name)"
-          }
-          $lines | Set-Content -Path "publish/SHA256SUMS.txt" -Encoding ascii
-          Get-Content "publish/SHA256SUMS.txt"
+          $exe = Get-Item -LiteralPath (Join-Path $publishDir "ofmt.exe")
+          $hash = (Get-FileHash -LiteralPath $exe.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+          Write-Host ("Single-file executable: " + $exe.FullName)
+          Write-Host ("Size: " + $exe.Length + " bytes")
+          Write-Host ("SHA-256: " + $hash)
+          Add-Content -Path $env:GITHUB_STEP_SUMMARY -Encoding utf8 -Value @(
+            "### OFMT release artifact",
+            "",
+            "- File: ``ofmt.exe``",
+            "- Size: $($exe.Length) bytes",
+            "- SHA-256: ``$hash``"
+          )
 
       - name: Create or update GitHub release
         shell: pwsh
@@ -75,20 +85,39 @@ jobs:
           if ([string]::IsNullOrWhiteSpace($tag)) {
             throw "No release tag was provided."
           }
+          $notesPath = "publish/release-notes.md"
+          $notes = @(
+            'OFMT is a local Windows workbench for Fortnite 14.60 assets and Unreal Engine 4.26 cooking.',
+            '',
+            'This release contains one file: `ofmt.exe`, a self-contained Windows x64 single-file build of the OFMT desktop app. Run it directly; no installer and no separate DLLs are needed. On first start, the app extracts its runtime and bundled tools to your user temp and local data folders.',
+            '',
+            'Highlights:',
+            '- Item modding: scan items and weapons, edit properties, compare changes, build and deploy mod packages.',
+            '- Raw asset cooking: edit textures, sounds and meshes, then run the Unreal import, cook and package workflow.',
+            '- Property and stat editor, plus the UAsset Workbench with tree, JSON, header, imports/exports, DataTables, diff and `.usmap` tools.',
+            '- Custom items: CID/EID/HID/HS/CP, montages, sound cues and `AssetRegistry.bin`.',
+            '- Bundled tools: `repak` and `retoc` are embedded in the exe and extracted automatically on first use.',
+            '',
+            'Requirements: Windows 10/11 x64 and the Microsoft Edge WebView2 Runtime. Some workflows also need external tools such as Unreal Engine 4.26 or Blender.'
+          ) -join "`n"
+          Set-Content -Path $notesPath -Value $notes -Encoding utf8
+
+          git rev-parse -q --verify "refs/tags/$tag" 2>$null | Out-Null
+          $tagExists = ($LASTEXITCODE -eq 0)
           gh release view $tag --json tagName 2>$null | Out-Null
-          if ($LASTEXITCODE -ne 0) {
-            gh release create $tag `
-              "publish/OFMT-win-x64.zip" `
-              "publish/ofmt-cli-win-x64.zip" `
-              "publish/SHA256SUMS.txt" `
-              --title "OFMT $tag" `
-              --generate-notes
+          $releaseExists = ($LASTEXITCODE -eq 0)
+          if (-not $releaseExists) {
+            $createArgs = @("release", "create", $tag, "publish/ofmt-win-x64/ofmt.exe", "--title", "OFMT $tag", "--notes-file", $notesPath)
+            if (-not $tagExists) {
+              $createArgs += @("--target", $env:GITHUB_SHA)
+            }
+            & gh @createArgs
           } else {
-            gh release upload $tag `
-              "publish/OFMT-win-x64.zip" `
-              "publish/ofmt-cli-win-x64.zip" `
-              "publish/SHA256SUMS.txt" `
-              --clobber
+            & gh release edit $tag --title "OFMT $tag" --notes-file $notesPath
+            if ($LASTEXITCODE -ne 0) {
+              throw "GitHub release update failed."
+            }
+            & gh release upload $tag "publish/ofmt-win-x64/ofmt.exe" --clobber
           }
           if ($LASTEXITCODE -ne 0) {
             throw "GitHub release upload failed."

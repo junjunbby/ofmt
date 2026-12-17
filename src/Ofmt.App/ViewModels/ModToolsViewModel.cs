@@ -712,7 +712,7 @@ public sealed class ModToolsViewModel : ObservableObject
     public string BlenderSummary { get => _blenderSummary; private set => Set(ref _blenderSummary, value ?? string.Empty); }
     public string PhysicsJsonPath { get => _physicsJsonPath; set => Set(ref _physicsJsonPath, value ?? string.Empty); }
     public string PhysicsSummary { get => _physicsSummary; private set => Set(ref _physicsSummary, value ?? string.Empty); }
-    public string ToolsSummary { get => _toolsSummary; private set => Set(ref _toolsSummary, value ?? string.Empty); }
+    public string ToolsSummary { get => _toolsSummary; set => Set(ref _toolsSummary, value ?? string.Empty); }
 
     public Task LoadLocresAsync() => RunAsync("Loading Locres…", async () =>
     {
