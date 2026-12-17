@@ -16,6 +16,7 @@ namespace Ofmt.Runtime.Cooking;
 public sealed class RawAssetEditor
 {
     public const string SidecarSuffix = ".ofmtraw.json";
+    // Legacy compatibility (docs/LEGACY_COMPATIBILITY.md): existing .onyxraw.json sidecars stay readable.
     public const string LegacySidecarSuffix = ".onyxraw.json";
     public const string SidecarSchema = "ofmt.raw-asset/1";
 

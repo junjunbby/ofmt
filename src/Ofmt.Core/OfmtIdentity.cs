@@ -2,13 +2,16 @@ namespace Ofmt.Core;
 
 /// <summary>
 /// Central product identity, data-folder names and environment-variable lookup.
-/// New variables use the OFMT_ prefix; legacy ONYXSTUDIO_ variables stay readable as fallback.
+/// New variables use the OFMT_ prefix. The Legacy* constants and the ONYXSTUDIO_ fallback
+/// are deliberate, documented legacy compatibility for existing installations; see
+/// docs/LEGACY_COMPATIBILITY.md before removing them.
 /// </summary>
 public static class OfmtIdentity
 {
     public const string ProductName = "OFMT";
     public const string ProductFullName = "Onyx Fortnite Modding Tool";
     public const string DataFolderName = "OFMT";
+    // Legacy compatibility (docs/LEGACY_COMPATIBILITY.md): read-only migration sources.
     public const string LegacyDataFolderName = "OnyxStudio";
     public const string OlderLegacyDataFolderName = "S9Studio";
     public const string EnvironmentPrefix = "OFMT_";

@@ -242,19 +242,13 @@ public sealed class BlenderService : IBlenderService
         string stage)
     {
         const string stagePrefix = "OFMT_STAGE ";
-        const string legacyStagePrefix = "ONYXSTUDIO_STAGE ";
-        var prefix = line.StartsWith(stagePrefix, StringComparison.Ordinal)
-            ? stagePrefix
-            : line.StartsWith(legacyStagePrefix, StringComparison.Ordinal)
-                ? legacyStagePrefix
-                : null;
-        if (prefix is not null)
+        if (line.StartsWith(stagePrefix, StringComparison.Ordinal))
         {
             progress?.Report(new PipelineProgress(
                 1,
                 3,
                 stage,
-                line[prefix.Length..].Trim()));
+                line[stagePrefix.Length..].Trim()));
         }
     }
 

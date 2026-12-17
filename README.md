@@ -62,11 +62,12 @@ On non-Windows hosts add `-p:EnableWindowsTargeting=true`. The test suite includ
 - `.github/workflows/release.yml` runs for version tags (`v*`) or manual dispatch with a tag: it publishes the self-contained WinUI app and CLI for `win-x64`, checks that both contain `ofmt.exe`, creates `OFMT-win-x64.zip`, `ofmt-cli-win-x64.zip` and `SHA256SUMS.txt`, and attaches them to the GitHub release.
 - Local Windows equivalent: `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\build-release.ps1` writes the same archives and checksums to `release/`.
 
-## Settings, Data Folder and Migration
+## Settings, Data Folder and Legacy Migration
 
 - Settings: `%LOCALAPPDATA%\OFMT\settings.json`
 - Data root: `%LOCALAPPDATA%\OFMT\` (logs `ofmt-YYYYMMDD.log`, catalog, thumbnails, viewport runtime, exports, `weapon_mods`, extracted `Tools`, etc.)
 - The UI and CLI share the same settings file.
+- **Legacy compatibility (deliberately kept):** the one-time migration from `OnyxStudio`/`S9Studio`, the read-only `ONYXSTUDIO_*` environment fallback and the `.onyxraw.json` sidecar read fallback stay so existing installations keep their settings and assets. Details and removal conditions are in [`docs/LEGACY_COMPATIBILITY.md`](docs/LEGACY_COMPATIBILITY.md). The obsolete `ONYXSTUDIO_STAGE` Blender protocol fallback was removed because the shipped script only emits `OFMT_STAGE`.
 
 On first start OFMT migrates local data automatically:
 
@@ -82,6 +83,8 @@ Existing raw-asset sidecars named `<file>.onyxraw.json` are still read and are r
 ## Documentation
 
 - **[Complete guide from zero (German, Fortnite 14.60)](docs/COMPLETE_GUIDE.md)** – installation, paths, 14.60 build, export, cooking, Item Studio, UAsset Workbench, DataTables, build/deploy and troubleshooting.
+- **[Windows test checklist](docs/WINDOWS_TEST_CHECKLIST.md)** – automated script and manual checklist for the PC-only checks (Punkte 1, 3, 4, 5).
+- **[Legacy compatibility](docs/LEGACY_COMPATIBILITY.md)** – which old Onyx/S9 paths stay on purpose, why, and when they can be removed.
 - **[14.60 technical assessment and research](docs/PHASE1_TECHNICAL_ASSESSMENT.md)**
 - [Raw Assets / Cooking and retoc](docs/RAW_ASSETS_AND_RETOC.md)
 - [UAsset Workbench features](docs/UASSET_WORKBENCH_FEATURES.md)
