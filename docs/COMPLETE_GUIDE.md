@@ -431,7 +431,7 @@ Alle Pfadoptionen fallen auf die globalen Einstellungen zurück. Fehlt ein Pfad,
 - Runde-8-Tests: `DataTableToolsTests` (CSV/JSON, Validierung, Spalten/Zeilen), `DiffBatchTests` (Diff, changed-only, Batch-Replace), `UiLogicTests` (Expansion, Undo-Historie, Auswahl/Clipboard-Ziel, Filter, Refresh-Pläne), `HardeningTests` (kaputte/abgeschnittene Assets, Zähler, UTF-8, Tiefe, Pfad-Ausbruch, Fuzz), `PerformanceTests` (1.000/5.000 Zeilen × 13 Spalten), `PropertyTypeCatalogTests`, `RealisticFixtureTests` (Map/Struct/SoftObjectPath/FieldPath/Delegate/RawStruct/StringTableEntry/AssetObject), `UsmapToolsTests` (synthetische Mappings, Vergleich, Asset-Prüfung), `UndoDeltaTests`.
 - Marken-/Migrations-Tests: `BrandingAndMigrationTests` prüft OFMT-Branding in App, CLI, Manifest, Solution und Settings-Pfad, die Übernahme aus `OnyxStudio` und dem älteren `S9Studio` (Settings, Tools, Workspaces, kein Überschreiben, Cache-Skip, Marker/Retry), den `OFMT_*`/`ONYXSTUDIO_*`-Env-Fallback und das Lesen/Umbenennen alter `.onyxraw.json`-Sidecars.
 - CLI-Läufe mit Fixtures: `selftest` (16/16, inkl. CSV/JSON-Import/-Export, Validierung, Diff, Batch-Replace, `.usmap`-Vergleich/-Prüfung und Guard-Fehlerfälle), `items cook --dry-run`, `items descriptions`, `items create-table`, `items link-table`, `items build`, `asset`-Befehle.
-- Gerenderte Vorschauen unter `docs/screenshots/` (keine echten App-Screenshots).
+- Gerenderte OFMT-Vorschauen unter `docs/screenshots/` (keine echten App-Screenshots; Renderer unter `tools/screenshot-renderer/`).
 - Windows-Schnelltest `scripts\windows-smoke.ps1`/`.cmd`: nur per Quell-/Testprüfung validiert (nicht unter echtem Windows ausgeführt).
 
 **Nicht geprüft (braucht Windows/Unreal/Fortnite):**

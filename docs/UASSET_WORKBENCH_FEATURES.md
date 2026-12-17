@@ -222,7 +222,7 @@ dotnet src/Ofmt.Cli/bin/Release/net10.0-windows/ofmt.dll asset tree <datei.uasse
 - Neue Runde-8-Testklassen: `DataTableToolsTests` (7), `DiffBatchTests` (4), `UiLogicTests` (34), `HardeningTests` (11 inkl. deterministischem 150er-Fuzz), `PerformanceTests` (2: 1.000/5.000 Zeilen × 13 Spalten), `RealisticFixtureTests` (4), `PropertyTypeCatalogTests` (6), `UsmapToolsTests` (7), `UndoDeltaTests` (2), `Round8Tests` (Quell-/Doku-/Preview-Verdrahtung); bestehende `Round7Tests` (12) unverändert grün.
 - CLI-Selbsttest `selftest`: **16/16** Checks (Engine-Versionen, Settings/Overrides, DataTable-Anlage, Undo/Redo, Replace, Clipboard-Copy, neue Typen, Save/Read-back, Cross-Asset-Paste, CSV/JSON-Export+Validierung, DataTable-Massenänderungen/Import, Diff+Batch-Replace, `.usmap`-Vergleich/-Prüfung, Usmap-Patch, In-place-Backup, Fehlermeldungen inkl. Guard-Ablehnung abgeschnittener Dateien).
 - CLI-Release-Build und App-Stub-Kompilierung (WinUI-Referenzen, XAML-Namen, Code-Behind, AppLogic-Referenz) ohne Fehler; XAML-XML-Wohlgeformtheit geprüft.
-- Vorschauen in `docs/screenshots/` (**16 PNGs**, gerenderte Mockups, keine echten App-Screenshots), neu gerendert inkl. `06d-uasset-workbench-diff.png` sowie aktualisiertem DataTable-Tools-Bereich, DIFF-Tab und `.usmap`-/Batch-Schaltflächen.
+- Vorschauen in `docs/screenshots/` (**16 PNGs**, gerenderte Mockups, keine echten App-Screenshots), am 17.12.2026 mit OFMT-Branding neu gerendert inkl. `06d-uasset-workbench-diff.png` sowie aktualisiertem DataTable-Tools-Bereich, DIFF-Tab und `.usmap`-/Batch-Schaltflächen.
 
 **Nicht geprüft (braucht Windows/echte Engine/echte Assets):**
 

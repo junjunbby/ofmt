@@ -2,7 +2,7 @@
 
 OFMT is a local Windows modding workbench for **Fortnite 14.60** assets and Unreal Engine 4.26 cooking. It combines a WinUI 3 desktop app (`ofmt.exe`) with a command-line tool (`ofmt.exe` / `ofmt.dll`) for inspecting, editing, cooking, packaging and testing local asset copies.
 
-> **Preview:** [`docs/screenshots/00-asset-library.png`](docs/screenshots/00-asset-library.png) is a rendered preview of the UI (not a real app screenshot). The committed preview images were rendered before the OFMT rename and still show the previous branding in the pixels; the descriptions use the new name. See [`docs/screenshots/README.md`](docs/screenshots/README.md) for all views and how they were generated.
+> **Preview:** [`docs/screenshots/00-asset-library.png`](docs/screenshots/00-asset-library.png) is a rendered preview of the OFMT UI (not a real app screenshot). All preview PNGs carry OFMT branding and the label „GERENDERTE VORSCHAU · NICHT DIE ECHTE APP“; the static renderer lives in [`tools/screenshot-renderer/`](tools/screenshot-renderer/README.md). See [`docs/screenshots/README.md`](docs/screenshots/README.md) for all views and how they were generated.
 
 OFMT works only on local files that you provide. Original files are never overwritten in place. The repository contains **no Fortnite or Epic assets, no AES keys and no game files**.
 
@@ -96,7 +96,8 @@ Existing raw-asset sidecars named `<file>.onyxraw.json` are still read and are r
 | `tests/Ofmt.Tests` | xUnit test suite (including branding/migration tests) |
 | `tools/Ofmt.*` | Fixture and test-asset generators |
 | `assets/test` | Generated synthetic test fixtures (no game assets) |
-| `docs` | Guides, notices and rendered preview descriptions |
+| `docs` | Guides, notices and rendered previews (`docs/screenshots/`, regenerated with OFMT branding) |
+| `tools/screenshot-renderer` | Static HTML/CSS preview renderer for the docs screenshots |
 | `UAssetAPI/` | Embedded MIT-licensed UAssetAPI source |
 | `UFMT/` and `UFMT.sln` | Unchanged legacy upstream source tree kept for reference; **not** part of the OFMT build |
 
