@@ -3,7 +3,7 @@ namespace OnyxStudio.AppLogic;
 /// <summary>Shared editor option lists and small display helpers used by the raw asset editor UI.</summary>
 public static class RawAssetUi
 {
-    public static readonly IReadOnlyList<string> TextureFormatOptions = ["PNG", "TGA", "JPG"];
+    public static readonly IReadOnlyList<string> TextureFormatOptions = ["PNG", "TGA", "JPG", "DDS"];
 
     public static readonly IReadOnlyList<string> TextureCompressionOptions =
     [

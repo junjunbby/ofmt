@@ -55,8 +55,8 @@ Die Oberflächen der Fremdwerkzeuge können je nach Version leicht anders ausseh
 4. **FModel:** Von https://fmodel.app/ (oder den Releases unter https://github.com/4sval/FModel/releases) herunterladen, entpacken und `FModel.exe` starten. In FModel unter **Settings/Directory** den Paks-Ordner deines 14.60-Builds eintragen, unter **Settings/Encryption** deinen eigenen AES-Key für 14.60 hinzufügen und FModel neu starten. Danach die Paks öffnen. Trage `FModel.exe` in Onyx Studio unter **FMODEL.EXE** ein.
 5. **UAssetGUI:** Releases von https://github.com/atenfyr/UAssetGUI/releases herunterladen, entpacken und `UAssetGUI.exe` bereitlegen. Trage sie unter **UASSETGUI.EXE** ein (optional, empfohlen).
 6. **Blender:** Von https://www.blender.org/download/ herunterladen und installieren. Die Datei `blender.exe` liegt üblicherweise unter `C:\Program Files\Blender Foundation\Blender <Version>\blender.exe`. Trage sie unter **BLENDER.EXE** ein.
-7. **retoc (nur für IoStore/Zen):** Release von https://github.com/trumank/retoc/releases herunterladen, `retoc.exe` entpacken und unter **RETOC.EXE** eintragen; Onyx liefert retoc nicht mit aus.
-8. **repak (optional):** Release von https://github.com/trumank/repak/releases herunterladen, `repak.exe` entpacken und unter **REPAK.EXE** eintragen.
+7. **retoc (IoStore/Zen):** `retoc` 0.1.5 ist in Onyx eingebettet und wird beim ersten Gebrauch automatisch mit SHA-256-Prüfung in den `Tools`-Ordner neben der `.exe` entpackt (Fallback `%LOCALAPPDATA%\OnyxStudio\Tools`). Lizenzen liegen daneben. Ein manuell gesetzter Pfad unter **RETOC.EXE** bleibt Fallback/Override.
+8. **repak:** `repak` 0.2.3 ist ebenfalls eingebettet und wird genauso automatisch entpackt und für die Pak-Gegenprüfung verwendet; **REPAK.EXE** ist nur noch ein optionaler Override. UnrealPak, Blender, UE-Python, vgmstream-cli und `oo2core_9_win64.dll` werden nicht gebündelt, sondern automatisch gesucht (mit Einrichtungshinweis/Download-Link).
 9. **Prüfung in Onyx Studio:** Nach jedem Eintrag in **SETTINGS → PATHS & TOOLS** **BROWSE…** benutzen (Datei bzw. Ordner auswählen). Rechts neben dem Feld muss **File found** bzw. **Folder found** erscheinen. Danach **SAVE SETTINGS** drücken; erst dann sind die Pfade global gespeichert.
 
 ---
@@ -118,8 +118,8 @@ Leere Felder bedeuten: automatische Erkennung als Vorschlag. Gefüllte Felder ha
 | UASSETGUI.EXE | `UAssetGuiPath` | `UAssetGUI.exe` | In UAssetGUI öffnen |
 | FMODEL.EXE | `FModelPath` | `FModel.exe` | FModel öffnen |
 | BLENDER.EXE | `BlenderPath` | `blender.exe` | FBX-Export/Prüfung |
-| RETOC.EXE | `RetocPath` | `retoc.exe` | IoStore-Ausgabe |
-| REPAK.EXE | `RepakPath` | `repak.exe` | Optionale Pak-Gegenprüfung |
+| RETOC.EXE | `RetocPath` | `retoc.exe` | IoStore-Ausgabe (Override; sonst eingebettetes retoc 0.1.5) |
+| REPAK.EXE | `RepakPath` | `repak.exe` | Pak-Gegenprüfung (Override; sonst eingebettetes repak 0.2.3) |
 | MAPPINGS (.USMAP, OPTIONAL) | `MappingsPath` | Standard-`.usmap` für die UAsset Workbench | Workbench-Mappings |
 | RAW ASSETS FOLDER | `RawAssetsFolder` | Ordner für Rohdateien (Texturen, Sounds, Meshes); leer = `<CookStaging>\RawAssets` | Raw-Assets-Tab |
 
@@ -441,3 +441,69 @@ Alle Pfadoptionen fallen auf die globalen Einstellungen zurück. Fehlt ein Pfad,
 - Windows-Schnelltest unter echter Windows-PowerShell (nur Syntax/Quell-Asserts geprüft).
 
 Details und Grenzen der Workbench: `docs\UASSET_WORKBENCH_FEATURES.md`; Windows-Test: `docs\WINDOWS_SMOKE_TEST.md`; Fehlerhilfe: `docs\TROUBLESHOOTING.md`.
+
+---
+
+## 13. Runde C: eingebettete Tools und Research-Features
+
+### 13.1 Eingebettete Werkzeuge und Setup
+
+- **repak 0.2.3** und **retoc 0.1.5** (Windows x64) liegen als gzip-komprimierte Embedded Resources in `src/OnyxStudio.Weapons/EmbeddedTools/`. Beim ersten Bedarf extrahiert Onyx sie mit SHA-256-Prüfung nach `Tools` neben der Executable (Fallback `%LOCALAPPDATA%\OnyxStudio\Tools`) und legt die Lizenztexte (`repak-LICENSE-MIT.txt`, `repak-LICENSE-APACHE.txt`, `retoc-LICENSE-MIT.txt`) daneben. Manuell gesetzter Pfad, Env-Variable oder PATH bleibt zuerst.
+- **Nicht gebündelt:** UnrealPak, Blender, UE-Python, vgmstream-cli und `oo2core_9_win64.dll`. Onyx sucht sie automatisch (Game-/UE-Installation, `UE4_ROOT`, `FORTNITE_PATH`, `ONYXSTUDIO_BLENDER`, `PATH`, Programmordner) und nennt sonst klare Einrichtungshinweise inklusive Download-Link.
+- **UAssetAPI** ist als Quellcode fest eingebaut; die neuen Dienste basieren darauf (keine optionalen externen DLLs).
+- CLI: `mod tools list`, `mod tools extract [--dir <Ordner>]`, `mod tools locate`, `mod tools setup`.
+
+### 13.2 AssetRegistry.bin und .fbkp
+
+- `mod registry <AssetRegistry.bin|Ordner|.fbkp> [--query <text>] [--max <n>]` sucht weiterhin direkt im Registry-Binärscan.
+- `.fbkp`-Dateien (FModel-Pfadlisten, LZ4-Frame-komprimiert oder unkomprimiert) sowie JSON-/Text-Pfadlisten werden gelesen; FModel-Pfade `FortniteGame/Content/...` werden auf `/Game/...` normalisiert.
+
+### 13.3 Locres bearbeiten
+
+- `mod locres show <datei.locres> [--query <text>] [--max <n>]` liest Locres v0–v3 (Legacy, Compact, Optimized CRC32/CityHash64), zeigt Namespace::Key = Text.
+- `mod locres set <datei.locres> --key <Namespace::Key|Key> --value <text> --out <datei.locres> [--overwrite]` schreibt eine geprüfte Kopie (Read-back-Vergleich), Schlüssel und Hashes bleiben erhalten; das Original bleibt unangetastet.
+
+### 13.4 DataTable-Grid
+
+- `mod table show <table.uasset> [--row <name>] [--usmap <datei>]` zeigt Spalten und Zeilen.
+- `mod table set <table.uasset> --row <name> --col <spalte> --value <text> --out <table.uasset> [--single|--split] [--overwrite]` ändert eine Zelle über `UAssetWorkbench.SetValue` und prüft die Kopie per Read-back.
+
+### 13.5 Textur-Editor und Normal-Flip
+
+- `mod texture info <datei>` und `mod texture <in> <out> [--normal-flip] [--overwrite]`: PNG/TGA/JPG/BMP/DDS rein und raus; `--normal-flip` negiert den grünen Kanal (DirectX ↔ OpenGL). Der Raw-Asset-Editor unterstützt jetzt auch `.dds`.
+
+### 13.6 Sound
+
+- Der Raw-Asset-Editor spielt WAV/OGG/MP3/FLAC ab und ersetzt Sounds mit Backup (`.onyxraw.bak`).
+- `mod sound formats` listet Formate; `mod sound <in> <out.wav> [--vgmstream <pfad>]` kopiert WAV oder dekodiert WEM/ADPCM/FSB/BIKA/XMA/AT9 über ein optional gefundenes `vgmstream-cli` (nicht gebündelt) nach WAV.
+
+### 13.7 Diff zwischen Assets oder Builds
+
+- `mod diff <links> <rechts> [--ext .uasset] [--changed-only] [--filter <text>] [--usmap <datei>] [--json <datei>]`: zwei Dateien werden property-genau über `UAssetDiffService` verglichen, zwei Ordner per Größe + SHA-256 (Added/Removed/Changed).
+
+### 13.8 Blender PSK/PSA → FBX und Cook-Queue
+
+- `mod blender <mesh.psk> <out.fbx> [--psa <anim.psa>] [--blender <blender.exe>]`: Blender-CLI-Skript importiert PSK und optional PSA, exportiert Armature/Mesh mit Skinning und gebackener Animation als FBX. Das Skript probiert beide gängigen PSK/PSA-Addon-Operatoren (`import_scene.psk/psa` und `psk/psa.import_file`).
+- Die Raw-Cook-Pipeline akzeptiert PSA-Dateien, wenn eine gleichnamige PSK-Datei existiert (gemeinsamer FBX-Export); verwaiste PSA-Dateien werden weiterhin mit klarer Meldung abgelehnt.
+- `mod cookqueue <rawFolder> --out <workspace> --project <uproject> --editor <UnrealEditor-Cmd.exe> [--blender <blender.exe>] [--paks <PaksFolder>] [--name <modName>] [--container classic|iostore] [--deploy]`: kocht jedes Asset in einem eigenen Staging-Lauf; ein Fehler stoppt die Queue nicht.
+
+### 13.9 Physik-Assets aus JSON (JsonAsAsset-Idee)
+
+- `mod physics <physics.json> --out <ordner> [--editor <UnrealEditor-Cmd.exe> --project <uproject>]`: JSON mit `name`, `packagePath`, `skeletalMesh`, `bodies` (Bone, Masse, Radius, Länge) und `constraints` (Bone1/Bone2, Limits) wird validiert und als Unreal-Python-Skript (`PhysicsAssetFactory`) erzeugt; mit Editor + Projekt wird es sofort ausgeführt.
+- Hinweis: Das Skript legt das PhysicsAsset an und loggt die Body-/Constraint-Spezifikation; die vollständige Body-Anlage über UE-Python ist je nach UE-Version eingeschränkt und bleibt im Unreal Editor zu prüfen.
+
+### 13.10 Fortnite-/Retrac-Ordner und direkte Installation
+
+- `mod fortnite detect [--root <FortniteGame-Ordner|Paks-Ordner>]` erkennt Installation (`FORTNITE_PATH`, Epic-Standardordner, `C:\Fortnite`, LocalAppData), Paks-Ordner, Executable, Oodle-DLL und Retrac-Mods-Ordner (`FORTNITE_PATH`, `RETRAC_MODS_PATH`, `Retrac\Mods`, `Paks\Retrac`, `%LOCALAPPDATA%\Retrac\Mods`).
+- `mod fortnite install <baseName> <pak-Dateien...> [--retrac] [--root <pfad>] [--sig <datei>] [--backup-root <ordner>] [--no-overwrite]` installiert direkt in Paks oder Retrac-Mods mit Konfliktprüfung, Backup und Manifest.
+- `mod fortnite uninstall <baseName> [--retrac] [--root <pfad>] [--backup-root <ordner>] [--force]` entfernt die Mod und stellt Backups wieder her.
+- In der App (Mod Tools → Research Tools) gibt es Buttons **DETECT FORTNITE**, **USE PAKS FOLDER**, **USE RETRAC MODS**, die den Installationsordner direkt in das Paks-Feld übernehmen.
+
+### 13.11 3D-Vorschau
+
+- Die bestehende Modell-Vorschau/Inspektion bleibt unverändert. Eine neue 3D-Vorschau für statische Meshes wurde bewusst nicht zusätzlich gebaut (Risiko/Nutzen in dieser Runde).
+
+### 13.12 UI und Tests
+
+- Mod Tools enthält eine neue Karte **RESEARCH TOOLS** mit eingebetteten Tools, Locres-Suche/Edit, DataTable-Grid, Textur-Editor/Normal-Flip, Diff, Fortnite/Retrac-Erkennung, Blender PSK/PSA-Konvertierung und Physik-JSON.
+- Neue Testklasse `RoundCTests`: eingebettete Binaries/Lizenzen + SHA-256, Tool-Auto-Erkennung, Locres v0–v3 Roundtrip/Edit/Read-back, `.fbkp` (plain/LZ4/JSON), DataTable-Grid-Zelledit, Textur PNG↔DDS + Normal-Flip, Sound-WAV/Replace/vgmstream-Hinweis, Build-/Asset-Diff, Blender-CLI mit PSA und Fake-Runner, Cook-Queue mit Teilfehler, Physik-JSON, Fortnite-Erkennung + Install/Rollback in Paks und Retrac.

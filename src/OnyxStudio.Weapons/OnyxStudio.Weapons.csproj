@@ -11,4 +11,12 @@
     <ProjectReference Include="..\..\UAssetAPI\UAssetAPI\UAssetAPI.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <EmbeddedResource Include="EmbeddedTools\repak.exe.gz" LogicalName="OnyxStudio.EmbeddedTools.repak.exe.gz" />
+    <EmbeddedResource Include="EmbeddedTools\retoc.exe.gz" LogicalName="OnyxStudio.EmbeddedTools.retoc.exe.gz" />
+    <EmbeddedResource Include="EmbeddedTools\repak-LICENSE-MIT.txt" LogicalName="OnyxStudio.EmbeddedTools.repak-LICENSE-MIT.txt" />
+    <EmbeddedResource Include="EmbeddedTools\repak-LICENSE-APACHE.txt" LogicalName="OnyxStudio.EmbeddedTools.repak-LICENSE-APACHE.txt" />
+    <EmbeddedResource Include="EmbeddedTools\retoc-LICENSE-MIT.txt" LogicalName="OnyxStudio.EmbeddedTools.retoc-LICENSE-MIT.txt" />
+  </ItemGroup>
+
 </Project>

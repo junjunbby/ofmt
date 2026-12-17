@@ -21,8 +21,13 @@ Onyx Studio Phases 3 and 4 use the following third-party components. The license
 | Blender | 5.2.0 LTS (external) | GPL (external program) | FBX export/verification; not redistributed |
 | UAssetAPI | 1.1.1 (source in `UAssetAPI/`) | MIT | Reading/writing `.uasset`/`.uexp` weapon assets; embedded repak binding |
 | repak (via UAssetAPI binding) | embedded in UAssetAPI | MIT | Building and reading classic `.pak` containers |
-| repak CLI | 0.2.3 (external, optional) | MIT | Independent verification of built classic `.pak` files; not redistributed |
-| retoc / retoc-cli | 0.1.5 (external, optional) | see upstream project | IoStore (`to-zen`) packing for Phase 4; not redistributed |
+| repak CLI | 0.2.3 (bundled as `EmbeddedTools/repak.exe.gz`, embedded resource) | MIT OR Apache-2.0 | Classic `.pak` verification/building; extracted automatically into the `Tools` folder with license texts |
+| retoc / retoc-cli | 0.1.5 (bundled as `EmbeddedTools/retoc.exe.gz`, embedded resource) | MIT | IoStore (`to-zen`) packing and Legacy ↔ Zen conversion; extracted automatically into the `Tools` folder with license text |
+| vgmstream-cli (optional, external) | not bundled | see upstream (ISC-style) | Optional decode of WEM/ADPCM/FSB/BIKA/XMA/AT9 to WAV; auto-detected only |
+| UnrealPak / Unreal Editor Python | UE 4.26 (external, not bundled) | Epic Games EULA | Auto-detected; not redistributed |
+| oo2core_9_win64.dll (Oodle) | external, not bundled | RAD Game Tools / Epic | Auto-detected in game/UE installs or via setup hint (OodleUE); never redistributed |
+| FModel `.fbkp` format research | format reference only | GPL-3.0 (FModel) | Only the documented backup format is parsed; no FModel code copied |
+| CUE4Parse / UnrealLocres / JsonAsAsset / UAssetEditor | ideas/reference only, not bundled | MIT / respective licenses | Locres format and JSON-driven physics workflow inspired by open research notes; no source files copied |
 | Ultimate Fortnite Modding Tool (UFMT) | reference only, not bundled | MIT | Reference for the Unreal cook command-line invocation; no source files copied |
 
 ## Magick.NET
@@ -131,7 +136,9 @@ Blender is free software under the GNU General Public License. The exact version
 
 UAssetAPI is included as source under `UAssetAPI/` and is referenced by `OnyxStudio.Weapons`. It is licensed under the MIT License; the license text is in `UAssetAPI/LICENSE`. UAssetAPI embeds `repak_bind` from the repak project (MIT License, Copyright 2024 Truman Kilen and contributors).
 
-`repak` and `retoc` command-line tools are optional external programs. They are not bundled or redistributed by Onyx Studio; the application looks for them on PATH and in standard tool folders, and reports a clear message when they are missing.
+`repak` 0.2.3 and `retoc` 0.1.5 command-line tools for Windows x64 are bundled with Onyx Studio as gzip-compressed embedded resources (`src/OnyxStudio.Weapons/EmbeddedTools/`). On Windows they are extracted automatically on first use into `Tools` next to the executable (fallback: `%LOCALAPPDATA%\OnyxStudio\Tools`) with SHA-256 verification, and their license texts (`repak-LICENSE-MIT.txt`, `repak-LICENSE-APACHE.txt`, `retoc-LICENSE-MIT.txt`) are extracted next to them. Copies live in `docs/licenses/`. A manually configured path, environment variable or PATH entry still wins. On non-Windows platforms the Windows executables are not executed; the manual fallback applies.
+
+`UnrealPak`, Blender, Unreal Editor Python, `vgmstream-cli` and `oo2core_9_win64.dll` are not bundled. Onyx Studio auto-detects them in standard install folders or reports a clear setup hint and download link.
 
 ## Ultimate Fortnite Modding Tool (UFMT) – reference only
 

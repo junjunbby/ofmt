@@ -58,13 +58,13 @@ public sealed class StudioToolDetector
             "repak",
             ["repak.exe", "repak"],
             "https://github.com/trumank/repak/releases",
-            "Download repak (repak_cli) and add it to PATH or %USERPROFILE%\\.cargo\\bin. Onyx Studio can still read, verify and write classic paks with its built-in PakReader/PakBuilder.",
+            "repak 0.2.3 is bundled with Onyx Studio and extracted automatically into the Tools folder. A configured path or PATH entry still wins.",
             "ONYXSTUDIO_REPAK"),
         [StudioToolKind.Retoc] = (
             "retoc",
             ["retoc.exe", "retoc"],
             "https://github.com/trumank/retoc/releases",
-            "Download retoc (retoc_cli) and add it to PATH or %USERPROFILE%\\.cargo\\bin. IoStore output and UE4_26 to-legacy conversion need retoc.",
+            "retoc 0.1.5 is bundled with Onyx Studio and extracted automatically into the Tools folder. A configured path or PATH entry still wins.",
             "ONYXSTUDIO_RETOC"),
         [StudioToolKind.Blender] = (
             "Blender",
@@ -118,6 +118,16 @@ public sealed class StudioToolDetector
             if (full is not null && File.Exists(full))
             {
                 found = full;
+            }
+        }
+
+        if (found is null && kind is StudioToolKind.Repak or StudioToolKind.Retoc && OperatingSystem.IsWindows())
+        {
+            var bundled = kind == StudioToolKind.Repak ? BundledTools.FindBundledRepak() : BundledTools.FindBundledRetoc();
+            if (bundled is not null)
+            {
+                searched.Add(bundled);
+                found = bundled;
             }
         }
 

@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using System.Globalization;
 using System.Text;
 using OnyxStudio.Infrastructure.Settings;
+using OnyxStudio.Runtime.Cooking;
 using OnyxStudio.Weapons.Models;
 using OnyxStudio.Weapons.Services;
 
@@ -633,6 +634,198 @@ public sealed class ModToolsViewModel : ObservableObject
         var text = builder.ToString();
         LogText = text.Length > 8000 ? text[^8000..] : text;
     }
+
+    private LocresDocument? _locresDocument;
+    private DataTableGridEditor? _tableEditor;
+    private FortniteInstallation? _fortniteInstallation;
+
+    public ObservableCollection<LocresEntry> LocresResults { get; } = [];
+    public string LocresPath { get; set; } = string.Empty;
+    public string LocresQuery { get; set; } = string.Empty;
+    public string LocresNewValue { get; set; } = string.Empty;
+    public string LocresSummary { get; private set; } = "Choose a .locres file, search a key and save an edited copy.";
+    public LocresEntry? SelectedLocresEntry { get; set; }
+    public string TablePath { get; set; } = string.Empty;
+    public string TableRowName { get; set; } = string.Empty;
+    public string TableColumnName { get; set; } = string.Empty;
+    public string TableCellValue { get; set; } = string.Empty;
+    public string TableSummary { get; private set; } = "Load a DataTable .uasset as a grid, edit a cell and save a verified copy.";
+    public string TextureInputPath { get; set; } = string.Empty;
+    public string TextureOutputPath { get; set; } = string.Empty;
+    public bool TextureNormalFlip { get; set; }
+    public string TextureSummary { get; private set; } = "PNG/TGA/JPG/BMP/DDS in and out, optional DirectX/OpenGL normal green flip.";
+    public string DiffLeftPath { get; set; } = string.Empty;
+    public string DiffRightPath { get; set; } = string.Empty;
+    public string DiffSummary { get; private set; } = "Compare two assets or two build folders.";
+    public string FortniteSummary { get; private set; } = "Detect Fortnite/Retrac folders and use them as Paks folder.";
+    public string BlenderPskPath { get; set; } = string.Empty;
+    public string BlenderPsaPath { get; set; } = string.Empty;
+    public string BlenderOutputPath { get; set; } = string.Empty;
+    public string BlenderSummary { get; private set; } = "Convert PSK (+ optional PSA) to FBX with Blender CLI (skinned, baked animation).";
+    public string PhysicsJsonPath { get; set; } = string.Empty;
+    public string PhysicsSummary { get; private set; } = "Create a PhysicsAsset from JSON (bodies + constraints).";
+    public string ToolsSummary { get; private set; } = "repak and retoc are bundled; UnrealPak, Blender, vgmstream and Oodle are auto-detected.";
+
+    public Task LoadLocresAsync() => RunAsync("Loading Locres…", async () =>
+    {
+        var document = await Task.Run(() => LocresService.Load(LocresPath));
+        _locresDocument = document;
+        var matches = LocresService.Search(document, LocresQuery, 300);
+        LocresResults.Clear();
+        foreach (var entry in matches)
+        {
+            LocresResults.Add(entry);
+        }
+
+        SelectedLocresEntry = LocresResults.FirstOrDefault();
+        LocresSummary = $"{document.Summary} {matches.Count} match(es).";
+        Log(LocresSummary);
+        return LocresSummary;
+    });
+
+    public Task SearchLocresAsync() => LoadLocresAsync();
+
+    public Task SaveLocresEditAsync() => RunAsync("Saving edited Locres copy…", async () =>
+    {
+        if (_locresDocument is null)
+        {
+            throw new InvalidOperationException("Load a Locres file first.");
+        }
+
+        if (SelectedLocresEntry is null)
+        {
+            throw new InvalidOperationException("Select a Locres entry in the list.");
+        }
+
+        var updated = LocresService.WithValue(_locresDocument, $"{SelectedLocresEntry.Namespace}::{SelectedLocresEntry.Key}", LocresNewValue);
+        var output = Path.Combine(WorkspaceRoot, "Research", Path.GetFileNameWithoutExtension(_locresDocument.SourcePath) + "_edited.locres");
+        var result = await Task.Run(() => LocresService.Save(updated, output, overwrite: true));
+        _locresDocument = updated;
+        LocresSummary = result.Summary + " " + string.Join(" ", result.Verification);
+        Log(LocresSummary);
+        return LocresSummary;
+    });
+
+    public Task LoadTableAsync() => RunAsync("Loading DataTable grid…", async () =>
+    {
+        var editor = await Task.Run(() => DataTableGridEditor.Open(TablePath, MappingsPathOrNull()));
+        _tableEditor = editor;
+        TableRowName = string.IsNullOrWhiteSpace(TableRowName) ? editor.Grid.Rows.FirstOrDefault()?.Name ?? string.Empty : TableRowName;
+        TableColumnName = string.IsNullOrWhiteSpace(TableColumnName) ? editor.Grid.Columns.FirstOrDefault() ?? string.Empty : TableColumnName;
+        var row = editor.Grid.Rows.FirstOrDefault(candidate => candidate.Name.Equals(TableRowName, StringComparison.OrdinalIgnoreCase));
+        if (row is not null && row.Cells.TryGetValue(TableColumnName, out var value))
+        {
+            TableCellValue = value;
+        }
+
+        TableSummary = editor.Grid.Summary + " Columns: " + string.Join(", ", editor.Grid.Columns);
+        Log(TableSummary);
+        return TableSummary;
+    });
+
+    public Task SaveTableCellAsync() => RunAsync("Saving DataTable cell…", async () =>
+    {
+        var editor = _tableEditor ?? throw new InvalidOperationException("Load a DataTable first.");
+        var output = Path.Combine(WorkspaceRoot, "Research", Path.GetFileNameWithoutExtension(editor.Grid.SourcePath) + "_edited.uasset");
+        await Task.Run(() => editor.SetCell(TableRowName, TableColumnName, TableCellValue));
+        var result = await Task.Run(() => editor.Save(output, splitExports: true, overwrite: true));
+        TableSummary = result.Summary + " " + string.Join(" ", result.Verification);
+        Log(TableSummary);
+        return TableSummary;
+    });
+
+    public Task ConvertTextureAsync() => RunAsync("Converting texture…", async () =>
+    {
+        var output = string.IsNullOrWhiteSpace(TextureOutputPath)
+            ? Path.Combine(WorkspaceRoot, "Research", Path.GetFileNameWithoutExtension(TextureInputPath) + ".dds")
+            : TextureOutputPath;
+        var result = await Task.Run(() => TextureEditorService.Convert(TextureInputPath, output, TextureNormalFlip, overwrite: true));
+        TextureSummary = result.Summary;
+        Log(TextureSummary);
+        return TextureSummary;
+    });
+
+    public Task CompareResearchAsync() => RunAsync("Comparing…", async () =>
+    {
+        string summary;
+        if (File.Exists(DiffLeftPath) && File.Exists(DiffRightPath))
+        {
+            var result = await Task.Run(() => BuildDiffService.CompareAssets(DiffLeftPath, DiffRightPath, MappingsPathOrNull()));
+            summary = result.Summary + (result.ChangedEntries.Count == 0 ? string.Empty : " " + string.Join("; ", result.ChangedEntries.Take(6).Select(entry => $"{entry.Path}: {entry.LeftValue} -> {entry.RightValue}")));
+        }
+        else
+        {
+            var result = await Task.Run(() => BuildDiffService.CompareBuilds(DiffLeftPath, DiffRightPath));
+            summary = result.Summary + (result.Entries.Count == 0 ? string.Empty : " " + string.Join(", ", result.Entries.Take(8).Select(entry => $"[{entry.Change}] {entry.RelativePath}")));
+        }
+
+        DiffSummary = summary;
+        Log(DiffSummary);
+        return DiffSummary;
+    });
+
+    public Task DetectFortniteAsync() => RunAsync("Detecting Fortnite installation…", async () =>
+    {
+        var installation = await Task.Run(() => FortniteInstallationLocator.Detect());
+        _fortniteInstallation = installation;
+        if (installation is null)
+        {
+            FortniteSummary = "No Fortnite installation found. Set FORTNITE_PATH or choose the FortniteGame/Paks folder manually.";
+        }
+        else
+        {
+            FortniteSummary = installation.Summary + $" Executable: {installation.ExecutablePath ?? "not found"} · Oodle: {installation.OodlePath ?? "not found"} · Retrac mods: {installation.RetracModsFolder ?? "not found"}";
+        }
+
+        Log(FortniteSummary);
+        return FortniteSummary;
+    });
+
+    public Task UseFortniteFolderAsync(bool useRetracMods) => RunAsync("Using Fortnite folder…", async () =>
+    {
+        var installation = _fortniteInstallation ?? await Task.Run(() => FortniteInstallationLocator.Detect());
+        if (installation is null)
+        {
+            throw new InvalidOperationException("No Fortnite installation found. Set FORTNITE_PATH or choose the Paks folder manually.");
+        }
+
+        _fortniteInstallation = installation;
+        PaksFolder = FortniteInstallationLocator.ResolveInstallTarget(installation, useRetracMods);
+        FortniteSummary = $"Install target set to {PaksFolder}. " + installation.Summary;
+        Log(FortniteSummary);
+        return FortniteSummary;
+    });
+
+    public Task ConvertBlenderAsync() => RunAsync("Converting PSK/PSA to FBX with Blender…", async () =>
+    {
+        var output = string.IsNullOrWhiteSpace(BlenderOutputPath)
+            ? Path.Combine(WorkspaceRoot, "Research", Path.GetFileNameWithoutExtension(BlenderPskPath) + ".fbx")
+            : BlenderOutputPath;
+        var result = await new BlenderCliService().ConvertToFbxAsync(BlenderPskPath, output, string.IsNullOrWhiteSpace(BlenderPsaPath) ? null : BlenderPsaPath);
+        BlenderSummary = result.Summary;
+        Log(BlenderSummary);
+        return BlenderSummary;
+    });
+
+    public Task BuildPhysicsAsync() => RunAsync("Building PhysicsAsset script from JSON…", async () =>
+    {
+        var output = Path.Combine(WorkspaceRoot, "Research", "Physics");
+        var result = await Task.Run(() => new PhysicsAssetJsonService().Build(PhysicsJsonPath, output));
+        PhysicsSummary = result.Summary + $" Script: {result.ScriptPath}";
+        Log(PhysicsSummary);
+        return PhysicsSummary;
+    });
+
+    public Task ExtractBundledToolsAsync() => RunAsync("Extracting bundled tools…", async () =>
+    {
+        var directory = await Task.Run(() => BundledTools.EnsureExtracted());
+        var blender = ToolAutoLocator.FindBlender();
+        var oodle = ToolAutoLocator.FindOodle();
+        var vgmstream = SoundService.FindVgmstream();
+        ToolsSummary = $"Bundled repak + retoc ready in {directory} (licenses included). Blender: {blender?.ExecutablePath ?? "not found"} · Oodle: {oodle ?? "not found"} · vgmstream: {vgmstream ?? "not found"}.";
+        Log(ToolsSummary);
+        return ToolsSummary;
+    });
 
     private string? MappingsPathOrNull() => string.IsNullOrWhiteSpace(MappingsPath) ? null : MappingsPath.Trim().Trim('"');
 

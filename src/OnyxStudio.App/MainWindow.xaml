@@ -2503,6 +2503,112 @@
                                     AutomationProperties.AutomationId="ModSwapReferenceButton" />
                         </StackPanel>
                     </Border>
+
+                    <Border Style="{StaticResource CardStyle}" Padding="16,14">
+                        <StackPanel Spacing="9">
+                            <TextBlock Text="RESEARCH TOOLS (LOCRES · TABLE · TEXTURE · DIFF · FORTNITE · BLENDER · PHYSICS)" Style="{StaticResource SectionLabelStyle}" Margin="0" TextWrapping="Wrap" />
+                            <TextBlock Text="{Binding ToolsSummary, Mode=OneWay}" Style="{StaticResource MutedCaptionStyle}" TextWrapping="Wrap" />
+                            <Button Content="EXTRACT BUNDLED REPAK + RETOC / LOCATE TOOLS" Click="ModExtractTools_Click" Style="{StaticResource SecondaryButtonStyle}" Padding="10,8" FontSize="9" AutomationProperties.AutomationId="ModExtractToolsButton" />
+
+                            <TextBlock Text="LOCRES FILE (.LOCRES)" Style="{StaticResource FieldLabelStyle}" />
+                            <Grid ColumnSpacing="6">
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                                <TextBox Text="{Binding LocresPath, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource InputTextBoxStyle}" FontSize="10" PlaceholderText="Game.locres" AutomationProperties.AutomationId="ModLocresPathBox" />
+                                <Button Grid.Column="1" Content="…" Click="ModChooseLocres_Click" Style="{StaticResource SecondaryButtonStyle}" Padding="9,6" MinWidth="36" />
+                            </Grid>
+                            <Grid ColumnSpacing="6">
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                                <TextBox Text="{Binding LocresQuery, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource InputTextBoxStyle}" FontSize="10" PlaceholderText="Search key / namespace / text" AutomationProperties.AutomationId="ModLocresQueryBox" />
+                                <Button Grid.Column="1" Content="SEARCH" Click="ModLocresSearch_Click" Style="{StaticResource SecondaryButtonStyle}" Padding="8,8" FontSize="9" AutomationProperties.AutomationId="ModLocresSearchButton" />
+                                <Button Grid.Column="2" Content="SAVE COPY" Click="ModLocresSave_Click" Style="{StaticResource PrimaryButtonStyle}" Padding="8,8" FontSize="9" AutomationProperties.AutomationId="ModLocresSaveButton" />
+                            </Grid>
+                            <ListView ItemsSource="{Binding LocresResults, Mode=OneWay}" SelectedItem="{Binding SelectedLocresEntry, Mode=TwoWay}" SelectionMode="Single" MaxHeight="150" AutomationProperties.AutomationId="ModLocresResultsList">
+                                <ListView.ItemTemplate>
+                                    <DataTemplate x:DataType="models:LocresEntry">
+                                        <StackPanel Spacing="1" Margin="0,2">
+                                            <TextBlock Text="{x:Bind DisplayKey}" FontSize="10" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                                            <TextBlock Text="{x:Bind Value}" FontSize="9" Foreground="{StaticResource TextTertiaryBrush}" TextTrimming="CharacterEllipsis" />
+                                        </StackPanel>
+                                    </DataTemplate>
+                                </ListView.ItemTemplate>
+                            </ListView>
+                            <TextBox Text="{Binding LocresNewValue, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource InputTextBoxStyle}" FontSize="10" PlaceholderText="New display name / description" AutomationProperties.AutomationId="ModLocresValueBox" />
+                            <TextBlock Text="{Binding LocresSummary, Mode=OneWay}" Style="{StaticResource MutedCaptionStyle}" TextWrapping="Wrap" AutomationProperties.AutomationId="ModLocresSummary" />
+
+                            <TextBlock Text="DATATABLE GRID (.UASSET)" Style="{StaticResource FieldLabelStyle}" />
+                            <Grid ColumnSpacing="6">
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                                <TextBox Text="{Binding TablePath, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource InputTextBoxStyle}" FontSize="10" PlaceholderText="DataTable .uasset" AutomationProperties.AutomationId="ModTablePathBox" />
+                                <Button Grid.Column="1" Content="…" Click="ModChooseTable_Click" Style="{StaticResource SecondaryButtonStyle}" Padding="9,6" MinWidth="36" />
+                            </Grid>
+                            <Grid ColumnSpacing="6">
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                                <TextBox Text="{Binding TableRowName, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource InputTextBoxStyle}" FontSize="10" PlaceholderText="Row name" AutomationProperties.AutomationId="ModTableRowBox" />
+                                <TextBox Grid.Column="1" Text="{Binding TableColumnName, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource InputTextBoxStyle}" FontSize="10" PlaceholderText="Column" AutomationProperties.AutomationId="ModTableColumnBox" />
+                                <Button Grid.Column="2" Content="LOAD" Click="ModTableLoad_Click" Style="{StaticResource SecondaryButtonStyle}" Padding="8,8" FontSize="9" AutomationProperties.AutomationId="ModTableLoadButton" />
+                            </Grid>
+                            <Grid ColumnSpacing="6">
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                                <TextBox Text="{Binding TableCellValue, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource InputTextBoxStyle}" FontSize="10" PlaceholderText="New cell value" AutomationProperties.AutomationId="ModTableCellValueBox" />
+                                <Button Grid.Column="1" Content="SAVE CELL COPY" Click="ModTableSave_Click" Style="{StaticResource PrimaryButtonStyle}" Padding="8,8" FontSize="9" AutomationProperties.AutomationId="ModTableSaveButton" />
+                            </Grid>
+                            <TextBlock Text="{Binding TableSummary, Mode=OneWay}" Style="{StaticResource MutedCaptionStyle}" TextWrapping="Wrap" AutomationProperties.AutomationId="ModTableSummary" />
+
+                            <TextBlock Text="TEXTURE EDITOR (PNG / DDS · NORMAL FLIP)" Style="{StaticResource FieldLabelStyle}" />
+                            <Grid ColumnSpacing="6">
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                                <TextBox Text="{Binding TextureInputPath, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource InputTextBoxStyle}" FontSize="10" PlaceholderText="Input PNG / DDS / TGA" AutomationProperties.AutomationId="ModTextureInputBox" />
+                                <Button Grid.Column="1" Content="…" Click="ModChooseTextureInput_Click" Style="{StaticResource SecondaryButtonStyle}" Padding="9,6" MinWidth="36" />
+                            </Grid>
+                            <Grid ColumnSpacing="6">
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                                <TextBox Text="{Binding TextureOutputPath, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource InputTextBoxStyle}" FontSize="10" PlaceholderText="Output .dds / .png (empty = Research folder)" AutomationProperties.AutomationId="ModTextureOutputBox" />
+                                <Button Grid.Column="1" Content="CONVERT" Click="ModTextureConvert_Click" Style="{StaticResource PrimaryButtonStyle}" Padding="8,8" FontSize="9" AutomationProperties.AutomationId="ModTextureConvertButton" />
+                            </Grid>
+                            <CheckBox Content="Normal map flip (DirectX ↔ OpenGL green channel)" IsChecked="{Binding TextureNormalFlip, Mode=TwoWay}" FontSize="11" MinHeight="0" AutomationProperties.AutomationId="ModTextureFlipCheck" />
+                            <TextBlock Text="{Binding TextureSummary, Mode=OneWay}" Style="{StaticResource MutedCaptionStyle}" TextWrapping="Wrap" AutomationProperties.AutomationId="ModTextureSummary" />
+
+                            <TextBlock Text="DIFF TWO ASSETS OR TWO BUILDS" Style="{StaticResource FieldLabelStyle}" />
+                            <Grid ColumnSpacing="6">
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                                <TextBox Text="{Binding DiffLeftPath, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource InputTextBoxStyle}" FontSize="10" PlaceholderText="Left asset / build folder" AutomationProperties.AutomationId="ModDiffLeftBox" />
+                                <TextBox Grid.Column="1" Text="{Binding DiffRightPath, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource InputTextBoxStyle}" FontSize="10" PlaceholderText="Right asset / build folder" AutomationProperties.AutomationId="ModDiffRightBox" />
+                                <Button Grid.Column="2" Content="COMPARE" Click="ModDiffCompare_Click" Style="{StaticResource SecondaryButtonStyle}" Padding="8,8" FontSize="9" AutomationProperties.AutomationId="ModDiffCompareButton" />
+                            </Grid>
+                            <TextBlock Text="{Binding DiffSummary, Mode=OneWay}" Style="{StaticResource MutedCaptionStyle}" TextWrapping="Wrap" AutomationProperties.AutomationId="ModDiffSummary" />
+
+                            <TextBlock Text="FORTNITE / RETRAC MODS FOLDER" Style="{StaticResource FieldLabelStyle}" />
+                            <Grid ColumnSpacing="6">
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="*" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                                <Button Content="DETECT FORTNITE" Click="ModFortniteDetect_Click" Style="{StaticResource SecondaryButtonStyle}" Padding="8,8" FontSize="9" AutomationProperties.AutomationId="ModFortniteDetectButton" />
+                                <Button Grid.Column="1" Content="USE PAKS FOLDER" Click="ModFortniteUsePaks_Click" Style="{StaticResource SecondaryButtonStyle}" Padding="8,8" FontSize="9" AutomationProperties.AutomationId="ModFortnitePaksButton" />
+                                <Button Grid.Column="2" Content="USE RETRAC MODS" Click="ModFortniteUseRetrac_Click" Style="{StaticResource SecondaryButtonStyle}" Padding="8,8" FontSize="9" AutomationProperties.AutomationId="ModFortniteRetracButton" />
+                            </Grid>
+                            <TextBlock Text="{Binding FortniteSummary, Mode=OneWay}" Style="{StaticResource MutedCaptionStyle}" TextWrapping="Wrap" AutomationProperties.AutomationId="ModFortniteSummary" />
+
+                            <TextBlock Text="BLENDER PSK / PSA → FBX (SKINNED)" Style="{StaticResource FieldLabelStyle}" />
+                            <Grid ColumnSpacing="6">
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                                <TextBox Text="{Binding BlenderPskPath, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource InputTextBoxStyle}" FontSize="10" PlaceholderText="Mesh .psk" AutomationProperties.AutomationId="ModBlenderPskBox" />
+                                <Button Grid.Column="1" Content="…" Click="ModChooseBlenderPsk_Click" Style="{StaticResource SecondaryButtonStyle}" Padding="9,6" MinWidth="36" />
+                            </Grid>
+                            <TextBox Text="{Binding BlenderPsaPath, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource InputTextBoxStyle}" FontSize="10" PlaceholderText="Optional animation .psa" AutomationProperties.AutomationId="ModBlenderPsaBox" />
+                            <Grid ColumnSpacing="6">
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                                <TextBox Text="{Binding BlenderOutputPath, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource InputTextBoxStyle}" FontSize="10" PlaceholderText="Output .fbx (empty = Research folder)" AutomationProperties.AutomationId="ModBlenderOutputBox" />
+                                <Button Grid.Column="1" Content="CONVERT PSK/PSA" Click="ModBlenderConvert_Click" Style="{StaticResource PrimaryButtonStyle}" Padding="8,8" FontSize="9" AutomationProperties.AutomationId="ModBlenderConvertButton" />
+                            </Grid>
+                            <TextBlock Text="{Binding BlenderSummary, Mode=OneWay}" Style="{StaticResource MutedCaptionStyle}" TextWrapping="Wrap" AutomationProperties.AutomationId="ModBlenderSummary" />
+
+                            <TextBlock Text="PHYSICS ASSET FROM JSON (JSONASASSET IDEA)" Style="{StaticResource FieldLabelStyle}" />
+                            <Grid ColumnSpacing="6">
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                                <TextBox Text="{Binding PhysicsJsonPath, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource InputTextBoxStyle}" FontSize="10" PlaceholderText="Physics JSON (name, packagePath, bodies, constraints)" AutomationProperties.AutomationId="ModPhysicsJsonBox" />
+                                <Button Grid.Column="1" Content="BUILD SCRIPT" Click="ModPhysicsBuild_Click" Style="{StaticResource PrimaryButtonStyle}" Padding="8,8" FontSize="9" AutomationProperties.AutomationId="ModPhysicsBuildButton" />
+                            </Grid>
+                            <TextBlock Text="{Binding PhysicsSummary, Mode=OneWay}" Style="{StaticResource MutedCaptionStyle}" TextWrapping="Wrap" AutomationProperties.AutomationId="ModPhysicsSummary" />
+                        </StackPanel>
+                    </Border>
                 </StackPanel>
             </ScrollViewer>
 
@@ -2711,7 +2817,7 @@
                     <Border Style="{StaticResource CardStyle}" Padding="16,14" Visibility="{Binding NoRawAssetVisibility, Mode=OneWay}">
                         <StackPanel Spacing="8">
                             <TextBlock Text="No raw asset selected" Style="{StaticResource EmptyTitleStyle}" FontSize="15" />
-                            <TextBlock Text="Use LOAD FOLDER or ADD FILES on the left. Supported raw sources: PNG/TGA/JPG/BMP textures, WAV/OGG/MP3/FLAC sounds, FBX/OBJ/PSK/GLB/glTF meshes. Each file gets a .onyxraw.json sidecar for Unreal import settings." Style="{StaticResource EmptyBodyStyle}" FontSize="11" />
+                            <TextBlock Text="Use LOAD FOLDER or ADD FILES on the left. Supported raw sources: PNG/TGA/JPG/BMP/DDS textures, WAV/OGG/MP3/FLAC sounds, FBX/OBJ/PSK/GLB/glTF meshes. Each file gets a .onyxraw.json sidecar for Unreal import settings." Style="{StaticResource EmptyBodyStyle}" FontSize="11" />
                         </StackPanel>
                     </Border>
 
@@ -2791,7 +2897,7 @@
                                     <CheckBox Content="sRGB" IsChecked="{Binding Srgb, Mode=TwoWay}" Style="{StaticResource CheckBoxStyle}" />
                                     <CheckBox Content="Never stream" IsChecked="{Binding NeverStream, Mode=TwoWay}" Style="{StaticResource CheckBoxStyle}" />
                                 </StackPanel>
-                                <TextBlock Text="Saving resizes/rewrites the image (PNG/TGA/JPG); a format change renames the file and keeps the original as .onyxraw.bak. Unreal import settings are stored in the .onyxraw.json sidecar used by the cooking import script." Style="{StaticResource MutedCaptionStyle}" TextWrapping="Wrap" />
+                                <TextBlock Text="Saving resizes/rewrites the image (PNG/TGA/JPG/DDS); a format change renames the file and keeps the original as .onyxraw.bak. Unreal import settings are stored in the .onyxraw.json sidecar used by the cooking import script." Style="{StaticResource MutedCaptionStyle}" TextWrapping="Wrap" />
                             </StackPanel>
                         </Border>
 

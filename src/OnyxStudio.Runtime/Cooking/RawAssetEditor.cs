@@ -19,7 +19,7 @@ public sealed class RawAssetEditor
 
     private static readonly HashSet<string> TextureExtensions = new(StringComparer.OrdinalIgnoreCase)
     {
-        ".png", ".tga", ".jpg", ".jpeg", ".bmp",
+        ".png", ".tga", ".jpg", ".jpeg", ".bmp", ".dds",
     };
 
     private static readonly HashSet<string> SoundExtensions = new(StringComparer.OrdinalIgnoreCase)
@@ -216,12 +216,19 @@ public sealed class RawAssetEditor
             {
                 "TGA" => MagickFormat.Tga,
                 "JPG" or "JPEG" => MagickFormat.Jpeg,
+                "DDS" => MagickFormat.Dds,
                 _ => image.HasAlpha ? MagickFormat.Png32 : MagickFormat.Png24,
             };
+            if (format == "DDS")
+            {
+                image.Settings.SetDefine(MagickFormat.Dds, "compression", "dxt5");
+            }
+
             var extension = format switch
             {
                 "TGA" => ".tga",
                 "JPG" or "JPEG" => ".jpg",
+                "DDS" => ".dds",
                 _ => ".png",
             };
             var desiredPath = Path.ChangeExtension(document.FilePath, extension);
@@ -401,6 +408,7 @@ public sealed class RawAssetEditor
                 "PNG" => "PNG",
                 "TGA" => "TGA",
                 "JPG" or "JPEG" => "JPG",
+                "DDS" => "DDS",
                 var other => other,
             };
         }
@@ -409,6 +417,7 @@ public sealed class RawAssetEditor
         {
             "TGA" => "TGA",
             "JPG" or "JPEG" => "JPG",
+            "DDS" => "DDS",
             _ => "PNG",
         };
     }

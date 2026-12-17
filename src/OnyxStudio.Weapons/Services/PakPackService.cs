@@ -139,6 +139,12 @@ public static class PakPackService
             }
         }
 
+        var bundled = BundledTools.FindBundledRepak();
+        if (bundled is not null)
+        {
+            return new ExternalTool("repak", bundled);
+        }
+
         return ExternalToolLocator.Find("repak",
             Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "repak_cli", "bin"),
             Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Microsoft", "WinGet", "Links"),

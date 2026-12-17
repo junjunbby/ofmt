@@ -151,14 +151,21 @@ public sealed class RawAssetCookPipeline
                 throw new DirectoryNotFoundException($"Raw assets folder not found: {rawFolder}");
             }
 
+            var pskFiles = Directory.EnumerateFiles(rawFolder, "*.psk", SearchOption.AllDirectories)
+                .OrderBy(path => path, StringComparer.OrdinalIgnoreCase)
+                .ToList();
             var psaFiles = Directory.EnumerateFiles(rawFolder, "*.psa", SearchOption.AllDirectories)
                 .OrderBy(path => path, StringComparer.OrdinalIgnoreCase)
                 .ToList();
-            if (psaFiles.Count > 0)
+            var orphanPsaFiles = psaFiles
+                .Where(psa => !pskFiles.Any(psk => Path.GetFileNameWithoutExtension(psk).Equals(Path.GetFileNameWithoutExtension(psa), StringComparison.OrdinalIgnoreCase)))
+                .ToList();
+            if (orphanPsaFiles.Count > 0)
             {
                 throw new InvalidOperationException(
-                    $"PSA animation files are not supported by the Onyx cooking pipeline yet: {string.Join(", ", psaFiles.Select(Path.GetFileName))}. " +
-                    "Onyx currently creates textures, sounds and meshes (FBX/OBJ/PSK); AnimSequence/AnimMontage creation is not implemented. Remove the PSA files or convert animations with UFMT.");
+                    $"PSA animation files are not supported by the Onyx cooking pipeline yet: {string.Join(", ", orphanPsaFiles.Select(Path.GetFileName))}. " +
+                    "PSA files need a matching PSK mesh with the same name so Blender can export them together as FBX. " +
+                    "Onyx creates textures, sounds and meshes (FBX/OBJ/PSK); AnimSequence/AnimMontage creation is not implemented. Remove the orphan PSA files or convert animations with UFMT.");
             }
 
             var assetFiles = Directory.EnumerateFiles(rawFolder, "*", SearchOption.AllDirectories)
@@ -226,12 +233,19 @@ public sealed class RawAssetCookPipeline
                     File.Copy(sidecar, RawAssetEditor.SidecarPathFor(target), overwrite: true);
                 }
 
-                importItems.Add(new RawImportItem(document.AssetName, document.Kind, document.ContentPath, target, document.Properties));
                 if (document.Kind == RawAssetKind.Mesh &&
                     Path.GetExtension(document.FilePath).Equals(".psk", StringComparison.OrdinalIgnoreCase))
                 {
-                    warnings.Add($"{targetName}: PSK conversion needs the Blender PSK add-on (same add-on UFMT uses). If Blender reports a missing operator, install it in Blender.");
+                    var psaSource = Path.ChangeExtension(document.FilePath, ".psa");
+                    if (File.Exists(psaSource))
+                    {
+                        File.Copy(psaSource, Path.ChangeExtension(target, ".psa"), overwrite: true);
+                    }
+
+                    warnings.Add($"{targetName}: PSK/PSA conversion needs the Blender PSK/PSA add-on (same add-on UFMT uses). If Blender reports a missing operator, install it in Blender.");
                 }
+
+                importItems.Add(new RawImportItem(document.AssetName, document.Kind, document.ContentPath, target, document.Properties));
             }
 
             File.WriteAllText(
@@ -266,9 +280,16 @@ public sealed class RawAssetCookPipeline
                     }
 
                     var fbxPath = Path.Combine(convertedDirectory, item.AssetName + ".fbx");
+                    var psaPath = Path.ChangeExtension(item.SourceFile, ".psa");
+                    var blenderArguments = new List<string> { "--background", "--python", blenderScript, "--", item.SourceFile, fbxPath };
+                    if (File.Exists(psaPath))
+                    {
+                        blenderArguments.Add(psaPath);
+                    }
+
                     var result = await _processRunner.RunAsync(
                         blenderPath!,
-                        ["--background", "--python", blenderScript, "--", item.SourceFile, fbxPath],
+                        blenderArguments,
                         preparedDirectory,
                         TimeSpan.FromMinutes(15),
                         new InlineProgress<string>(line => progress?.Report(new RawCookProgress(
@@ -493,35 +514,7 @@ public sealed class RawAssetCookPipeline
         }
     }
 
-    public const string BlenderConversionScript = """
-import os
-import sys
-import bpy
-
-argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
-if len(argv) < 2:
-    raise RuntimeError("Expected: -- <source.psk> <output.fbx>")
-
-source, output = argv[0], argv[1]
-os.makedirs(os.path.dirname(os.path.abspath(output)), exist_ok=True)
-bpy.ops.wm.read_factory_settings(use_empty=True)
-extension = os.path.splitext(source)[1].lower()
-if extension == ".psk":
-    if not hasattr(bpy.ops, "psk") or not hasattr(bpy.ops.psk, "import_file"):
-        raise RuntimeError("Blender PSK add-on is not installed (bpy.ops.psk.import_file is missing).")
-    bpy.ops.psk.import_file(filepath=source)
-elelse:
-    raise RuntimeError("Unsupported mesh source for Blender conversion: " + source)
-
-for obj in list(bpy.context.scene.objects):
-    obj.select_set(True)
-
-if hasattr(bpy.ops, "better_export") and hasattr(bpy.ops.better_export, "fbx"):
-    bpy.ops.better_export.fbx(filepath=output, my_scale=0.01, use_optimize_for_game_engine=False, use_edge_crease=False)
-else:
-    bpy.ops.export_scene.fbx(filepath=output, global_scale=0.01, object_types={'ARMATURE', 'MESH'})
-print("ONYX_BLENDER_OK " + output)
-""";
+    public const string BlenderConversionScript = BlenderCliService.BlenderScript;
 
     private static string RequireProject(string? configuredPath)
     {

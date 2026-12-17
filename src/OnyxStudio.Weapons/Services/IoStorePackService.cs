@@ -33,6 +33,12 @@ public static class IoStorePackService
             }
         }
 
+        var bundled = BundledTools.FindBundledRetoc();
+        if (bundled is not null)
+        {
+            return new ExternalTool("retoc", bundled);
+        }
+
         return ExternalToolLocator.Find("retoc",
             Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".cargo", "bin"),
             Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Microsoft", "WinGet", "Links"));

@@ -741,7 +741,7 @@ public sealed partial class MainWindow : Window
         try
         {
             var picker = new FileOpenPicker();
-            foreach (var extension in new[] { ".png", ".tga", ".jpg", ".jpeg", ".bmp", ".wav", ".ogg", ".mp3", ".flac", ".fbx", ".obj", ".psk", ".glb", ".gltf" })
+            foreach (var extension in new[] { ".png", ".tga", ".jpg", ".jpeg", ".bmp", ".dds", ".wav", ".ogg", ".mp3", ".flac", ".fbx", ".obj", ".psk", ".glb", ".gltf" })
             {
                 picker.FileTypeFilter.Add(extension);
             }
@@ -774,7 +774,7 @@ public sealed partial class MainWindow : Window
     {
         string[] extensions = RawCookingViewModel.SelectedRawAsset?.Kind switch
         {
-            RawAssetKind.Texture => [".png", ".tga", ".jpg", ".jpeg", ".bmp"],
+            RawAssetKind.Texture => [".png", ".tga", ".jpg", ".jpeg", ".bmp", ".dds"],
             RawAssetKind.Sound => [".wav", ".ogg", ".mp3", ".flac"],
             RawAssetKind.Mesh => [".fbx", ".obj", ".psk", ".glb", ".gltf"],
             _ => [],
@@ -1072,6 +1072,87 @@ public sealed partial class MainWindow : Window
         _currentItemWorkspace = UiSettings.WorkspaceModTools;
         RecordWorkspace(UiSettings.WorkspaceModTools);
         await Task.CompletedTask;
+    }
+
+    private async void ModExtractTools_Click(object sender, RoutedEventArgs e) => await ModToolsViewModel.ExtractBundledToolsAsync();
+
+    private async void ModChooseLocres_Click(object sender, RoutedEventArgs e)
+    {
+        var path = await PickResearchFileAsync(".locres");
+        if (path is not null)
+        {
+            ModToolsViewModel.LocresPath = path;
+        }
+    }
+
+    private async void ModLocresSearch_Click(object sender, RoutedEventArgs e) => await ModToolsViewModel.SearchLocresAsync();
+
+    private async void ModLocresSave_Click(object sender, RoutedEventArgs e) => await ModToolsViewModel.SaveLocresEditAsync();
+
+    private async void ModChooseTable_Click(object sender, RoutedEventArgs e)
+    {
+        var path = await PickWorkbenchUAssetFileAsync();
+        if (path is not null)
+        {
+            ModToolsViewModel.TablePath = path;
+        }
+    }
+
+    private async void ModTableLoad_Click(object sender, RoutedEventArgs e) => await ModToolsViewModel.LoadTableAsync();
+
+    private async void ModTableSave_Click(object sender, RoutedEventArgs e) => await ModToolsViewModel.SaveTableCellAsync();
+
+    private async void ModChooseTextureInput_Click(object sender, RoutedEventArgs e)
+    {
+        var path = await PickResearchFileAsync(".png", ".dds", ".tga", ".jpg", ".jpeg", ".bmp");
+        if (path is not null)
+        {
+            ModToolsViewModel.TextureInputPath = path;
+        }
+    }
+
+    private async void ModTextureConvert_Click(object sender, RoutedEventArgs e) => await ModToolsViewModel.ConvertTextureAsync();
+
+    private async void ModDiffCompare_Click(object sender, RoutedEventArgs e) => await ModToolsViewModel.CompareResearchAsync();
+
+    private async void ModFortniteDetect_Click(object sender, RoutedEventArgs e) => await ModToolsViewModel.DetectFortniteAsync();
+
+    private async void ModFortniteUsePaks_Click(object sender, RoutedEventArgs e) => await ModToolsViewModel.UseFortniteFolderAsync(useRetracMods: false);
+
+    private async void ModFortniteUseRetrac_Click(object sender, RoutedEventArgs e) => await ModToolsViewModel.UseFortniteFolderAsync(useRetracMods: true);
+
+    private async void ModChooseBlenderPsk_Click(object sender, RoutedEventArgs e)
+    {
+        var path = await PickResearchFileAsync(".psk");
+        if (path is not null)
+        {
+            ModToolsViewModel.BlenderPskPath = path;
+        }
+    }
+
+    private async void ModBlenderConvert_Click(object sender, RoutedEventArgs e) => await ModToolsViewModel.ConvertBlenderAsync();
+
+    private async void ModPhysicsBuild_Click(object sender, RoutedEventArgs e) => await ModToolsViewModel.BuildPhysicsAsync();
+
+    private async Task<string?> PickResearchFileAsync(params string[] extensions)
+    {
+        try
+        {
+            var picker = new FileOpenPicker();
+            foreach (var extension in extensions)
+            {
+                picker.FileTypeFilter.Add(extension);
+            }
+
+            InitializeWithWindow.Initialize(picker, WindowNative.GetWindowHandle(this));
+            var file = await picker.PickSingleFileAsync();
+            return file?.Path;
+        }
+        catch (Exception exception)
+        {
+            ModToolsViewModel.ToolsSummary = "File picker failed: " + exception.Message;
+            return null;
+        }
     }
 
     private async void ModChooseWeapon_Click(object sender, RoutedEventArgs e)

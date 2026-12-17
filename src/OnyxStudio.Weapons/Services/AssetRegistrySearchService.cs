@@ -83,13 +83,28 @@ public static class AssetRegistrySearchService
         }
 
         var strings = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        if (IsTextIndex(file, bytes))
+        if (Path.GetExtension(file).Equals(".fbkp", StringComparison.OrdinalIgnoreCase))
         {
-            var text = Encoding.UTF8.GetString(bytes);
-            foreach (var rawLine in text.Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries))
+            if (TryParseFbkp(bytes, out var fbkpPaths))
             {
-                AddPath(strings, rawLine.Split('|')[0]);
+                foreach (var path in fbkpPaths)
+                {
+                    AddPath(strings, path);
+                }
             }
+            else if (IsTextIndex(file, bytes))
+            {
+                AddTextPaths(strings, Encoding.UTF8.GetString(bytes));
+            }
+            else
+            {
+                throw new InvalidDataException(
+                    $"'{Path.GetFileName(file)}' is not a readable FModel .fbkp backup (expected LZ4-compressed or plain FBKP data, JSON or a text path list).");
+            }
+        }
+        else if (IsTextIndex(file, bytes))
+        {
+            AddTextPaths(strings, Encoding.UTF8.GetString(bytes));
         }
         else
         {
@@ -239,9 +254,145 @@ public static class AssetRegistrySearchService
         return name;
     }
 
+    /// <summary>Reads FModel .fbkp path backups (LZ4 frame or plain FBKP body, JSON or text).</summary>
+    public static IReadOnlyList<string> LoadFbkpPaths(string path)
+    {
+        if (string.IsNullOrWhiteSpace(path))
+        {
+            throw new ArgumentException("Choose a .fbkp file.", nameof(path));
+        }
+
+        var full = Path.GetFullPath(path.Trim().Trim('"'));
+        if (!File.Exists(full))
+        {
+            throw new FileNotFoundException($"FModel backup file not found: {full}", full);
+        }
+
+        var bytes = File.ReadAllBytes(full);
+        var strings = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        if (TryParseFbkp(bytes, out var paths))
+        {
+            foreach (var item in paths)
+            {
+                AddPath(strings, item);
+            }
+        }
+        else if (IsTextIndex(full, bytes))
+        {
+            AddTextPaths(strings, Encoding.UTF8.GetString(bytes));
+        }
+        else
+        {
+            throw new InvalidDataException($"'{Path.GetFileName(full)}' is not a readable .fbkp backup.");
+        }
+
+        return strings.OrderBy(item => item, StringComparer.OrdinalIgnoreCase).ToList();
+    }
+
+    private static void AddTextPaths(HashSet<string> strings, string text)
+    {
+        foreach (var rawLine in text.Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries))
+        {
+            AddPath(strings, rawLine.Split('|')[0]);
+        }
+
+        foreach (System.Text.RegularExpressions.Match match in System.Text.RegularExpressions.Regex.Matches(
+                     text, "(?:/Game/|/?FortniteGame/Content/)[^\\s\"',|;\\\\]+(?:\\\\[^\\s\"',|;]+)*"))
+        {
+            AddPath(strings, match.Value);
+        }
+    }
+
+    private static bool TryParseFbkp(byte[] bytes, out List<string> paths)
+    {
+        paths = [];
+        byte[] body;
+        if (bytes.Length >= 4 && bytes[0] == 0x04 && bytes[1] == 0x22 && bytes[2] == 0x4D && bytes[3] == 0x18)
+        {
+            if (!Lz4Frame.TryDecompress(bytes, out body))
+            {
+                return false;
+            }
+        }
+        else
+        {
+            body = bytes;
+        }
+
+        if (body.Length < 9 || BitConverter.ToUInt32(body, 0) != 0x504B4246)
+        {
+            return false;
+        }
+
+        var version = body[4];
+        if (version > 2)
+        {
+            return false;
+        }
+
+        var count = BitConverter.ToInt32(body, 5);
+        if (count < 0 || count > 5_000_000)
+        {
+            return false;
+        }
+
+        var offset = 9;
+        for (var i = 0; i < count; i++)
+        {
+            if (offset + 9 > body.Length)
+            {
+                return false;
+            }
+
+            offset += 8; // size (int64)
+            offset += 1; // encrypted flag (bool)
+            if (!TryRead7BitInt(body, ref offset, out var length) || length < 0 || offset + length > body.Length)
+            {
+                return false;
+            }
+
+            paths.Add(Encoding.UTF8.GetString(body, offset, length));
+            offset += length;
+        }
+
+        return true;
+    }
+
+    private static bool TryRead7BitInt(byte[] bytes, ref int offset, out int value)
+    {
+        value = 0;
+        var shift = 0;
+        while (offset < bytes.Length && shift < 35)
+        {
+            var current = bytes[offset++];
+            value |= (current & 0x7F) << shift;
+            if ((current & 0x80) == 0)
+            {
+                return true;
+            }
+
+            shift += 7;
+        }
+
+        return false;
+    }
+
     private static void AddPath(HashSet<string> strings, string candidate)
     {
-        var text = candidate.Trim().Trim('\0', '"', '\'', ' ');
+        var text = candidate.Trim().Trim('\0', '"', '\'', ' ').Replace('\\', '/');
+        if (text.StartsWith("FortniteGame/Content/", StringComparison.OrdinalIgnoreCase))
+        {
+            text = "/Game/" + text["FortniteGame/Content/".Length..];
+        }
+        else if (text.StartsWith("/FortniteGame/Content/", StringComparison.OrdinalIgnoreCase))
+        {
+            text = "/Game/" + text["/FortniteGame/Content/".Length..];
+        }
+        else if (text.StartsWith("Game/Content/", StringComparison.OrdinalIgnoreCase))
+        {
+            text = "/Game/" + text["Game/Content/".Length..];
+        }
+
         if (text.Length < 5 || !text.StartsWith("/Game/", StringComparison.OrdinalIgnoreCase))
         {
             return;
@@ -351,5 +502,183 @@ public static class ReferencePicker
         var cleanQuery = (query ?? string.Empty).Trim();
         var summary = $"{entries.Count} {cleanCategory} reference(s) for '{cleanQuery}'.";
         return new ReferencePickerResult(cleanCategory, cleanQuery, entries, summary);
+    }
+}
+
+/// <summary>Minimal LZ4 frame decoder used for FModel .fbkp backups (no external dependency).</summary>
+internal static class Lz4Frame
+{
+    public static bool TryDecompress(byte[] input, out byte[] output)
+    {
+        output = [];
+        try
+        {
+            if (input.Length < 7 || input[0] != 0x04 || input[1] != 0x22 || input[2] != 0x4D || input[3] != 0x18)
+            {
+                return false;
+            }
+
+            var offset = 4;
+            var flags = input[offset++];
+            var blockDescriptor = input[offset++];
+            if ((flags & 0x02) != 0 || (flags & 0x01) != 0)
+            {
+                // Independent blocks are required; dictionary IDs are skipped below.
+            }
+
+            if ((flags & 0x08) != 0)
+            {
+                offset += 8;
+            }
+
+            if ((flags & 0x01) != 0)
+            {
+                offset += 4;
+            }
+
+            offset += 1; // header checksum
+            if (offset > input.Length)
+            {
+                return false;
+            }
+
+            var maxBlock = (blockDescriptor >> 4) switch
+            {
+                4 => 64 * 1024,
+                5 => 256 * 1024,
+                6 => 1024 * 1024,
+                7 => 4 * 1024 * 1024,
+                _ => 4 * 1024 * 1024,
+            };
+            using var result = new MemoryStream();
+            while (true)
+            {
+                if (offset + 4 > input.Length)
+                {
+                    return false;
+                }
+
+                var blockSize = BitConverter.ToUInt32(input, offset);
+                offset += 4;
+                if (blockSize == 0)
+                {
+                    break;
+                }
+
+                var uncompressed = (blockSize & 0x80000000u) != 0;
+                var size = (int)(blockSize & 0x7FFFFFFFu);
+                if (size < 0 || offset + size > input.Length)
+                {
+                    return false;
+                }
+
+                if (uncompressed)
+                {
+                    result.Write(input, offset, size);
+                }
+                else if (!TryDecompressBlock(input, offset, size, maxBlock, result))
+                {
+                    return false;
+                }
+
+                offset += size;
+            }
+
+            if ((flags & 0x04) != 0)
+            {
+                offset += 4; // content checksum
+            }
+
+            output = result.ToArray();
+            return true;
+        }
+        catch (Exception exception) when (exception is IndexOutOfRangeException or ArgumentException or IOException)
+        {
+            output = [];
+            return false;
+        }
+    }
+
+    private static bool TryDecompressBlock(byte[] input, int start, int length, int maxBlock, MemoryStream result)
+    {
+        var end = start + length;
+        var position = start;
+        var blockStart = result.Position;
+        while (position < end)
+        {
+            var token = input[position++];
+            var literalLength = token >> 4;
+            if (literalLength == 15)
+            {
+                int extra;
+                do
+                {
+                    if (position >= end)
+                    {
+                        return false;
+                    }
+
+                    extra = input[position++];
+                    literalLength += extra;
+                }
+                while (extra == 255);
+            }
+
+            if (position + literalLength > end)
+            {
+                return false;
+            }
+
+            result.Write(input, position, literalLength);
+            position += literalLength;
+            if (position >= end)
+            {
+                break;
+            }
+
+            if (position + 2 > end)
+            {
+                return false;
+            }
+
+            var matchOffset = input[position] | (input[position + 1] << 8);
+            position += 2;
+            if (matchOffset == 0 || matchOffset > result.Position - blockStart)
+            {
+                return false;
+            }
+
+            var matchLength = token & 0x0F;
+            if (matchLength == 15)
+            {
+                int extra;
+                do
+                {
+                    if (position >= end)
+                    {
+                        return false;
+                    }
+
+                    extra = input[position++];
+                    matchLength += extra;
+                }
+                while (extra == 255);
+            }
+
+            matchLength += 4;
+            if (result.Position - blockStart + matchLength > maxBlock)
+            {
+                return false;
+            }
+
+            for (var i = 0; i < matchLength; i++)
+            {
+                var sourceIndex = result.Position - matchOffset;
+                var buffer = result.GetBuffer();
+                result.WriteByte(buffer[(int)sourceIndex]);
+            }
+        }
+
+        return result.Position - blockStart <= maxBlock;
     }
 }
