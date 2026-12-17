@@ -1,0 +1,71 @@
+name: CI (Windows)
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-test:
+    name: Build and test (windows-latest)
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up .NET 10 SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Restore
+        run: dotnet restore OFMT.slnx
+
+      - name: Build solution (WinUI app, CLI, libraries, tests)
+        run: dotnet build OFMT.slnx -c Release --no-restore --nologo -p:EnableWindowsTargeting=true
+
+      - name: Run tests
+        run: dotnet test tests/Ofmt.Tests/Ofmt.Tests.csproj -c Release --no-restore --nologo --logger "trx;LogFileName=test-results.trx" --results-directory TestResults
+
+      - name: Verify ofmt.exe and collect app output
+        id: locate
+        shell: pwsh
+        run: |
+          $exe = Get-ChildItem -Path "src/Ofmt.App/bin" -Recurse -Filter "ofmt.exe" -File |
+            Sort-Object LastWriteTimeUtc -Descending |
+            Select-Object -First 1
+          if (-not $exe) {
+            throw "ofmt.exe was not produced by the build."
+          }
+          Write-Host "OFMT app executable: $($exe.FullName)"
+          $outputDir = $exe.Directory.FullName
+          $staging = Join-Path $env:RUNNER_TEMP "ofmt-win-x64"
+          New-Item -ItemType Directory -Path $staging -Force | Out-Null
+          Copy-Item -Path (Join-Path $outputDir "*") -Destination $staging -Recurse -Force
+          "dir=$staging" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+
+      - name: Upload ofmt.exe app artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ofmt-win-x64
+          path: ${{ steps.locate.outputs.dir }}
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Upload test results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-results
+          path: TestResults/**
+          if-no-files-found: ignore
+          retention-days: 14

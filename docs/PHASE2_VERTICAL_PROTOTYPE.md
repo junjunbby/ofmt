@@ -1,5 +1,7 @@
 # OFMT – Phase 2: Vertical Prototype
 
+> **Hinweis (Repo-Hygiene):** `artifacts/` ist ein lokaler Arbeits- und Nachweisordner und wird nicht im Git-Repository geführt (siehe `.gitignore`). Die genannten Dateien entstehen bei den beschriebenen Läufen lokal neu; die zwei für Tests benötigten FBX-Fixtures liegen unter `assets/test/fbx/`.
+
 **Version:** 1.0.0  
 **Datum:** 12.12.2026  
 **Status:** Prototyp läuft; UE-4.23-Import ist blockiert und nicht simuliert. Phase 2.1 stabilisiert Einheiten, FBX-Vorschau, UI-Tests und Abbruch; siehe `docs/PHASE2_1_STABILIZATION.md`.  

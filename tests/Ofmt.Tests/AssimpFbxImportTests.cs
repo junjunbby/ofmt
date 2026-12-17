@@ -47,9 +47,7 @@ public sealed class AssimpFbxImportTests
 
     private static string? FindFbx(string model)
     {
-        var directory = Path.Combine(TestPaths.Root, "artifacts", "phase2", "runs", model, "mesh");
-        return Directory.Exists(directory)
-            ? Directory.EnumerateFiles(directory, "*.fbx").FirstOrDefault()
-            : null;
+        var fixture = TestPaths.Asset("fbx", model + ".fbx");
+        return File.Exists(fixture) ? fixture : null;
     }
 }

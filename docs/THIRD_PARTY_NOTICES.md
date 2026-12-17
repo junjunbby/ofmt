@@ -28,7 +28,7 @@ OFMT uses the following third-party components. The license texts are stored und
 | oo2core_9_win64.dll (Oodle) | external, not bundled | RAD Game Tools / Epic | Auto-detected in game/UE installs or via setup hint (OodleUE); never redistributed |
 | FModel `.fbkp` format research | format reference only | GPL-3.0 (FModel) | Only the documented backup format is parsed; no FModel code copied |
 | CUE4Parse / UnrealLocres / JsonAsAsset / UAssetEditor | ideas/reference only, not bundled | MIT / respective licenses | Locres format and JSON-driven physics workflow inspired by open research notes; no source files copied |
-| Ultimate Fortnite Modding Tool (UFMT) | legacy upstream source under `UFMT/` (not part of the OFMT build) | MIT | Reference for the Unreal cook command-line invocation; legacy source tree kept for reference only, not linked into OFMT |
+| Ultimate Fortnite Modding Tool (UFMT) | external reference, not included in this repository | MIT | Reference for the Unreal cook command-line invocation only; no UFMT source files or assets are copied or redistributed |
 
 ## Magick.NET
 
@@ -147,7 +147,7 @@ OFMT's Unreal cooking follows the cook command-line invocation used by the Ultim
 UFMT: https://github.com/zyron999/Ultimate-Fortnite-Modding-Tool  
 License: MIT License, Copyright (c) 2026 notzyron. The MIT license text is in the repository root `LICENSE`.
 
-The legacy UFMT source tree is kept unchanged under `UFMT/` (with its separate `UFMT.sln`) as an upstream reference. It is not referenced by `OFMT.slnx`, is not compiled into any `Ofmt.*` assembly and is not part of the OFMT application binaries or test suite. `src/Ofmt.Weapons/Services/UnrealCookService.cs` is an independent implementation written for OFMT; UFMT was consulted as a reference for the command-line arguments and workflow. Any third-party dependencies of the legacy `UFMT/` tree are outside the OFMT build and are not shipped by OFMT.
+The legacy UFMT source tree is **not included** in this repository. `OFMT.slnx` never referenced it, and no UFMT source files, templates, binaries or upstream assets are part of the OFMT build, repository or releases. `src/Ofmt.Weapons/Services/UnrealCookService.cs` is an independent implementation written for OFMT; UFMT was consulted only as a reference for the documented command-line arguments and workflow.
 
 ## Test-only packages
 

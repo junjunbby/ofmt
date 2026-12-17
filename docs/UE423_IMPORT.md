@@ -1,5 +1,7 @@
 # UE 4.23 – Importnachweis und Blocker
 
+> **Hinweis (Repo-Hygiene):** `artifacts/` ist ein lokaler Arbeits- und Nachweisordner und wird nicht im Git-Repository geführt (siehe `.gitignore`). Die genannten Dateien entstehen bei den beschriebenen Läufen lokal neu; die zwei für Tests benötigten FBX-Fixtures liegen unter `assets/test/fbx/`.
+
 **Stand:** 12.12.2026, erneut geprüft in Phase 2.1  
 **Status:** blockiert; kein Engine-Import ausgeführt.  
 **Gültig für:** OFMT Phase 2/2.1, Testprojekt `OfmtUE423Test`.

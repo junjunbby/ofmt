@@ -11,6 +11,8 @@ The generator writes these models:
 - `alpha_panel`: one quad, one material, transparent texture.
 - `complex_sphere`: dense UV sphere, three materials and three textures.
 
+`fbx/` contains the prebuilt FBX fixtures for the import and unit tests (exported from the synthetic `cube_textured` and `alpha_panel` models).
+
 `texture_formats` contains the same original checker image as PNG,
 TGA and JPG for texture service tests. `broken.obj` is an intentional
 invalid file for the error path.

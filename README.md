@@ -1,5 +1,7 @@
 # OFMT – Onyx Fortnite Modding Tool
 
+[![CI (Windows)](https://github.com/junjunbby/ofmt/actions/workflows/ci.yml/badge.svg)](https://github.com/junjunbby/ofmt/actions/workflows/ci.yml)
+
 OFMT is a local Windows modding workbench for **Fortnite 14.60** assets and Unreal Engine 4.26 cooking. It combines a WinUI 3 desktop app (`ofmt.exe`) with a command-line tool (`ofmt.exe` / `ofmt.dll`) for inspecting, editing, cooking, packaging and testing local asset copies.
 
 > **Preview:** [`docs/screenshots/00-asset-library.png`](docs/screenshots/00-asset-library.png) is a rendered preview of the OFMT UI (not a real app screenshot). All preview PNGs carry OFMT branding and the label „GERENDERTE VORSCHAU · NICHT DIE ECHTE APP“; the static renderer lives in [`tools/screenshot-renderer/`](tools/screenshot-renderer/README.md). See [`docs/screenshots/README.md`](docs/screenshots/README.md) for all views and how they were generated.
@@ -54,6 +56,12 @@ dotnet test tests/Ofmt.Tests/Ofmt.Tests.csproj -c Release
 
 On non-Windows hosts add `-p:EnableWindowsTargeting=true`. The test suite includes engine-independent checks for the UAsset workbench, raw cooking/retoc pipeline, item/weapon building, CLI self-tests and branding/settings migration. A few baseline tests depend on Windows-only tools (`cmd.exe`, Assimp FBX/glTF native binaries, PipelineAnalysis) and are expected to fail on Linux.
 
+## CI, Builds and Releases
+
+- `.github/workflows/ci.yml` runs on `windows-latest` for pushes to `main`, pull requests and manual dispatch: restore, build the complete solution (WinUI app, CLI, libraries, tests), run the xUnit suite, verify `ofmt.exe` and upload the app output as the `ofmt-win-x64` artifact together with the test results. No custom secrets are needed.
+- `.github/workflows/release.yml` runs for version tags (`v*`) or manual dispatch with a tag: it publishes the self-contained WinUI app and CLI for `win-x64`, checks that both contain `ofmt.exe`, creates `OFMT-win-x64.zip`, `ofmt-cli-win-x64.zip` and `SHA256SUMS.txt`, and attaches them to the GitHub release.
+- Local Windows equivalent: `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\build-release.ps1` writes the same archives and checksums to `release/`.
+
 ## Settings, Data Folder and Migration
 
 - Settings: `%LOCALAPPDATA%\OFMT\settings.json`
@@ -95,17 +103,18 @@ Existing raw-asset sidecars named `<file>.onyxraw.json` are still read and are r
 | `src/Ofmt.Weapons`, `src/Ofmt.Runtime`, `src/Ofmt.AppLogic` | Weapon/item modding, UAsset workbench, raw cooking, retoc, mod tools |
 | `tests/Ofmt.Tests` | xUnit test suite (including branding/migration tests) |
 | `tools/Ofmt.*` | Fixture and test-asset generators |
-| `assets/test` | Generated synthetic test fixtures (no game assets) |
+| `assets/test` | Generated synthetic test fixtures and two FBX export fixtures under `assets/test/fbx/` (no game assets) |
 | `docs` | Guides, notices and rendered previews (`docs/screenshots/`, regenerated with OFMT branding) |
 | `tools/screenshot-renderer` | Static HTML/CSS preview renderer for the docs screenshots |
-| `UAssetAPI/` | Embedded MIT-licensed UAssetAPI source |
-| `UFMT/` and `UFMT.sln` | Unchanged legacy upstream source tree kept for reference; **not** part of the OFMT build |
+| `UAssetAPI/UAssetAPI` | Required MIT-licensed UAssetAPI source (upstream test/benchmark/docs trees are not included) |
+| `.github/workflows` | Windows CI and win-x64 release workflows |
+| `scripts` | Windows smoke test and local release build script |
 
 ## License and Credits
 
 - OFMT is licensed under the **MIT License**; see [`LICENSE`](LICENSE) (Copyright © 2026 notzyron).
 - Third-party components and licenses are listed in [`docs/THIRD_PARTY_NOTICES.md`](docs/THIRD_PARTY_NOTICES.md). License texts are under `docs/licenses/`.
-- `UAssetAPI/` is included as source under the MIT License.
-- `UFMT/` is a legacy upstream reference tree (Ultimate Fortnite Modding Tool, MIT, Copyright © 2026 notzyron); it is not compiled into OFMT.
+- `UAssetAPI/UAssetAPI` is included as source under the MIT License; upstream test assets and benchmark projects are not part of this repository.
+- Ultimate Fortnite Modding Tool (UFMT, MIT) is only referenced for the documented Unreal cook command line; no UFMT source files or upstream assets are included in this repository.
 - Unreal Engine, Fortnite, Blender, FModel, UAssetGUI, `vgmstream-cli` and Oodle are external tools and are not bundled or redistributed.
 - Repository target: `junjunbby/ofmt`.

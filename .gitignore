@@ -12,6 +12,22 @@ obj/
 packages/
 *.nupkg
 
+# Local working artifacts, release output and preview tool dependencies
+artifacts/
+publish/
+release/
+node_modules/
+
+# Legacy upstream reference trees are local only, not part of the repository
+UFMT/
+UFMT.sln
+
+# Unused UAssetAPI test/benchmark/docs trees (the library under UAssetAPI/UAssetAPI is built)
+UAssetAPI/UAssetAPI.Tests/
+UAssetAPI/UAssetAPI.Benchmark/
+UAssetAPI/docs/
+UAssetAPI/UAssetAPI.sln
+
 # Test results
 TestResults/
 *.trx

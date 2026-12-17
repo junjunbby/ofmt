@@ -16,15 +16,8 @@ internal static class TestPaths
 
     public static string? NewestFbx()
     {
-        var runs = Path.Combine(Root, "artifacts", "phase2", "runs");
-        if (!Directory.Exists(runs))
-        {
-            return null;
-        }
-
-        return Directory.EnumerateFiles(runs, "*.fbx", SearchOption.AllDirectories)
-            .OrderByDescending(File.GetLastWriteTimeUtc)
-            .FirstOrDefault();
+        var fixture = Asset("fbx", "cube_textured.fbx");
+        return File.Exists(fixture) ? fixture : null;
     }
 
     private static string FindRoot()

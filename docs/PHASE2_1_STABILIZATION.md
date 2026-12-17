@@ -1,5 +1,7 @@
 # OFMT – Phase 2.1: Stabilization & Verification
 
+> **Hinweis (Repo-Hygiene):** `artifacts/` ist ein lokaler Arbeits- und Nachweisordner und wird nicht im Git-Repository geführt (siehe `.gitignore`). Die genannten Dateien entstehen bei den beschriebenen Läufen lokal neu; die zwei für Tests benötigten FBX-Fixtures liegen unter `assets/test/fbx/`.
+
 **Version:** 1.0.0  
 **Datum:** 12.12.2026  
 **Status:** Stabilisierter Prototyp; UE-4.23-Import weiterhin blockiert und **nicht simuliert**.  

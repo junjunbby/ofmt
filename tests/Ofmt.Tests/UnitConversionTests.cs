@@ -80,9 +80,7 @@ public sealed class UnitConversionTests
 
     private static string? FindCubeFbx()
     {
-        var directory = Path.Combine(TestPaths.Root, "artifacts", "phase2", "runs", "cube_textured", "mesh");
-        return Directory.Exists(directory)
-            ? Directory.EnumerateFiles(directory, "*.fbx").FirstOrDefault()
-            : null;
+        var fixture = TestPaths.Asset("fbx", "cube_textured.fbx");
+        return File.Exists(fixture) ? fixture : null;
     }
 }

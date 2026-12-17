@@ -1,0 +1,95 @@
+name: Release (Windows x64)
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag, for example v0.1.0'
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    name: Build and publish windows-x64 release assets
+    runs-on: windows-latest
+    timeout-minutes: 60
+    env:
+      RELEASE_TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up .NET 10 SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Restore
+        run: dotnet restore OFMT.slnx
+
+      - name: Publish self-contained WinUI app (win-x64)
+        run: >-
+          dotnet publish src/Ofmt.App/Ofmt.App.csproj
+          -c Release -r win-x64 --self-contained true
+          -p:WindowsAppSDKSelfContained=true
+          -p:PublishReadyToRun=false -p:PublishTrimmed=false
+          -o publish/ofmt-win-x64 --nologo
+
+      - name: Publish self-contained CLI (win-x64)
+        run: >-
+          dotnet publish src/Ofmt.Cli/Ofmt.Cli.csproj
+          -c Release -r win-x64 --self-contained true
+          -p:PublishReadyToRun=false -p:PublishTrimmed=false
+          -o publish/ofmt-cli-win-x64 --nologo
+
+      - name: Package release assets and checksums
+        shell: pwsh
+        run: |
+          if (-not (Test-Path "publish/ofmt-win-x64/ofmt.exe")) {
+            throw "The self-contained app publish did not produce publish/ofmt-win-x64/ofmt.exe."
+          }
+          if (-not (Test-Path "publish/ofmt-cli-win-x64/ofmt.exe")) {
+            throw "The self-contained CLI publish did not produce publish/ofmt-cli-win-x64/ofmt.exe."
+          }
+          Compress-Archive -Path "publish/ofmt-win-x64" -DestinationPath "publish/OFMT-win-x64.zip" -Force
+          Compress-Archive -Path "publish/ofmt-cli-win-x64" -DestinationPath "publish/ofmt-cli-win-x64.zip" -Force
+          $lines = Get-ChildItem "publish/*.zip" | ForEach-Object {
+            $hash = (Get-FileHash -Path $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+            "$hash  $($_.Name)"
+          }
+          $lines | Set-Content -Path "publish/SHA256SUMS.txt" -Encoding ascii
+          Get-Content "publish/SHA256SUMS.txt"
+
+      - name: Create or update GitHub release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $tag = $env:RELEASE_TAG
+          if ([string]::IsNullOrWhiteSpace($tag)) {
+            throw "No release tag was provided."
+          }
+          gh release view $tag --json tagName 2>$null | Out-Null
+          if ($LASTEXITCODE -ne 0) {
+            gh release create $tag `
+              "publish/OFMT-win-x64.zip" `
+              "publish/ofmt-cli-win-x64.zip" `
+              "publish/SHA256SUMS.txt" `
+              --title "OFMT $tag" `
+              --generate-notes
+          } else {
+            gh release upload $tag `
+              "publish/OFMT-win-x64.zip" `
+              "publish/ofmt-cli-win-x64.zip" `
+              "publish/SHA256SUMS.txt" `
+              --clobber
+          }
+          if ($LASTEXITCODE -ne 0) {
+            throw "GitHub release upload failed."
+          }

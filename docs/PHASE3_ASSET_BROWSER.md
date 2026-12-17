@@ -1,5 +1,7 @@
 # OFMT – Phase 3: Professional Asset Browser
 
+> **Hinweis (Repo-Hygiene):** `artifacts/` ist ein lokaler Arbeits- und Nachweisordner und wird nicht im Git-Repository geführt (siehe `.gitignore`). Die genannten Dateien entstehen bei den beschriebenen Läufen lokal neu; die zwei für Tests benötigten FBX-Fixtures liegen unter `assets/test/fbx/`.
+
 **Version:** 0.3.0  
 **Datum:** 12.12.2026  
 **Status:** Asset Browser implementiert, gebaut und mit Unit-, Integrations- und UI-Tests geprüft.  
