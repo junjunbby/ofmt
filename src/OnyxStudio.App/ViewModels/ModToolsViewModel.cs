@@ -608,8 +608,19 @@ public sealed class ModToolsViewModel : ObservableObject
         return $"{changed.Count} pending stat change(s): " + string.Join("; ", changed.Select(row => $"{row.Name}: {row.RawValue} → {row.NewValue}"));
     }
 
+    private bool _isRunningOperation;
+
     private async Task RunAsync(string startMessage, Func<Task<string>> action)
     {
+        if (_isRunningOperation)
+        {
+            StatusIsError = true;
+            StatusText = "ERROR: Another operation is still running. Wait for it to finish.";
+            Log("Ignored overlapping operation: " + startMessage);
+            return;
+        }
+
+        _isRunningOperation = true;
         StatusIsError = false;
         StatusText = startMessage;
         try
@@ -623,6 +634,10 @@ public sealed class ModToolsViewModel : ObservableObject
             StatusIsError = true;
             StatusText = "ERROR: " + exception.Message;
             Log("ERROR: " + exception.Message);
+        }
+        finally
+        {
+            _isRunningOperation = false;
         }
     }
 

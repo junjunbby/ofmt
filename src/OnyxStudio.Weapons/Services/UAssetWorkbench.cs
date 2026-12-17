@@ -375,6 +375,10 @@ public sealed class UAssetWorkbench
 
         Add("File", "Source asset", SourceAssetPath);
         Add("File", "Source .uexp", HasSeparateUexp ? SourceUexpPath! : "(single-file or no .uexp)");
+        var sourceUbulk = Path.ChangeExtension(SourceAssetPath, ".ubulk");
+        var sourceUptnl = Path.ChangeExtension(SourceAssetPath, ".uptnl");
+        Add("File", "Source .ubulk", sourceUbulk is not null && File.Exists(sourceUbulk) ? sourceUbulk : "(none)");
+        Add("File", "Source .uptnl", sourceUptnl is not null && File.Exists(sourceUptnl) ? sourceUptnl : "(none)");
         Add("File", "Asset bytes", AssetBytes.ToString(CultureInfo.InvariantCulture));
         Add("File", ".uexp bytes", UexpBytes.ToString(CultureInfo.InvariantCulture));
         Add("File", "SHA-256", SourceSha256);
@@ -777,6 +781,31 @@ public sealed class UAssetWorkbench
                 "Raw concatenated name table text. The name batch stores names back-to-back in one string pool, which also makes plain text search find names across entry boundaries.",
                 namesChildren));
         }
+
+        var hexChildren = new List<UAssetTreeNode>();
+        const int MaxHexPreviewBytes = 512;
+        var hexLength = Math.Min(rawBytes.Length, MaxHexPreviewBytes);
+        for (int offset = 0; offset < hexLength; offset += 16)
+        {
+            var count = Math.Min(16, hexLength - offset);
+            var slice = rawBytes.AsSpan(offset, count).ToArray();
+            var hex = string.Join(' ', slice.Select(value => value.ToString("X2", CultureInfo.InvariantCulture)));
+            var ascii = new string(slice.Select(value => value is >= 0x20 and <= 0x7E ? (char)value : '.').ToArray());
+            hexChildren.Add(new UAssetTreeNode(
+                exportIndex, $"Raw/HexLine[{offset / 16}]", $"0x{offset:X4}", "Hex bytes",
+                $"{offset:X4}: {hex,-47}  {ascii}", string.Empty,
+                UAssetValueKinds.Raw, false, false, UAssetAddKinds.None, false, false,
+                "Raw export bytes as hex and printable ASCII so unreadable values stay visible without mappings.", []));
+        }
+
+        children.Add(new UAssetTreeNode(
+            exportIndex, "Raw/HexPreview", "Raw hex preview", "Hex dump",
+            rawBytes.Length == 0 ? "(empty)" : $"{hexLength} of {rawBytes.Length} byte(s), 16 bytes per line", string.Empty,
+            UAssetValueKinds.Raw, false, false, UAssetAddKinds.None, false, false,
+            rawBytes.Length > MaxHexPreviewBytes
+                ? $"First {MaxHexPreviewBytes} raw bytes as hex. The full export is {rawBytes.Length} byte(s); bytes beyond the preview stay preserved unchanged."
+                : "Complete raw export bytes as hex with printable ASCII. Raw bytes stay preserved unchanged on save.",
+            hexChildren));
 
         return children;
     }
@@ -3050,6 +3079,7 @@ public sealed class UAssetWorkbench
         var stagingDir = Path.Combine(Path.GetTempPath(), "onyxstudio-uasset-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(stagingDir);
         var stagedFull = Path.Combine(stagingDir, Path.GetFileName(full));
+        var preservedBulkSidecars = new List<string>();
         try
         {
             var unchangedLeaves = _baselineLeaves.Count > 0 && GetPendingChanges().Count == 0;
@@ -3096,6 +3126,7 @@ public sealed class UAssetWorkbench
                 }
 
                 File.WriteAllBytes(stagedFull, zenBytes);
+                preservedBulkSidecars = StagePreservedBulkSidecars(stagedFull);
                 try
                 {
                     var reopened = Open(stagedFull, _requestedEngine, _mappingsPath);
@@ -3115,10 +3146,14 @@ public sealed class UAssetWorkbench
                 _baselineLeaves = CaptureLeafState();
                 IsDirty = false;
                 LastSavedPath = full;
+                var zenOutputs = new[] { full, ubulk, uptnl }.Where(File.Exists).ToList();
                 var zenAssetBytes = new FileInfo(full).Length;
-                return new UAssetBinarySaveResult(full, false, [full], zenAssetBytes, zenAssetBytes, Sha256OfFile(full),
+                var zenSidecarNote = preservedBulkSidecars.Count == 0
+                    ? string.Empty
+                    : $" External bulk sidecar(s) preserved unchanged from source: {string.Join(", ", preservedBulkSidecars)}.";
+                return new UAssetBinarySaveResult(full, false, zenOutputs, zenAssetBytes, zenOutputs.Sum(file => new FileInfo(file).Length), Sha256OfFile(full),
                     $"Saved {Path.GetFileName(full)} (Zen-IoStore, {_zen.LayoutLabel}, single .uasset, engine {UAssetEngineVersions.Label(DetectedEngineVersion)}, " +
-                    $"{ExportCount} export(s)): {Path.GetFileName(full)}. Source untouched; read-back check passed.");
+                    $"{ExportCount} export(s)): {string.Join(", ", zenOutputs.Select(Path.GetFileName))}. Source untouched; read-back check passed.{zenSidecarNote}");
             }
 
             EnsureSerializationNames(_asset);
@@ -3145,6 +3180,7 @@ public sealed class UAssetWorkbench
                 throw new InvalidDataException("Split save did not create a non-empty .uexp file.");
             }
 
+            preservedBulkSidecars = StagePreservedBulkSidecars(stagedFull);
             try
             {
                 Open(stagedFull, _requestedEngine, _mappingsPath);
@@ -3169,9 +3205,12 @@ public sealed class UAssetWorkbench
         LastSavedPath = full;
         var assetBytes = new FileInfo(full).Length;
         var totalBytes = outputs.Sum(file => new FileInfo(file).Length);
+        var bulkSidecarNote = preservedBulkSidecars.Count == 0
+            ? string.Empty
+            : $" External bulk sidecar(s) preserved unchanged from source: {string.Join(", ", preservedBulkSidecars)}.";
         return new UAssetBinarySaveResult(full, splitExports, outputs, assetBytes, totalBytes, Sha256OfFile(full),
             $"Saved {Path.GetFileName(full)} ({(splitExports ? "split .uasset + .uexp" : "single .uasset")}, engine {UAssetEngineVersions.Label(DetectedEngineVersion)}, " +
-            $"{ExportCount} export(s)): {string.Join(", ", outputs.Select(Path.GetFileName))}. Source untouched; read-back check passed.");
+            $"{ExportCount} export(s)): {string.Join(", ", outputs.Select(Path.GetFileName))}. Source untouched; read-back check passed.{bulkSidecarNote}");
     }
 
     public static UAssetJsonImportResult ImportJson(string jsonPath, string outputAssetPath, bool splitExports = true, bool overwrite = false)
@@ -3232,6 +3271,15 @@ public sealed class UAssetWorkbench
                 $"Output already exists ({string.Join(", ", existing.Select(Path.GetFileName))}). Choose a new output path or overwrite your own copy. Nothing was written.");
         }
 
+        var externalBulk = new[] { Path.ChangeExtension(fullOutput, ".ubulk"), Path.ChangeExtension(fullOutput, ".uptnl") }
+            .Where(File.Exists)
+            .ToList();
+        if (externalBulk.Count > 0)
+        {
+            throw new InvalidOperationException(
+                $"Output has external bulk data sidecars ({string.Join(", ", externalBulk.Select(Path.GetFileName))}). JSON import cannot reproduce external bulk data, so these files would be lost. Import to a new path or remove the sidecar files explicitly. Nothing was written.");
+        }
+
         Directory.CreateDirectory(Path.GetDirectoryName(fullOutput)!);
         var stagingDir = Path.Combine(Path.GetTempPath(), "onyxstudio-uasset-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(stagingDir);
@@ -3281,6 +3329,29 @@ public sealed class UAssetWorkbench
         var bytes = new FileInfo(fullOutput).Length;
         return new UAssetJsonImportResult(fullJson, fullOutput, splitExports, outputs, bytes,
             $"Imported JSON to {Path.GetFileName(fullOutput)} ({(splitExports ? "split .uasset + .uexp" : "single .uasset")}, {asset.Exports.Count} export(s)): {string.Join(", ", outputs.Select(Path.GetFileName))}. Read-back check passed.");
+    }
+
+    private List<string> StagePreservedBulkSidecars(string stagedAssetPath)
+    {
+        var preserved = new List<string>();
+        foreach (var extension in new[] { ".ubulk", ".uptnl" })
+        {
+            if (!_baselineFiles.TryGetValue(extension, out var bytes))
+            {
+                continue;
+            }
+
+            var target = Path.ChangeExtension(stagedAssetPath, extension);
+            if (File.Exists(target))
+            {
+                continue;
+            }
+
+            File.WriteAllBytes(target, bytes);
+            preserved.Add(extension);
+        }
+
+        return preserved;
     }
 
     private static void CommitStagedAsset(string stagingDirectory, string finalAssetPath, bool overwrite)

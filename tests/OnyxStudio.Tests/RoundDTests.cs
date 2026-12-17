@@ -50,6 +50,18 @@ public sealed class RoundDTests
         }
     }
 
+    private static IEnumerable<ItemPropertyNode> Flatten(IEnumerable<ItemPropertyNode> nodes)
+    {
+        foreach (var node in nodes)
+        {
+            yield return node;
+            foreach (var child in Flatten(node.Children))
+            {
+                yield return child;
+            }
+        }
+    }
+
     private static string AllTreeText(UAssetWorkbench workbench)
     {
         var text = new StringBuilder();
@@ -118,6 +130,13 @@ public sealed class RoundDTests
         Assert.Contains("Raw binary export", rawNode.Hint);
         Assert.NotEmpty(rawNode.Children);
 
+        var hexParent = flat.First(node => node.Path == "Raw/HexPreview");
+        Assert.Equal("Hex dump", hexParent.Type);
+        Assert.NotEmpty(hexParent.Children);
+        Assert.StartsWith("0000: ", hexParent.Children[0].Value);
+        Assert.Equal("Hex bytes", hexParent.Children[0].Type);
+        Assert.Matches("^0000: [0-9A-F]{2} ", hexParent.Children[0].Value);
+
         var headerNode = flat.First(node => node.Type == "FUnversionedHeader");
         Assert.Null(ZenPackage.InspectUnversionedHeader(workbench.ZenPackage!.ExportBlobs[0]).Error);
         Assert.Equal(11, ZenPackage.InspectUnversionedHeader(workbench.ZenPackage!.ExportBlobs[0]).FragmentCount);
@@ -136,6 +155,18 @@ public sealed class RoundDTests
         Assert.Contains("Hand Cannon", treeText);
         Assert.Contains("Name references", treeText);
         Assert.Contains("Embedded strings", treeText);
+        Assert.Contains("Hex dump", treeText);
+
+        // The Properties/Item Studio path must expose the same raw tree instead of refusing the asset.
+        var rawPropertyTree = ItemJsonService.ReadPropertyTree(RealZenFixturePath);
+        var rawPropertyFlat = Flatten(rawPropertyTree).ToList();
+        Assert.Contains(rawPropertyFlat, node => node.Type == "RawExport" && !node.Editable);
+        Assert.Contains(rawPropertyFlat, node => node.Type == "FUnversionedHeader");
+        Assert.Contains(rawPropertyFlat, node => node.Type == "Hex dump" && node.Children.Count > 0);
+        var rawPropertyText = string.Join('\n', rawPropertyFlat.Select(node => $"{node.Name}|{node.Type}|{node.DisplayValue}|{node.RawValue}"));
+        Assert.Contains("DamageSource", rawPropertyText);
+        Assert.Contains("AlwaysCountForCollectionQuestItem", rawPropertyText);
+        Assert.Contains("HandCannonLegendary", rawPropertyText);
 
         // Filtering finds the game-play tags and raw names through the raw fallback tree.
         var filtered = workbench.BuildExportTree(0, "AlwaysCountForCollectionQuest");
@@ -161,7 +192,7 @@ public sealed class RoundDTests
     {
         var path = Path.Combine(RealFixtureDirectory, fileName);
         Assert.True(File.Exists(path), "Real fixture disappeared: " + path);
-        var source = File.ReadAllBytes(path);
+        var baseline = UAssetRoundTripGuard.Capture(path);
         var workbench = UAssetWorkbench.Open(path);
         Assert.NotEmpty(workbench.ReadNameMap());
         Assert.True(workbench.ExportCount > 0, "No exports were found in " + fileName);
@@ -173,8 +204,14 @@ public sealed class RoundDTests
 
         using var temp = new TempDirectory();
         var savedPath = Path.Combine(temp.Root, "DropInCopy.uasset");
-        workbench.SaveBinary(savedPath, splitExports: false);
-        Assert.Equal(source, File.ReadAllBytes(savedPath));
+        workbench.SaveBinary(savedPath, splitExports: baseline.ContainsKey(".uexp"));
+        var saved = UAssetRoundTripGuard.Capture(savedPath);
+        Assert.Equal(baseline.Count, saved.Count);
+        foreach (var (extension, expected) in baseline)
+        {
+            Assert.True(saved.ContainsKey(extension), $"Saved drop-in copy is missing {extension} for {fileName}.");
+            Assert.Equal(expected, saved[extension]);
+        }
     }
 
     [RealFixtureFact("ObjectPivotPoint.uasset")]
@@ -183,14 +220,21 @@ public sealed class RoundDTests
         var path = Path.Combine(RealFixtureDirectory, "ObjectPivotPoint.uasset");
         var source = File.ReadAllBytes(path);
         Assert.True(source.Length >= 4 && source[0] == 0xC1 && source[1] == 0x83 && source[2] == 0x2A && source[3] == 0x9E);
+        var baseline = UAssetRoundTripGuard.Capture(path);
         var workbench = UAssetWorkbench.Open(path);
         Assert.False(workbench.IsZenIoStore);
         Assert.NotEmpty(workbench.ReadExports());
         Assert.NotEmpty(AllTreeText(workbench));
         using var temp = new TempDirectory();
         var savedPath = Path.Combine(temp.Root, "ObjectPivotPointCopy.uasset");
-        workbench.SaveBinary(savedPath, splitExports: false);
-        Assert.Equal(source, File.ReadAllBytes(savedPath));
+        workbench.SaveBinary(savedPath, splitExports: baseline.ContainsKey(".uexp"));
+        var saved = UAssetRoundTripGuard.Capture(savedPath);
+        Assert.Equal(baseline.Count, saved.Count);
+        foreach (var (extension, expected) in baseline)
+        {
+            Assert.True(saved.ContainsKey(extension), $"Saved ObjectPivotPoint copy is missing {extension}.");
+            Assert.Equal(expected, saved[extension]);
+        }
     }
 
     [Fact]
@@ -451,8 +495,13 @@ public sealed class RoundDTests
         // report the missing mapping clearly instead of silently returning raw exports.
         var propertyTree = ItemJsonService.ReadPropertyTree(assetPath, usmapPath, EngineVersion.VER_UE4_26);
         Assert.Contains(propertyTree, node => node.Name == "Value" && node.RawValue == "42");
-        var missingMappings = Assert.Throws<InvalidDataException>(() => ItemJsonService.ReadPropertyTree(assetPath, null, EngineVersion.VER_UE4_26));
-        Assert.Contains(".usmap", missingMappings.Message);
+        var rawPropertyTree = ItemJsonService.ReadPropertyTree(assetPath, null, EngineVersion.VER_UE4_26);
+        var rawPropertyFlat = Flatten(rawPropertyTree).ToList();
+        Assert.Contains(rawPropertyFlat, node => node.Type == "RawExport" && !node.Editable);
+        Assert.Contains(rawPropertyFlat, node => node.Type == "FUnversionedHeader");
+        var rawPropertyText = string.Join('\n', rawPropertyFlat.Select(node => $"{node.Name}|{node.Type}|{node.DisplayValue}|{node.RawValue}"));
+        Assert.Contains("UnversionedLegacyItemDefinition", rawPropertyText);
+        Assert.Contains("Legacy unversioned", rawPropertyText);
     }
 
     [Fact]
@@ -542,6 +591,15 @@ public sealed class RoundDTests
         var finalReturn = selfTest.IndexOf("Empty/garbage assets, .umap, missing paths", StringComparison.Ordinal);
         Assert.True(truncatedCheck > 0 && missingAssetCheck > truncatedCheck && clipboardCheck > missingAssetCheck && finalReturn > clipboardCheck,
             "The selftest must run the missing-path/override/clipboard/usmap checks before returning its summary.");
+
+        var itemCommands = File.ReadAllText(Path.Combine(root, "src", "OnyxStudio.Cli", "ItemCommands.cs"));
+        Assert.True(Regex.Matches(itemCommands, @"HasDanglingOption\(positional").Count >= 5,
+            "Property/export/import/scan/viewport commands must reject options that are missing their value.");
+
+        var modTools = File.ReadAllText(Path.Combine(root, "src", "OnyxStudio.App", "ViewModels", "ModToolsViewModel.cs"));
+        Assert.Contains("private bool _isRunningOperation;", modTools);
+        Assert.Contains("if (_isRunningOperation)", modTools);
+        Assert.Contains("_isRunningOperation = false;", modTools);
     }
 
     [Fact]
@@ -570,6 +628,52 @@ public sealed class RoundDTests
             workbench.SaveBinary(mainConflict, splitExports: false, overwrite: true));
         Assert.Contains("is a folder", mainError.Message);
         Assert.Equal(new byte[] { 7, 7, 7 }, File.ReadAllBytes(staleCompanion));
+    }
+
+    [Fact]
+    public void EditedSave_PreservesExternalBulkSidecars_AndJsonImportRefusesToDropThem()
+    {
+        using var temp = new TempDirectory();
+        var path = RealisticFixtureFactory.CreateRichTableFixture(temp.Root, "BulkSource.uasset");
+        var ubulkPath = Path.ChangeExtension(path, ".ubulk");
+        var uptnlPath = Path.ChangeExtension(path, ".uptnl");
+        var ubulkBytes = new byte[] { 0xDE, 0xAD, 0xBE, 0xEF, 0x01, 0x02, 0x03 };
+        var uptnlBytes = new byte[] { 0x10, 0x20, 0x30, 0x40 };
+        File.WriteAllBytes(ubulkPath, ubulkBytes);
+        File.WriteAllBytes(uptnlPath, uptnlBytes);
+
+        var workbench = UAssetWorkbench.Open(path, EngineVersion.VER_UE4_26, null, RealisticFixtureFactory.MapOverrides);
+        Assert.Contains(workbench.ReadHeaderFields(), field => field.Label == "Source .ubulk" && field.Value == ubulkPath);
+        Assert.Contains(workbench.ReadHeaderFields(), field => field.Label == "Source .uptnl" && field.Value == uptnlPath);
+        var damage = Flatten(workbench.BuildExportTree(0)).First(node => node.Name == "Damage");
+        workbench.SetValue(0, damage.Path, "42.25");
+
+        using var tempOut = new TempDirectory();
+        var savedPath = Path.Combine(tempOut.Root, "BulkEdited.uasset");
+        var result = workbench.SaveBinary(savedPath, splitExports: true);
+        Assert.True(File.Exists(Path.ChangeExtension(savedPath, ".uexp")));
+        Assert.Equal(ubulkBytes, File.ReadAllBytes(Path.ChangeExtension(savedPath, ".ubulk")));
+        Assert.Equal(uptnlBytes, File.ReadAllBytes(Path.ChangeExtension(savedPath, ".uptnl")));
+        Assert.Contains(".ubulk", result.Summary);
+        Assert.Contains("preserved unchanged", result.Summary);
+        Assert.Contains(result.OutputFiles, file => file.EndsWith(".ubulk", StringComparison.OrdinalIgnoreCase));
+        Assert.Contains(result.OutputFiles, file => file.EndsWith(".uptnl", StringComparison.OrdinalIgnoreCase));
+
+        var reopened = UAssetWorkbench.Open(savedPath, EngineVersion.VER_UE4_26, null, RealisticFixtureFactory.MapOverrides);
+        Assert.Contains(Flatten(reopened.BuildExportTree(0)), node => node.Name == "Damage" && node.Value.Contains("42.25"));
+
+        var jsonPath = Path.Combine(tempOut.Root, "bulk-export.json");
+        workbench.ExportJson(jsonPath);
+        var assetHashBefore = Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(savedPath)));
+        var importError = Assert.Throws<InvalidOperationException>(() =>
+            UAssetWorkbench.ImportJson(jsonPath, savedPath, splitExports: true, overwrite: true));
+        Assert.Contains(".ubulk", importError.Message);
+        Assert.Contains(".uptnl", importError.Message);
+        Assert.Contains("would be lost", importError.Message);
+        Assert.Contains("Nothing was written", importError.Message);
+        Assert.Equal(assetHashBefore, Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(savedPath))));
+        Assert.Equal(ubulkBytes, File.ReadAllBytes(Path.ChangeExtension(savedPath, ".ubulk")));
+        Assert.Equal(uptnlBytes, File.ReadAllBytes(Path.ChangeExtension(savedPath, ".uptnl")));
     }
 
 }

@@ -825,9 +825,13 @@ public sealed class ZenIoStoreTests
         using var workspace = new TempWorkspace();
         var fixture = BuildFixture(workspace, ZenLayoutKind.Ue5Modern, "TestZen_Item");
 
-        var missing = Assert.Throws<InvalidDataException>(() => ItemJsonService.ReadPropertyTree(fixture.AssetPath));
-        Assert.Contains("Zen-IoStore-Asset erkannt", missing.Message);
-        Assert.Contains("--mappings", missing.Message);
+        var rawWorkbench = UAssetWorkbench.Open(fixture.AssetPath);
+        Assert.True(rawWorkbench.IsZenRawMode);
+        Assert.Contains("Zen-IoStore-Asset erkannt", rawWorkbench.ContainerFormat);
+        Assert.False(string.IsNullOrWhiteSpace(rawWorkbench.RawModeReason));
+        var rawTree = ItemJsonService.ReadPropertyTree(fixture.AssetPath);
+        Assert.Contains(rawTree, node => node.Type == "RawExport" && !node.Editable);
+        Assert.NotEmpty(rawTree[0].Children);
 
         var tree = ItemJsonService.ReadPropertyTree(fixture.AssetPath, fixture.MappingsPath);
         Assert.Contains(tree, node => node.Name == "MaxStackSize" && node.DisplayValue == "42");

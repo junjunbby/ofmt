@@ -186,6 +186,8 @@ public static class StudioDescriptions
     {
         ["Source asset"] = "The .uasset file that was loaded. It is never overwritten.",
         ["Source .uexp"] = "Companion payload file of a split asset. Both files must stay together.",
+        ["Source .ubulk"] = "External bulk data sidecar of the asset. It is preserved unchanged when the asset is saved.",
+        ["Source .uptnl"] = "Optional external bulk data sidecar of the asset. It is preserved unchanged when the asset is saved.",
         ["Asset bytes"] = "Size of the loaded .uasset header file in bytes.",
         [".uexp bytes"] = "Size of the companion .uexp payload in bytes; 0 for single-file assets.",
         ["SHA-256"] = "Fingerprint of the loaded source file. Use it to confirm the source stayed unchanged.",

@@ -111,10 +111,10 @@ public static class ItemJsonService
             throw new FileNotFoundException("Asset file not found.", fullPath);
         }
 
-        UAsset asset;
+        UAssetWorkbench workbench;
         try
         {
-            asset = UAssetSession.LoadAsset(fullPath, mappingsPath, requestedEngine);
+            workbench = UAssetWorkbench.Open(fullPath, requestedEngine, mappingsPath);
         }
         catch (Exception exception) when (exception is not OperationCanceledException and not OutOfMemoryException)
         {
@@ -123,6 +123,21 @@ public static class ItemJsonService
                 exception);
         }
 
+        if (workbench.IsRawMode)
+        {
+            // Raw mode (unversioned without matching .usmap, Zen export without mappings) still has
+            // a readable raw tree: FUnversionedHeader, schema indices, name references, embedded
+            // strings, name table and hex preview. Expose it instead of failing the Properties command.
+            if (workbench.ExportCount == 0)
+            {
+                throw new InvalidDataException(
+                    $"'{Path.GetFileName(fullPath)}' is in raw mode and has no export to display. {workbench.RawModeReason}");
+            }
+
+            return workbench.BuildExportTree(0).Select(ToRawItemPropertyNode).ToList();
+        }
+
+        var asset = workbench.Asset;
         var export = asset.Exports.FirstOrDefault(item => item is UAssetAPI.ExportTypes.NormalExport) as UAssetAPI.ExportTypes.NormalExport;
         if (export is null)
         {
@@ -131,6 +146,13 @@ public static class ItemJsonService
         }
 
         return ItemPropertyTree.BuildList(export.Data, asset);
+    }
+
+    private static ItemPropertyNode ToRawItemPropertyNode(UAssetTreeNode node)
+    {
+        var children = node.Children.Select(ToRawItemPropertyNode).ToList();
+        var displayValue = string.IsNullOrWhiteSpace(node.Value) ? node.Type : node.Value;
+        return new ItemPropertyNode(node.Name, node.Type, displayValue, node.Value, false, children);
     }
 
     /// <summary>Serializes an exported JSON string to a stable full-property snapshot for roundtrip checks.</summary>

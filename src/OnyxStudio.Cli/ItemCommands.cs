@@ -142,6 +142,19 @@ public static class ItemCommands
         return 0;
     }
 
+
+    private static bool HasDanglingOption(IReadOnlyList<string> positional, string usage)
+    {
+        var dangling = positional.FirstOrDefault(value => value.StartsWith("--", StringComparison.Ordinal));
+        if (dangling is null)
+        {
+            return false;
+        }
+
+        Console.Error.WriteLine($"ERROR: option '{dangling}' is missing a value or is not valid here. Use: {usage}");
+        return true;
+    }
+
     private static int Scan(string[] args)
     {
         var positional = new List<string>();
@@ -206,6 +219,11 @@ public static class ItemCommands
                     positional.Add(argument);
                     break;
             }
+        }
+
+        if (HasDanglingOption(positional, "items scan <fileOrFolder> [--json <file>] [--mappings <file.usmap>] [--detail <mode>] [--kind <kind>] [--search <text>] [--rarity <rarity>] [--focus <focus>] [--cache <dir>] [--no-cache] [--refresh] [--only-supported] [--with-model] [--with-linked-data]"))
+        {
+            return 1;
         }
 
         if (positional.Count == 0)
@@ -429,6 +447,11 @@ public static class ItemCommands
             }
         }
 
+        if (HasDanglingOption(positional, "items properties <file.uasset> [--json <file>] [--mappings <file.usmap>] [--engine 4.26]"))
+        {
+            return 1;
+        }
+
         if (positional.Count == 0)
         {
             Console.Error.WriteLine("ERROR: missing .uasset path. Use: items properties <file.uasset> [--json <file>] [--mappings <file.usmap>] [--engine 4.26]");
@@ -487,6 +510,11 @@ public static class ItemCommands
             }
         }
 
+        if (HasDanglingOption(positional, "items export-json <file.uasset> [--out <file.json>] [--mappings <file.usmap>] [--engine 4.26]"))
+        {
+            return 1;
+        }
+
         if (positional.Count == 0)
         {
             Console.Error.WriteLine("ERROR: missing .uasset path. Use: items export-json <file.uasset> [--out <file.json>] [--mappings <file.usmap>] [--engine 4.26]");
@@ -530,6 +558,11 @@ public static class ItemCommands
                     positional.Add(args[index]);
                     break;
             }
+        }
+
+        if (HasDanglingOption(positional, "items import-json <file.json> [--out <file.uasset>] [--single] [--overwrite]"))
+        {
+            return 1;
         }
 
         if (positional.Count == 0)
@@ -577,6 +610,11 @@ public static class ItemCommands
                     positional.Add(args[index]);
                     break;
             }
+        }
+
+        if (HasDanglingOption(positional, "items viewport <fileOrFolder> [--item <id>] [--json <file>]"))
+        {
+            return 1;
         }
 
         if (positional.Count == 0)
