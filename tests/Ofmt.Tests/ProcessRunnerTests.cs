@@ -8,10 +8,11 @@ public sealed class ProcessRunnerTests
     public async Task LongProcess_TimesOutAndIsKilled()
     {
         var runner = new BlenderProcessRunner();
+        var (executable, arguments) = LongRunningProcess();
 
         var result = await runner.RunAsync(
-            CmdPath(),
-            ["/c", "ping", "-n", "8", "127.0.0.1"],
+            executable,
+            arguments,
             TestPaths.NewOutput("process-timeout"),
             TimeSpan.FromMilliseconds(400),
             output: null,
@@ -27,10 +28,11 @@ public sealed class ProcessRunnerTests
     {
         var runner = new BlenderProcessRunner();
         using var cancellation = new CancellationTokenSource();
+        var (executable, arguments) = LongRunningProcess();
 
         var task = runner.RunAsync(
-            CmdPath(),
-            ["/c", "ping", "-n", "8", "127.0.0.1"],
+            executable,
+            arguments,
             TestPaths.NewOutput("process-cancel"),
             TimeSpan.FromSeconds(10),
             output: null,
@@ -43,5 +45,27 @@ public sealed class ProcessRunnerTests
         Assert.False(result.TimedOut);
     }
 
-    private static string CmdPath() => Path.Combine(Environment.SystemDirectory, "cmd.exe");
+    /// <summary>
+    /// Returns a process that stays alive for several seconds without relying on cmd.exe.
+    /// On Linux the sleep binary is started directly (no shell child that could outlive a kill).
+    /// </summary>
+    private static (string Executable, string[] Arguments) LongRunningProcess()
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            return (
+                Path.Combine(Environment.SystemDirectory, "cmd.exe"),
+                ["/c", "ping", "-n", "8", "127.0.0.1"]);
+        }
+
+        foreach (var candidate in new[] { "/bin/sleep", "/usr/bin/sleep" })
+        {
+            if (File.Exists(candidate))
+            {
+                return (candidate, ["8"]);
+            }
+        }
+
+        return ("/bin/sh", ["-c", "exec sleep 8"]);
+    }
 }

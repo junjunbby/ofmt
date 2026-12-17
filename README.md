@@ -54,7 +54,7 @@ scripts\windows-smoke.cmd
 dotnet test tests/Ofmt.Tests/Ofmt.Tests.csproj -c Release
 ```
 
-On non-Windows hosts add `-p:EnableWindowsTargeting=true`. The test suite includes engine-independent checks for the UAsset workbench, raw cooking/retoc pipeline, item/weapon building, CLI self-tests and branding/settings migration. A few baseline tests depend on Windows-only tools (`cmd.exe`, Assimp FBX/glTF native binaries, PipelineAnalysis) and are expected to fail on Linux.
+On non-Windows hosts add `-p:EnableWindowsTargeting=true`. The test suite includes engine-independent checks for the UAsset workbench, raw cooking/retoc pipeline, item/weapon building, CLI self-tests and branding/settings migration. The process-runner tests start a native long-running process on both Windows and Linux. The five Assimp-based FBX/glTF/pipeline tests run fully on Windows; on machines where the bundled native Assimp library cannot be loaded (for example an older Linux glibc), they are reported as skipped with the concrete loader error instead of failing.
 
 ## CI, Builds and Releases
 

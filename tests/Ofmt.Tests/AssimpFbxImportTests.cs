@@ -5,7 +5,7 @@ namespace Ofmt.Tests;
 
 public sealed class AssimpFbxImportTests
 {
-    [Fact]
+    [AssimpFact]
     public async Task BlenderCubeFbx_IsReadableByAssimp()
     {
         var fbx = FindFbx("cube_textured");
@@ -27,7 +27,7 @@ public sealed class AssimpFbxImportTests
             new System.Numerics.Vector3(1, 1, 1)), 0.01f), mesh.Bounds.ToDetailedString());
     }
 
-    [Fact]
+    [AssimpFact]
     public async Task BlenderAlphaPanelFbx_KeepsYUpBounds()
     {
         var fbx = FindFbx("alpha_panel");

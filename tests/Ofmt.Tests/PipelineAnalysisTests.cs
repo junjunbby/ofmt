@@ -6,7 +6,7 @@ namespace Ofmt.Tests;
 
 public sealed class PipelineAnalysisTests
 {
-    [Fact]
+    [AssimpFact]
     public async Task Cube_AnalysisCompletesWithMeshAndTextureOutputs()
     {
         var output = TestPaths.NewOutput("pipeline-analysis");

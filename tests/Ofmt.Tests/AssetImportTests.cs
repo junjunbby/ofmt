@@ -75,7 +75,7 @@ public sealed class AssetImportTests
         Assert.Equal(3, page.Total);
     }
 
-    [Fact]
+    [AssimpFact]
     public async Task ImportsGltfAndGlb()
     {
         var (catalog, service, _) = await CreateServiceAsync();
@@ -103,7 +103,7 @@ public sealed class AssetImportTests
         }
     }
 
-    [Fact]
+    [AssimpFact]
     public async Task ImportsFbxWhenArtifactExists()
     {
         var fbx = TestPaths.NewestFbx();
