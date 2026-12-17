@@ -506,11 +506,17 @@ public static class AssetCommands
         }
 
         var split = !parsed.Flags.Contains("single");
-        var rowStruct = Get(parsed.Options, "row-struct") ?? "FortItemRow";
-        var schema = parsed.Flags.Contains("no-schema") ? null : DataTableSchemas.ForRowStruct(rowStruct);
+        var tableNameOption = Get(parsed.Options, "name");
+        var rowStructOption = Get(parsed.Options, "row-struct");
+        var schemaLookupName = string.IsNullOrWhiteSpace(tableNameOption)
+            ? Path.GetFileNameWithoutExtension(output)
+            : tableNameOption;
+        var resolvedSchema = DataTableSchemas.Resolve(schemaLookupName, rowStructOption);
+        var schema = parsed.Flags.Contains("no-schema") ? null : resolvedSchema;
+        var rowStruct = rowStructOption ?? resolvedSchema?.RowStruct ?? "FortItemRow";
         var result = UAssetWorkbench.CreateDataTable(
             output,
-            Get(parsed.Options, "name"),
+            tableNameOption,
             rowStruct,
             Get(parsed.Options, "first-row"),
             split,

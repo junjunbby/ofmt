@@ -73,14 +73,25 @@ public sealed class DataTableGridEditor
         var summary = _workbench.SetValue(Grid.ExportIndex, cellNode.Path, newValue ?? string.Empty);
         var updatedCells = new Dictionary<string, string>(row.Cells, StringComparer.Ordinal);
         var actualColumn = Grid.Columns.First(candidate => candidate.Equals(column.Trim(), StringComparison.OrdinalIgnoreCase));
-        updatedCells[actualColumn] = newValue ?? string.Empty;
+        // Use the canonical value read back from the edited asset (for example enum values,
+        // normalized numbers or object indices) so the grid and final save verification use
+        // exactly what the asset contains, not the raw user input.
+        var canonical = newValue ?? string.Empty;
+        var refreshed = _workbench.ReadDataTableDocument(Grid.ExportIndex);
+        var refreshedRow = refreshed.Rows.FirstOrDefault(candidate => candidate.Name.Equals(row.Name, StringComparison.OrdinalIgnoreCase));
+        if (refreshedRow is not null && refreshedRow.Values.TryGetValue(actualColumn, out var readBack))
+        {
+            canonical = readBack;
+        }
+
+        updatedCells[actualColumn] = canonical;
         var updatedRows = Grid.Rows
             .Select(candidate => candidate.Name.Equals(row.Name, StringComparison.OrdinalIgnoreCase)
                 ? new DataTableGridRow(candidate.Name, updatedCells)
                 : candidate)
             .ToList();
         Grid = Grid with { Rows = updatedRows };
-        _editedCells[(row.Name, actualColumn)] = newValue ?? string.Empty;
+        _editedCells[(row.Name, actualColumn)] = canonical;
         return summary;
     }
 

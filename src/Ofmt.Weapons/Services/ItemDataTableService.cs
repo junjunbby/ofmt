@@ -47,13 +47,13 @@ public static class ItemDataTableService
             throw new ArgumentNullException(nameof(item));
         }
 
-        var schema = string.IsNullOrWhiteSpace(rowStructName)
-            ? DataTableSchemas.ForItem(item.ItemKind)
-            : DataTableSchemas.ForRowStruct(rowStructName);
-        var effectiveStruct = string.IsNullOrWhiteSpace(rowStructName) ? schema!.RowStruct : rowStructName.Trim();
         var effectiveTable = string.IsNullOrWhiteSpace(tableName)
             ? DataTableSchemas.DefaultTableName(item.Id, item.ItemKind)
             : tableName.Trim();
+        var schema = string.IsNullOrWhiteSpace(rowStructName)
+            ? (DataTableSchemas.ForTableName(effectiveTable) ?? DataTableSchemas.ForItem(item.ItemKind))
+            : DataTableSchemas.Resolve(effectiveTable, rowStructName);
+        var effectiveStruct = string.IsNullOrWhiteSpace(rowStructName) ? schema!.RowStruct : rowStructName.Trim();
         var effectiveRow = string.IsNullOrWhiteSpace(rowName)
             ? DataTableSchemas.DefaultRowName(item.Id)
             : rowName.Trim();
@@ -85,9 +85,12 @@ public static class ItemDataTableService
                 overwrite: overwrite);
         }
 
+        var schemaNote = prefillSchema && schema is not null
+            ? $" Standard schema {schema.RowStruct}: {schema.Columns.Count} column(s)."
+            : string.Empty;
         var message = link is null
-            ? $"{table.Summary} New tables are plain .uasset/.uexp files; no cooking or pak is needed."
-            : $"{table.Summary} Linked {item.Id} to row '{effectiveRow}' and saved a linked item copy: {link.OutputPath}. New tables are plain .uasset/.uexp files; no cooking or pak is needed.";
+            ? $"{table.Summary}{schemaNote} New tables are plain .uasset/.uexp files; no cooking or pak is needed."
+            : $"{table.Summary}{schemaNote} Linked {item.Id} to row '{effectiveRow}' and saved a linked item copy: {link.OutputPath}. New tables are plain .uasset/.uexp files; no cooking or pak is needed.";
         return new ItemDataTableCreateResult(table, link, effectiveTable, effectiveStruct, effectiveRow, columns?.Count ?? 0, message);
     }
 

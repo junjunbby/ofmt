@@ -3996,8 +3996,14 @@ public sealed class UAssetWorkbench
         var kind = NormalizeKind(column.Kind);
         var name = column.Name;
         var value = column.Value;
-        asset.AddNameReference(new FString(name));
-        var fname = new FName(asset, name);
+        var fname = NewSchemaName(asset, name);
+
+        static FName NewSchemaName(UAsset asset, string text)
+        {
+            asset.AddNameReference(new FString(text));
+            return new FName(asset, text);
+        }
+
         switch (kind)
         {
             case "Bool":
@@ -4005,10 +4011,54 @@ public sealed class UAssetWorkbench
                 {
                     Value = !string.IsNullOrWhiteSpace(value) && ParseBool(value.Trim()),
                 };
+            case "Byte":
+            {
+                var property = new BytePropertyData(fname)
+                {
+                    ByteType = BytePropertyType.Byte,
+                    EnumType = NewSchemaName(asset, "None"),
+                };
+                if (!string.IsNullOrWhiteSpace(value))
+                {
+                    property.Value = byte.Parse(value.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture);
+                }
+
+                return property;
+            }
+            case "Int8":
+                return new Int8PropertyData(fname)
+                {
+                    Value = string.IsNullOrWhiteSpace(value) ? (sbyte)0 : sbyte.Parse(value.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture),
+                };
+            case "Int16":
+                return new Int16PropertyData(fname)
+                {
+                    Value = string.IsNullOrWhiteSpace(value) ? (short)0 : short.Parse(value.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture),
+                };
             case "Int":
                 return new IntPropertyData(fname)
                 {
                     Value = string.IsNullOrWhiteSpace(value) ? 0 : int.Parse(value.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture),
+                };
+            case "Int64":
+                return new Int64PropertyData(fname)
+                {
+                    Value = string.IsNullOrWhiteSpace(value) ? 0L : long.Parse(value.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture),
+                };
+            case "UInt16":
+                return new UInt16PropertyData(fname)
+                {
+                    Value = string.IsNullOrWhiteSpace(value) ? (ushort)0 : ushort.Parse(value.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture),
+                };
+            case "UInt32":
+                return new UInt32PropertyData(fname)
+                {
+                    Value = string.IsNullOrWhiteSpace(value) ? 0u : uint.Parse(value.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture),
+                };
+            case "UInt64":
+                return new UInt64PropertyData(fname)
+                {
+                    Value = string.IsNullOrWhiteSpace(value) ? 0ul : ulong.Parse(value.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture),
                 };
             case "Float":
                 return new FloatPropertyData(fname)
@@ -4020,12 +4070,23 @@ public sealed class UAssetWorkbench
                 {
                     Value = string.IsNullOrWhiteSpace(value) ? 0d : ParseDouble(value.Trim()),
                 };
-            case "Name":
+            case "Enum":
             {
-                var nameValue = string.IsNullOrWhiteSpace(value) ? "None" : value.Trim();
-                asset.AddNameReference(new FString(nameValue));
-                return new NamePropertyData(fname) { Value = new FName(asset, nameValue) };
+                if (string.IsNullOrWhiteSpace(column.StructType))
+                {
+                    throw new InvalidOperationException(
+                        $"Schema column '{name}' uses kind '{column.Kind}' but has no enum type (for example EFortWeaponReloadType).");
+                }
+
+                var enumType = NewSchemaName(asset, column.StructType.Trim());
+                var enumValue = NewSchemaName(asset, string.IsNullOrWhiteSpace(value) ? "None" : value.Trim());
+                return new EnumPropertyData(fname) { EnumType = enumType, Value = enumValue };
             }
+            case "Name":
+                return new NamePropertyData(fname)
+                {
+                    Value = NewSchemaName(asset, string.IsNullOrWhiteSpace(value) ? "None" : value.Trim()),
+                };
             case "String":
                 return new StrPropertyData(fname) { Value = new FString(value ?? string.Empty) };
             case "Text":
@@ -4036,8 +4097,22 @@ public sealed class UAssetWorkbench
                     Value = new FString(string.Empty),
                     CultureInvariantString = new FString(value ?? string.Empty),
                 };
+            case "Object":
+            {
+                var index = string.IsNullOrWhiteSpace(value)
+                    ? 0
+                    : int.Parse(value.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture);
+                if (index > (asset.Exports?.Count ?? 0) || -index > (asset.Imports?.Count ?? 0))
+                {
+                    throw new InvalidOperationException(
+                        $"Schema column '{name}' uses object package index {index}, which is outside the new asset (imports: {asset.Imports?.Count ?? 0}).");
+                }
+
+                return new ObjectPropertyData(fname) { Value = FPackageIndex.FromRawIndex(index) };
+            }
             default:
-                throw new NotSupportedException($"Schema column '{name}' uses kind '{column.Kind}', which is not supported in a standard schema.");
+                throw new NotSupportedException(
+                    $"Schema column '{name}' uses kind '{column.Kind}', which is not supported when creating a standard schema table. Supported kinds: Bool, Byte, Int8, Int16, Int, Int64, UInt16, UInt32, UInt64, Float, Double, Enum, Name, String, Text, Object.");
         }
     }
 

@@ -1607,7 +1607,7 @@ public sealed partial class MainWindow : Window
         var preview = AssetDialogPreview();
         void Update()
         {
-            var schema = DataTableSchemas.ForRowStruct(structBox.Text);
+            var schema = DataTableSchemas.ForTableName(nameBox.Text) ?? DataTableSchemas.ForRowStruct(structBox.Text);
             var table = SafeAssetStem(nameBox.Text, "NewTable");
             var columns = schemaCheck.IsChecked == true && schema is not null
                 ? $"{schema.Columns.Count} schema columns"
@@ -3693,7 +3693,7 @@ public sealed partial class MainWindow : Window
         var preview = AssetDialogPreview();
         void Update()
         {
-            var schema = DataTableSchemas.ForRowStruct(structBox.Text);
+            var schema = DataTableSchemas.ForTableName(nameBox.Text) ?? DataTableSchemas.ForRowStruct(structBox.Text);
             var columns = schemaCheck.IsChecked == true && schema is not null && !string.IsNullOrWhiteSpace(rowBox.Text)
                 ? $"{schema.Columns.Count} schema columns"
                 : "no schema columns";
@@ -3738,7 +3738,9 @@ public sealed partial class MainWindow : Window
             return;
         }
 
-        var schema = schemaCheck.IsChecked == true ? DataTableSchemas.ForRowStruct(structBox.Text) : null;
+        var schema = schemaCheck.IsChecked == true
+            ? (DataTableSchemas.ForTableName(nameBox.Text) ?? DataTableSchemas.ForRowStruct(structBox.Text))
+            : null;
         var columns = schema is not null && !string.IsNullOrWhiteSpace(rowBox.Text) ? schema.Columns : null;
         if (await UAssetViewModel.CreateDataTableAsync(output, nameBox.Text, structBox.Text, rowBox.Text, splitCheck.IsChecked == true, overwrite: true, columns))
         {

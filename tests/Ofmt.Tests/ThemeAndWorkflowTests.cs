@@ -932,7 +932,7 @@ public sealed class ThemeAndWorkflowTests
             Assert.Contains(key, cli);
         }
 
-        Assert.Contains("DataTableSchemas.ForRowStruct", assetCli);
+        Assert.Contains("DataTableSchemas.Resolve", assetCli);
         Assert.Contains("no-schema", assetCli);
     }
 }

@@ -120,6 +120,60 @@ Statistiken wie Schaden, Feuerrate, Magazin und Nachladezeit stehen in Fortnite 
 
 Fehlt die DataTable, wird die Waffe trotzdem angezeigt, die Stats fehlen aber mit klarer Warnung; Stat-Änderungen und der UAssetGUI-Weg für die DataTable sind dann gesperrt. Fehlt die Zeile in der Tabelle, gibt es ebenfalls eine Warnung.
 
+### 3.2.1 Vollständige Waffenwerte: AthenaRangedWeapons, AthenaMeleeWeapons und saisonale *RangedWeapons
+
+OFMT liest und schreibt Waffen-DataTables **dynamisch aus der jeweiligen Zeilenstruktur**: Der Stat-Editor (`WeaponStatEditor.Load`/`SaveOverride`) und der DataTable-Grid-Editor (`DataTableGridEditor.Open`/`SetCell`/`Save`) übernehmen jede tatsächlich in der Zeile vorhandene Spalte – unabhängig davon, ob sie im Schema steht, umbenannt ist oder erst in einer späteren 14.x-Tabelle dazukam. Es gibt keine 13-Spalten-Beschränkung in der Anzeige oder beim Speichern. Jede Zeile wird beim Laden vollständig aufgelistet; Änderungen werden über den UAssetAPI-Workbench-Pfad geschrieben und nach dem Speichern erneut gelesen (Read-back-Prüfung). Der Grid-Editor übernimmt dabei den kanonischen Wert aus dem Asset (z. B. Enum-Vollname, normalisierte Zahl, Objekt-Index), damit UI und Speicherprüfung identisch sind.
+
+**Tabellenerkennung (`DataTableSchemas.ForTableName` / `Resolve`):** `AthenaRangedWeapons` und alle saisonalen Varianten mit `RangedWeapons`/`RangedWeapon` im Namen (z. B. `AthenaRangedWeapons_SX`, `AthenaRangedWeapons_S16`, `SeasonalRangedWeapons`; Pfad und `.uasset`-Endung werden ignoriert) nutzen das vollständige Ranged-Schema; `AthenaMeleeWeapons` und `*MeleeWeapons*` das Melee-Schema. `AthenaMeleeWeapons` wird vor der Ranged-Erkennung geprüft.
+
+**Schemas für neue Tabellen** (`DataTableSchemas.RangedWeapon`, `MeleeWeapon`, `SeasonalRangedWeapon`):
+
+- **Ranged (`FortRangedWeaponStats`, 164 Spalten):** 68 Basisfelder (`FFortBaseWeaponStats`) + 96 Ranged-Felder (`FFortRangedWeaponStats`). Gültig für `AthenaRangedWeapons` und saisonale `*RangedWeapons`.
+- **Melee (`FortMeleeWeaponStats`, 78 Spalten):** dieselben 68 Basisfelder + 10 Melee-Felder (`FFortMeleeWeaponStats`).
+- **Saisonal:** gleiche Spalten und Row-Struct wie `AthenaRangedWeapons` (`SeasonalRangedWeapon` ist ein Alias auf `RangedWeapon`).
+- **Nicht-skalare Spalten:** `NamedWeightRow`, `DmgScaleTableRow`, `EnvDmgScaleTableRow`, `ImpactDmgScaleTableRow`, `SurfaceRatioRowName`, `DurabilityRowName` (`Name`), `ReloadType` (`Enum`, `EFortWeaponReloadType`) sowie `DmgScaleTable`, `EnvDmgScaleTable`, `ImpactDmgScaleTable` (`Object`, CurveTable), `Durability` (`Object`, DataTable) und `ChargeDamageMultiplierCurve` (`Object`, CurveFloat). Diese werden beim Anlegen einer neuen Tabelle mit ihrem echten Typ vorbefüllt (`AddTableColumn`), nicht als Float/Name-Ersatz.
+- **Kompatibilität:** `DataTableSchemas.Weapon` / `ForItem(ItemKind.Weapon)` bleibt der kompakte 13-Spalten-Startsatz für generische neue Tabellen (`<ItemId>_Stats`). Sobald der Tabellenname eine Athena-/saisonale Waffentabelle ist (oder `ForRowStruct` mit passendem Tabellennamen bzw. `FortMeleeWeaponStats` aufgerufen wird), liefern `ForTableName`/`Resolve` das vollständige Schema. Das Item-Studio und der generische DataTable-Dialog nutzen diese Auflösung; `ItemDataTableService.CreateForItem` legt alle Schema-Spalten inklusive Enum-/Object-Spalten an.
+
+**Spaltenlisten (Quelle: 4.26.0-14456520+++Fortnite+Release-14.30-SDK-Dump, gleiche Season/UE-4.26 wie 14.60; kein 14.60-Build vorhanden):**
+
+Gemeinsame Basis `FFortBaseWeaponStats` (68, in dieser Reihenfolge):
+  `BaseLevel`, `NamedWeightRow`, `DmgPB`, `DmgMid`, `DmgLong`, `DmgMaxRange`
+  `EnvDmgPB`, `EnvDmgMid`, `EnvDmgLong`, `EnvDmgMaxRange`, `ImpactDmgPB`, `ImpactDmgMid`
+  `ImpactDmgLong`, `ImpactDmgMaxRange`, `bForceControl`, `RngPB`, `RngMid`, `RngLong`
+  `RngMax`, `DmgScaleTable`, `DmgScaleTableRow`, `DmgScale`, `EnvDmgScaleTable`, `EnvDmgScaleTableRow`
+  `EnvDmgScale`, `ImpactDmgScaleTable`, `ImpactDmgScaleTableRow`, `ImpactDmgScale`, `SurfaceRatioRowName`, `DamageZone_Light`
+  `DamageZone_Normal`, `DamageZone_Critical`, `DamageZone_Vulnerability`, `KnockbackMagnitude`, `MidRangeKnockbackMagnitude`, `LongRangeKnockbackMagnitude`
+  `KnockbackZAngle`, `StunTime`, `StunScale`, `Durability`, `DurabilityRowName`, `DurabilityScale`
+  `DurabilityPerUse`, `FullChargeDurabilityPerUse`, `DiceCritChance`, `DiceCritDamageMultiplier`, `ReloadTime`, `ReloadScale`
+  `ReloadType`, `bAllowReloadInterrupt`, `bReloadInterruptIsImmediate`, `NumIndividualBulletsToReload`, `ClipSize`, `ClipScale`
+  `InitialClips`, `CartridgePerFire`, `AmmoCostPerFire`, `MaxAmmoCostPerFire`, `MinChargeTime`, `MaxChargeTime`
+  `ChargeDownTime`, `bAutoDischarge`, `MaxChargeTimeUntilDischarge`, `MinChargeDamageMultiplier`, `MaxChargeDamageMultiplier`, `ChargeDamageMultiplierCurve`
+  `EquipAnimRate`, `QuickBarSlotCooldownDuration`
+
+Ranged zusätzlich `FFortRangedWeaponStats` (96):
+  `Spread`, `SpreadDownsights`, `StandingStillSpreadMultiplier`, `AthenaCrouchingSpreadMultiplier`, `AthenaJumpingFallingSpreadMultiplier`, `AthenaSprintingSpreadMultiplier`
+  `MinSpeedForSpreadMultiplier`, `MaxSpeedForSpreadMultiplier`, `SpreadDownsightsAdditionalCooldownTime`, `HeatX1`, `HeatY1`, `HeatX2`
+  `HeatY2`, `HeatX3`, `HeatY3`, `HeatXScale`, `HeatYScale`, `CoolX1`
+  `CoolY1`, `CoolX2`, `CoolY2`, `CoolX3`, `CoolY3`, `CoolXScale`
+  `CoolYScale`, `PerfectAimCooldown`, `BulletsPerCartridge`, `FiringRate`, `ROFScale`, `BurstFiringRate`
+  `FiringRateDownsightsMultiplier`, `AutofireRange`, `AutofireAcquisitionDelay`, `AutofireDBNOAcquisitionDelay`, `AutofireAcquisitionRechargeTime`, `AutofireReleaseTime`
+  `AutofireCooldown`, `RecoilVert`, `RecoilVertScale`, `RecoilVertScaleGamepad`, `VertRecoilDownChance`, `RecoilHoriz`
+  `RecoilHorizScale`, `RecoilHorizScaleGamepad`, `RecoilInterpSpeed`, `RecoilRecoveryInterpSpeed`, `RecoilRecoveryDelay`, `RecoilRecoveryFraction`
+  `RecoilDownsightsMultiplier`, `AthenaRecoilMagnitudeMin`, `AthenaRecoilMagnitudeMax`, `AthenaRecoilMagnitudeScale`, `AthenaRecoilAngleMin`, `AthenaRecoilAngleMax`
+  `AthenaRecoilRollMagnitudeMin`, `AthenaRecoilRollMagnitudeMax`, `AthenaRecoilInterpSpeed`, `AthenaRecoilRecoveryInterpSpeed`, `AthenaRecoilDownsightsMultiplier`, `AthenaRecoilHipFireMultiplier`
+  `AthenaAimAssistRange`, `ADSTransitionInTime`, `ADSTransitionOutTime`, `MaxSpareAmmo`, `BulletsPerTracer`, `AIDelayBeforeFiringMin`
+  `AIDelayBeforeFiringMax`, `AIFireDurationMin`, `AIFireDurationMax`, `AIMinSpreadDuration`, `AIMaxSpreadDuration`, `AIDurationSpreadMultiplier`
+  `AIAdditionalSpreadForTargetMovingLaterally`, `AIAthenaHearFiringNoiseRange`, `EQSDensity`, `MinApproachRange`, `MinActualRange`, `MinPreferredRange`
+  `MinPreferredRangeEQS`, `MaxPreferredRangeEQS`, `MaxPreferredRange`, `MaxActualRange`, `MaxApproachRange`, `RangeToAutomaticallyAddEnemyPawnGoals`
+  `SweepRadius`, `AutoReloadDelayOverride`, `OverheatingMaxValue`, `OverheatHeatingValue`, `FullChargeOverheatHeatingValue`, `OverheatingCoolingValue`
+  `HeatingCooldownDelay`, `OverheatedCooldownDelay`, `bCoolOverheatWhileCharging`, `FortHomingTurnSpeedMin`, `FortHomingTurnSpeedMax`, `FortHomingTimeUntilMaxTurnSpeed`
+
+Melee zusätzlich `FFortMeleeWeaponStats` (10):
+  `RangeVSEnemies`, `ConeYawAngle`, `ConePitchAngle`, `SwingPlaySpeed`, `SwingTime`, `BuildingConeAngle`
+  `BuildingConeAnglePitch`, `RangeVSBuildings2D`, `RangeVSBuildingsZ`, `RangeVSWeakSpots`
+
+**Einordnung der Quelle:** Der 14.30-Dump ist die nächstliegende verfügbare UE-4.26-Referenz für 14.60; die in `docs/PHASE4_WEAPON_MODDING.md` Abschnitt 2.1 genannten, aus echten 14.60-Headern bestätigten Felder (`DmgPB`, `DmgMid`, `DmgLong`, `DmgMaxRange`, `FiringRate`, `ClipSize`, `ReloadTime`, `MaxSpareAmmo`, `BulletsPerCartridge`, `Spread`) sind enthalten. Ob ein echter 14.60-Export weitere, weniger oder anders benannte Spalten enthält, ist ohne 14.60-Dateien ungeprüft. Genau dafür ist der Editor dynamisch: Vorhandene Spalten werden auch ohne Schema angezeigt und bearbeitet (Test mit zusätzlichen Spalten `OfmtCustomDynamicFloat` und `OfmtCustomDynamicEnum` in `tests/Ofmt.Tests/WeaponStatsCoverageTests.cs`), einschließlich unbekannter Skalar-, Enum-, Object- und Referenzspalten. Die Schema-Defaults sind sichere Startwerte für neue synthetische Tabellen und ersetzen keine echten 14.60-Werte.
+
 ### 3.3 Anzeige
 
 Pro Waffe:
@@ -413,7 +467,7 @@ Hinweis: Der IoStore-Test kehrt auf Maschinen ohne `retoc` zurück, ohne zu baue
 8. **Nur Standard-Properties:** Direkt bearbeitbar sind WID + eine DataTable-Zeile; keine verschachtelten Gameplay-Effekte, Actor-Klassen oder Meshes. Komplexe Properties werden gelesen/angezeigt, aber nicht direkt bearbeitet. Im UAssetGUI-Weg wird die ganze DataTable übernommen; alle Zeilen erscheinen im Diff und die vollständigen Property-Snapshots werden im Roundtrip verglichen. Nicht vom Reader ausgeparste Bestandteile können im Diff nur über die Datei-Hash-Zeile erscheinen.
 9. **DataTable muss vorliegen:** Ohne `AthenaRangedWeapons.uasset` (oder passende Tabelle) fehlen Stats, und der UAssetGUI-Weg für die DataTable ist gesperrt. Die bearbeitete DataTable muss die ursprüngliche Ziel-Zeile enthalten; zeigt eine bearbeitete WID zusätzlich auf eine andere Zeile, warnt OFMT und prüft/diffed die Tabelle weiterhin gegen die Ziel-Zeile.
 10. **Ersetzen kopiert nur die WID:** Abhängigkeiten der Custom-/Quellwaffe (Meshes, Ammo-Assets, andere Tabellen) werden nicht mitgepackt. Der eigene `WeaponStatHandle` muss auf eine im Ziel-Build vorhandene Zeile zeigen. Klassenwechsel kann im Spiel unbrauchbar sein.
-11. **Unbekannte DataTable-/Stat-Struktur:** Der Reader geht von DataTable-Zeilen mit den genannten Feldern aus. Weicht 14.60 davon ab oder nutzt andere Tabellen, werden Werte ggf. nicht erkannt.
+11. **Unbekannte DataTable-/Stat-Struktur:** Der Reader liest jede tatsächliche Zeilenspalte dynamisch; Stat- und DataTable-Grid-Editor zeigen und bearbeiten alle vorhandenen Spalten (inkl. AthenaRangedWeapons, AthenaMeleeWeapons und saisonaler *RangedWeapons). Die vollständigen Schemas (164 Ranged-/78 Melee-Spalten) stammen aus dem UE-4.26-14.30-SDK-Dump; ein Abgleich mit echten 14.60-Tabellen steht aus. Zusätzliche oder abweichende 14.60-Spalten erscheinen im Editor automatisch, werden aber nicht durch ein Schema vorbefüllt.
 12. **Pakete sind nicht im Spiel getestet:** Kein Start von Fortnite, kein Laden im Build, kein Anti-Cheat-/Online-Test. Das Paket ist strukturell verifiziert, mehr nicht.
 13. **IoStore nur mit `retoc`:** externes Werkzeug, nicht mitgeliefert; Ausgabe hängt von der `retoc`-Version ab. Auf diesem Rechner wurde `retoc 0.1.5` verwendet.
 14. **Unverschlüsselte klassische Paks:** Der direkte Pak-Scan liest nur unverschlüsselte Paks und nur Asset-Endungen; große Build-Paks werden nicht als Content-Quelle empfohlen (besser exportierte `.uasset/.uexp`).
