@@ -146,7 +146,7 @@ public static class ItemViewportPayloadBuilder
             ? (item.AmmoText == "—" ? string.Empty : item.AmmoText)
             : FirstPropertyValue(item, "AmmoType", "AmmoData", "Ammo", "AmmoName", "AmmoClass");
         ammoType = ShortenReference(ammoType);
-        var description = CleanCardText(FirstPropertyValue(item, "Description"));
+        var description = CleanCardText(FirstPropertyValue(item, "Description", "ItemDescription", "LongDescription", "ShortDescription"));
 
         return new ItemViewportPayload(
             item.Id,

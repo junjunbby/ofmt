@@ -173,8 +173,8 @@ public static class UAssetOpenGuard
             }
 
             p = SkipFString(bytes, p, name); // FolderName
-            p += 4; // PackageFlags
-            RequireBytes(bytes, p, 0, name);
+            var packageFlags = ReadUInt32(bytes, ref p, name);
+            var isFilterEditorOnly = (packageFlags & 0x80000000u) != 0;
 
             var nameCount = ReadInt32(bytes, ref p, name);
             var nameOffset = ReadInt32(bytes, ref p, name);
@@ -185,9 +185,9 @@ public static class UAssetOpenGuard
                 RequireBytes(bytes, p, 0, name);
             }
 
-            if (ue4 >= ObjectVersion.VER_UE4_ADDED_PACKAGE_SUMMARY_LOCALIZATION_ID)
+            if (!isFilterEditorOnly && ue4 >= ObjectVersion.VER_UE4_ADDED_PACKAGE_SUMMARY_LOCALIZATION_ID)
             {
-                p = SkipFString(bytes, p, name); // LocalizationId
+                p = SkipFString(bytes, p, name); // LocalizationId (editor-only summary field)
             }
 
             if (ue4 >= ObjectVersion.VER_UE4_SERIALIZE_TEXT_IN_PACKAGES)
@@ -530,6 +530,14 @@ public static class UAssetOpenGuard
         }
 
         return p + (int)byteCount;
+    }
+
+    private static uint ReadUInt32(byte[] bytes, ref int p, string fileName)
+    {
+        RequireBytes(bytes, p, 4, fileName);
+        var value = BitConverter.ToUInt32(bytes, p);
+        p += 4;
+        return value;
     }
 
     private static int ReadInt32(byte[] bytes, ref int p, string fileName)

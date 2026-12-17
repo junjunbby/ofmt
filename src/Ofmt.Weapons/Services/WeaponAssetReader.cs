@@ -472,6 +472,9 @@ public sealed class WeaponAssetReader
         string? displayNameText = null;
         string? descriptionText = null;
         string? shortDescriptionText = null;
+        var descriptionRank = int.MaxValue;
+        var shortDescriptionRank = int.MaxValue;
+        var ammoRank = int.MaxValue;
         PropertyData? handleProperty = null;
         StatReference statRef = default;
         string? statTablePath = null;
@@ -484,28 +487,39 @@ public sealed class WeaponAssetReader
         {
             var rawName = property.Name.ToString();
             var built = BuildProperty(WeaponRoles.Weapon, session.FilePath, property, session.Asset);
-            if (built.Kind == WeaponPropertyKind.Enum && rawName == "Rarity")
+            if (built.Kind == WeaponPropertyKind.Enum && rawName.Equals("Rarity", StringComparison.OrdinalIgnoreCase))
             {
                 rarity = built.RawValue;
             }
 
-            if (rawName == "DisplayName")
+            var descriptionMatch = AliasRank(rawName, DescriptionAliases);
+            var shortDescriptionMatch = AliasRank(rawName, ShortDescriptionAliases);
+            var ammoMatch = AliasRank(rawName, AmmoAliases);
+
+            if (rawName.Equals("DisplayName", StringComparison.OrdinalIgnoreCase))
             {
-                displayNameText = CleanDisplayName(built.DisplayValue);
+                displayNameText ??= CleanDisplayName(built.DisplayValue);
             }
-            else if (rawName == "Description")
+
+            if (descriptionMatch >= 0 && descriptionMatch < descriptionRank)
             {
                 descriptionText = CleanDisplayName(built.DisplayValue);
+                descriptionRank = descriptionMatch;
             }
-            else if (rawName == "ShortDescription")
+
+            if (shortDescriptionMatch >= 0 && shortDescriptionMatch < shortDescriptionRank)
             {
                 shortDescriptionText = CleanDisplayName(built.DisplayValue);
+                shortDescriptionRank = shortDescriptionMatch;
             }
-            else if (rawName == "AmmoData")
+
+            if (ammoMatch >= 0 && ammoMatch < ammoRank)
             {
-                ammoName = DeriveObjectName(built.RawValue);
+                ammoName = NormalizeAmmoName(built.RawValue);
+                ammoRank = ammoMatch;
             }
-            else if (rawName == "WeaponStatHandle")
+
+            if (rawName == "WeaponStatHandle")
             {
                 handleProperty = property;
                 statRef = ParseStatReference(session.Asset, property);
@@ -523,6 +537,31 @@ public sealed class WeaponAssetReader
             }
 
             properties.Add(built);
+        }
+
+        // Real 14.60 WIDs keep AmmoData / DisplayName; other versions or exports may use
+        // Description/AmmoType aliases. Surface unknown variants clearly instead of silently
+        // dropping them, so the editor shows why a text/ammo value is empty.
+        foreach (var property in session.NormalExport.Data)
+        {
+            var rawName = property.Name.ToString();
+            if (rawName.Contains("Description", StringComparison.OrdinalIgnoreCase) &&
+                AliasRank(rawName, DescriptionAliases) < 0 &&
+                AliasRank(rawName, ShortDescriptionAliases) < 0)
+            {
+                warnings.Add(
+                    $"WID property '{rawName}' looks like a description but is not a recognised property name. " +
+                    $"OFMT reads {FormatAliasList(DescriptionAliases)} and {FormatAliasList(ShortDescriptionAliases)}; " +
+                    "the editor leaves the description empty and changes to unknown properties are rejected.");
+            }
+
+            if (rawName.Contains("Ammo", StringComparison.OrdinalIgnoreCase) &&
+                AliasRank(rawName, AmmoAliases) < 0)
+            {
+                warnings.Add(
+                    $"WID property '{rawName}' looks like an ammo type but is not a recognised property name. " +
+                    $"OFMT reads {FormatAliasList(AmmoAliases)}; the ammo chip stays empty.");
+            }
         }
 
         if (classification.Supported && statRef.HasHandle)
@@ -1000,6 +1039,38 @@ public sealed class WeaponAssetReader
         var path = !string.IsNullOrWhiteSpace(assetName) ? assetName! : packageName ?? string.Empty;
         var subPath = property.Value.SubPathString?.ToString();
         return string.IsNullOrWhiteSpace(subPath) ? path : $"{path}:{subPath}";
+    }
+
+    private static readonly string[] DescriptionAliases = ["Description", "ItemDescription", "LongDescription"];
+    private static readonly string[] ShortDescriptionAliases = ["ShortDescription", "ShortDesc"];
+    private static readonly string[] AmmoAliases = ["AmmoData", "AmmoType", "AmmoName", "AmmoClass", "Ammo"];
+
+    private static int AliasRank(string name, string[] aliases)
+    {
+        for (var index = 0; index < aliases.Length; index++)
+        {
+            if (name.Equals(aliases[index], StringComparison.OrdinalIgnoreCase))
+            {
+                return index;
+            }
+        }
+
+        return -1;
+    }
+
+    private static string FormatAliasList(string[] aliases) => string.Join(", ", aliases);
+
+    private static string? NormalizeAmmoName(string raw)
+    {
+        var value = (raw ?? string.Empty).Trim();
+        if (value.Length == 0)
+        {
+            return null;
+        }
+
+        // SoftObject/AssetObject paths become the readable asset name; plain names/enums
+        // (for example "Ammo:Heavy" or "EFortAmmoType::Rifle") stay intact.
+        return value.Contains('/') || value.Contains('.') ? DeriveObjectName(value) : value;
     }
 
     private static string DeriveObjectName(string raw)
