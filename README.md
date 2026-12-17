@@ -27,7 +27,7 @@ OFMT works only on local files that you provide. Original files are never overwr
 
 ## Download
 
-The [latest release](https://github.com/junjunbby/ofmt/releases) contains one file: **`ofmt.exe`**. It is a self-contained Windows x64 single-file build of the OFMT desktop app; no installer and no separate DLLs are needed. Run it directly; on first start, the app extracts its runtime and bundled tools to your user temp and local data folders. The prebuilt executable does not require the .NET SDK.
+The [latest release](https://github.com/junjunbby/ofmt/releases) contains one file: **`ofmt.exe`**. It is a self-contained Windows x64 single-file build of the OFMT desktop app; no installer and no separate DLLs are needed. Run it directly; on first start, the app extracts its runtime to a temporary folder, and bundled tools (`repak`, `retoc`) are extracted on first use. The prebuilt executable does not require the .NET SDK.
 
 Requirements for the prebuilt executable: Windows 10/11 x64 and the Microsoft Edge WebView2 Runtime.
 

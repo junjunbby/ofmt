@@ -33,6 +33,9 @@ public sealed record StudioToolDetectionOptions
     public bool ProbeVersions { get; init; } = true;
 
     public IReadOnlyDictionary<StudioToolKind, string>? ConfiguredPaths { get; init; }
+
+    /// <summary>Fall back to the repak/retoc binaries bundled with OFMT when no installed or configured copy is found.</summary>
+    public bool IncludeBundledTools { get; init; } = true;
 }
 
 /// <summary>
@@ -122,16 +125,6 @@ public sealed class StudioToolDetector
             }
         }
 
-        if (found is null && kind is StudioToolKind.Repak or StudioToolKind.Retoc && OperatingSystem.IsWindows())
-        {
-            var bundled = kind == StudioToolKind.Repak ? BundledTools.FindBundledRepak() : BundledTools.FindBundledRetoc();
-            if (bundled is not null)
-            {
-                searched.Add(bundled);
-                found = bundled;
-            }
-        }
-
         var directories = new List<string>();
         directories.AddRange(_extraDirectories);
         if (options.SearchDirectories is not null)
@@ -187,6 +180,17 @@ public sealed class StudioToolDetector
             if (found is null && kind == StudioToolKind.Blender)
             {
                 found = FindNestedBlender(directory);
+            }
+        }
+
+        if (found is null && options.IncludeBundledTools && OperatingSystem.IsWindows() &&
+            (kind is StudioToolKind.Repak or StudioToolKind.Retoc))
+        {
+            var bundled = kind == StudioToolKind.Repak ? BundledTools.FindBundledRepak() : BundledTools.FindBundledRetoc();
+            if (bundled is not null)
+            {
+                searched.Add(bundled);
+                found = bundled;
             }
         }
 

@@ -667,6 +667,7 @@ public sealed class ItemStudioTests
         {
             SearchDirectories = [emptyDirectory],
             IncludeSystemPaths = false,
+            IncludeBundledTools = false,
             ProbeVersions = false,
         });
         Assert.All(missing, tool =>

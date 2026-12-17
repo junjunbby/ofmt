@@ -89,7 +89,7 @@ jobs:
           $notes = @(
             'OFMT is a local Windows workbench for Fortnite 14.60 assets and Unreal Engine 4.26 cooking.',
             '',
-            'This release contains one file: `ofmt.exe`, a self-contained Windows x64 single-file build of the OFMT desktop app. Run it directly; no installer and no separate DLLs are needed. On first start, the app extracts its runtime and bundled tools to your user temp and local data folders.',
+            'This release contains one file: `ofmt.exe`, a self-contained Windows x64 single-file build of the OFMT desktop app. Run it directly; no installer and no separate DLLs are needed. On first start, the app extracts its runtime to a temporary folder, and the bundled tools (`repak`, `retoc`) are extracted on first use.',
             '',
             'Highlights:',
             '- Item modding: scan items and weapons, edit properties, compare changes, build and deploy mod packages.',
