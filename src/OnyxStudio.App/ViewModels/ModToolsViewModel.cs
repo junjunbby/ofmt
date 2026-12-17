@@ -66,6 +66,7 @@ public sealed class ModToolsViewModel : ObservableObject
     private readonly AppSettings _settings;
     private WeaponStatDocument? _statDocument;
     private string? _lastBaseName;
+    private readonly List<(string BaseName, string? ManifestPath)> _batchInstalled = [];
 
     private string _weaponPath = string.Empty;
     private string _mappingsPath = string.Empty;
@@ -373,9 +374,19 @@ public sealed class ModToolsViewModel : ObservableObject
 
         var installText = request.Install ? "installed into Paks folder" : "built only (no Paks folder set)";
         BatchSummary = $"{result.Summary} {installText}.";
+        _batchInstalled.Clear();
+        foreach (var item in result.Items)
+        {
+            if (item.Success && item.Result?.Install is { } installed)
+            {
+                _batchInstalled.Add((item.Result.Build.PakBaseName, installed.ManifestPath));
+            }
+        }
+
         if (result.Items.LastOrDefault(item => item.Success)?.Result is { Install: not null } lastInstall)
         {
-            InstallSummary = lastInstall.Install!.Summary + Environment.NewLine + "Manifest: " + lastInstall.Install.ManifestPath;
+            InstallSummary = lastInstall.Install!.Summary + Environment.NewLine + "Manifest: " + lastInstall.Install.ManifestPath +
+                (_batchInstalled.Count > 1 ? Environment.NewLine + $"Batch: {_batchInstalled.Count} packages installed. UNINSTALL / ROLLBACK removes all of them." : string.Empty);
         }
 
         Log(BatchSummary);
@@ -384,21 +395,41 @@ public sealed class ModToolsViewModel : ObservableObject
 
     public Task RunOneClickAsync() => RunAsync("One click: loading, changing, building, installing…", async () =>
     {
-        if (SelectedPreset is null)
+        var statEdits = new List<WeaponPropertyEdit>();
+        if (_statDocument is not null && StatRows.Count > 0 && !string.IsNullOrWhiteSpace(WeaponPath))
         {
-            throw new InvalidOperationException("Choose a preset first.");
+            try
+            {
+                if (Path.GetFullPath(_statDocument.WeaponPath).Equals(Path.GetFullPath(WeaponPath.Trim().Trim('"')), StringComparison.OrdinalIgnoreCase))
+                {
+                    statEdits = StatRows
+                        .Where(row => row.IsChanged && row.Editable)
+                        .Select(row => new WeaponPropertyEdit(WeaponRoles.Stats, row.Name, row.NewValue.Trim()))
+                        .ToList();
+                }
+            }
+            catch (Exception exception) when (exception is ArgumentException or NotSupportedException or PathTooLongException)
+            {
+                // Invalid path is reported by the workflow below.
+            }
+        }
+
+        if (SelectedPreset is null && statEdits.Count == 0)
+        {
+            throw new InvalidOperationException("Choose a preset or edit at least one stat value in the stat table first.");
         }
 
         var preset = SelectedPreset;
-        var parameter = RarityParameter;
+        var parameter = preset?.ParameterName is null ? null : RarityParameter;
         var loadOrder = ParseLoadOrder();
         var request = new OneClickModRequest
         {
             WeaponPath = WeaponPath,
             ModName = ModName,
             PakLoadOrder = loadOrder,
-            PresetId = preset.Id,
+            PresetId = preset?.Id,
             PresetParameter = parameter,
+            Edits = statEdits.Count == 0 ? null : statEdits,
             WorkspaceRoot = WorkspaceRoot,
             PaksFolder = PaksFolder,
             Install = true,
@@ -439,6 +470,40 @@ public sealed class ModToolsViewModel : ObservableObject
 
     public Task UninstallAsync() => RunAsync("Uninstalling / rolling back last mod…", async () =>
     {
+        if (_batchInstalled.Count > 0)
+        {
+            var paksFolder = PaksFolder;
+            var entries = _batchInstalled.ToList();
+            var removed = new List<string>();
+            var errors = new List<string>();
+            foreach (var entry in entries)
+            {
+                try
+                {
+                    var rollback = await Task.Run(() => new ModInstallerService().Rollback(paksFolder, entry.BaseName, entry.ManifestPath));
+                    removed.Add(rollback.Summary);
+                }
+                catch (Exception exception) when (exception is not OutOfMemoryException and not OperationCanceledException)
+                {
+                    errors.Add($"{entry.BaseName}: {exception.Message}");
+                }
+            }
+
+            _batchInstalled.Clear();
+            _lastBaseName = null;
+            LastManifestPath = null;
+            var summary = $"Batch rollback: {removed.Count} package(s) removed, {errors.Count} failed." +
+                (errors.Count == 0 ? string.Empty : " Errors: " + string.Join(" | ", errors));
+            InstallSummary = summary + Environment.NewLine + string.Join(Environment.NewLine, removed);
+            Log(summary);
+            if (errors.Count > 0)
+            {
+                throw new InvalidOperationException(summary);
+            }
+
+            return summary;
+        }
+
         var baseName = _lastBaseName;
         if (string.IsNullOrWhiteSpace(baseName))
         {

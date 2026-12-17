@@ -2373,7 +2373,7 @@
                                             </StackPanel>
                                             <TextBox Grid.Column="1" Text="{x:Bind NewValue, Mode=TwoWay}" Style="{StaticResource InputTextBoxStyle}"
                                                      FontSize="9" IsEnabled="{x:Bind Editable}" MinHeight="28" Padding="6,4" />
-                                            <TextBlock Grid.Column="2" Text="{x:Bind StateText}" FontSize="8" Foreground="{StaticResource TextTertiaryBrush}"
+                                            <TextBlock Grid.Column="2" Text="{x:Bind StateText, Mode=OneWay}" FontSize="8" Foreground="{StaticResource TextTertiaryBrush}"
                                                        VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
                                         </Grid>
                                     </DataTemplate>

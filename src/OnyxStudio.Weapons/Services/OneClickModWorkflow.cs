@@ -80,6 +80,7 @@ public sealed class OneClickModWorkflow
             ContainerOutput = request.ContainerOutput,
             BuildFolderPath = string.IsNullOrWhiteSpace(request.BuildFolderPath) ? null : Path.GetFullPath(request.BuildFolderPath.Trim().Trim('"')),
             RepakPath = request.RepakPath,
+            MappingsPath = mappings,
             UnrealPakPath = request.UnrealPakPath,
             RetocPath = request.RetocPath,
             UseSeparateExportFiles = request.UseSeparateExportFiles,

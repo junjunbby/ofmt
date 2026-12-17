@@ -320,6 +320,9 @@ public sealed record WeaponModRequest
 
     public string? RepakPath { get; init; }
 
+    /// <summary>Optional usmap mappings for unversioned assets (staging, verification and preflight).</summary>
+    public string? MappingsPath { get; init; }
+
     /// <summary>Optional UnrealPak.exe (UE 4.26). When set, it creates classic paks instead of the built-in packer.</summary>
     public string? UnrealPakPath { get; init; }
 

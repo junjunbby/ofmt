@@ -7,6 +7,7 @@ using OnyxStudio.Weapons.Services;
 using UAssetAPI;
 using UAssetAPI.ExportTypes;
 using UAssetAPI.PropertyTypes.Objects;
+using UAssetAPI.PropertyTypes.Structs;
 using UAssetAPI.UnrealTypes;
 
 namespace OnyxStudio.Tests;
@@ -718,5 +719,72 @@ public sealed class RoundBTests
         Assert.Contains("RunBatchBuildAsync", vm);
         var settingsVm = File.ReadAllText(Path.Combine(TestPaths.Root, "src", "OnyxStudio.App", "ViewModels", "PathSettingsViewModel.cs"));
         Assert.Contains("UnrealPakPath", settingsVm);
+    }
+
+    [Fact]
+    public void StructuredCodec_HandlesGuidDateTimeBoxAndPerPlatformArrays()
+    {
+        var guid = new GuidPropertyData(FName.DefineDummy(null, "G")) { Value = Guid.Parse("00112233-4455-6677-8899-aabbccddeeff") };
+        Assert.True(StructuredValueCodec.TryDescribe(guid, out var guidType, out var guidText));
+        Assert.Equal("Guid", guidType);
+        Assert.Contains("00112233", guidText);
+        Assert.True(StructuredValueCodec.TryApply(guid, "11111111-2222-3333-4444-555555555555", out var guidError), guidError);
+        Assert.Equal(Guid.Parse("11111111-2222-3333-4444-555555555555"), guid.Value);
+        Assert.False(StructuredValueCodec.TryApply(guid, "not-a-guid", out var badGuid));
+        Assert.Contains("Guid", badGuid);
+
+        var date = new DateTimePropertyData(FName.DefineDummy(null, "D")) { Value = new DateTime(2024, 5, 6, 7, 8, 9, DateTimeKind.Utc) };
+        Assert.True(StructuredValueCodec.TryDescribe(date, out var dateType, out _));
+        Assert.Equal("DateTime", dateType);
+        Assert.True(StructuredValueCodec.TryApply(date, "2025-01-02T03:04:05.0000000Z", out var dateError), dateError);
+        Assert.Equal(2025, date.Value.Year);
+
+        var box = new BoxPropertyData(FName.DefineDummy(null, "B"))
+        {
+            Value = new TBox<FVector>(new FVector { X = 1, Y = 2, Z = 3 }, new FVector { X = 4, Y = 5, Z = 6 }, 1),
+        };
+        Assert.True(StructuredValueCodec.TryDescribe(box, out var boxType, out var boxText));
+        Assert.Equal("TBox`1", boxType);
+        Assert.Contains("Min=", boxText);
+        Assert.Contains("Max=", boxText);
+        Assert.True(StructuredValueCodec.TryApply(box, "Min=(X=10, Y=20, Z=30), Max=(X=40, Y=50, Z=60), IsValid=1", out var boxError), boxError);
+        Assert.Equal(10, box.Value.Min.X);
+        Assert.Equal(60, box.Value.Max.Z);
+
+        var perPlatform = new PerPlatformFloatPropertyData(FName.DefineDummy(null, "P")) { Value = [1f, 2f] };
+        Assert.True(StructuredValueCodec.TryDescribe(perPlatform, out var platformType, out var platformText));
+        Assert.Contains("Single[]", platformType);
+        Assert.Equal("1, 2", platformText);
+        Assert.True(StructuredValueCodec.TryApply(perPlatform, "3.5, 4.5, 5.5", out var platformError), platformError);
+        Assert.Equal([3.5f, 4.5f, 5.5f], perPlatform.Value);
+    }
+
+    [Fact]
+    public void Rollback_CorruptOrMissingBackup_StopsBeforeRemovingInstalledFiles()
+    {
+        using var workspace = new TempWorkspace();
+        var sigSource = Path.Combine(workspace.Paks, "pakchunk0-WindowsClient.sig");
+        File.WriteAllBytes(sigSource, Encoding.UTF8.GetBytes("base-signature"));
+        var existingPak = Path.Combine(workspace.Paks, "MyMod_P.pak");
+        File.WriteAllBytes(existingPak, Encoding.UTF8.GetBytes("old-pak"));
+        var sourceFolder = Path.Combine(workspace.Root, "output");
+        Directory.CreateDirectory(sourceFolder);
+        var newPak = Path.Combine(sourceFolder, "MyMod_P.pak");
+        File.WriteAllBytes(newPak, Encoding.UTF8.GetBytes("new-pak"));
+        var installer = new ModInstallerService();
+        var installed = installer.Install("MyMod_P", [newPak], workspace.Paks, allowOverwrite: true);
+        Assert.Equal("new-pak", File.ReadAllText(existingPak));
+        var backupPak = Directory.GetFiles(installed.BackupDirectory, "MyMod_P.pak", SearchOption.AllDirectories).Single();
+        File.WriteAllText(backupPak, "corrupted-backup");
+
+        var blocked = Assert.Throws<InvalidDataException>(() => installer.Rollback(workspace.Paks, "MyMod_P", installed.ManifestPath));
+        Assert.Contains("before removing", blocked.Message);
+        Assert.True(File.Exists(existingPak));
+        Assert.Equal("new-pak", File.ReadAllText(existingPak));
+
+        File.Delete(backupPak);
+        var missing = Assert.Throws<FileNotFoundException>(() => installer.Rollback(workspace.Paks, "MyMod_P", installed.ManifestPath));
+        Assert.Contains("before removing", missing.Message);
+        Assert.True(File.Exists(existingPak));
     }
 }

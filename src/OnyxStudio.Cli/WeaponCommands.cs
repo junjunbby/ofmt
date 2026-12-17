@@ -219,6 +219,7 @@ public static class WeaponCommands
         string? name = null;
         int? pakLoadOrder = null;
         string? unrealPakPath = null;
+        string? mappingsPath = null;
         string? outputRoot = null;
         string? containerOption = null;
         string? buildFolder = null;
@@ -275,6 +276,10 @@ public static class WeaponCommands
                     break;
                 case "--unrealpak":
                     unrealPakPath = Next();
+                    break;
+                case "--mappings":
+                case "--usmap":
+                    mappingsPath = Next();
                     break;
                 case "--out":
                     outputRoot = Next();
@@ -533,6 +538,7 @@ public static class WeaponCommands
             ContainerOutput = containerOutput,
             BuildFolderPath = buildFolder,
             RepakPath = settings.RepakPath,
+            MappingsPath = mappingsPath ?? settings.MappingsPath,
             UnrealPakPath = unrealPakPath ?? settings.UnrealPakPath,
             RetocPath = settings.RetocPath,
         };
@@ -625,6 +631,7 @@ public static class WeaponCommands
                 --name <modName>                  output name; *_P is appended once (default Onyx_<weaponId>)
                 --load-order <n>                  optional pakchunk number 0-9999 -> pakchunk<n>_<name>_P.pak
                 --unrealpak <UnrealPak.exe>       optional UE 4.26 UnrealPak instead of the built-in packer
+                --mappings <file.usmap>           optional mappings for unversioned assets
                 --out <workspaceDir>              workspace root (default artifacts/phase4/weapon_mods)
                 --container classic|iostore       classic V8B .pak (default) or retoc IoStore container
                 --build-folder <path>             optional build folder to check container type and warn on mismatch

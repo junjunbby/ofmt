@@ -869,9 +869,19 @@ public sealed class UAssetWorkbench
                             : "Structured value. Edit as Name=Value pairs separated by commas (for example X=1, Y=2, Z=3) or as positional values in field order.");
                 }
 
+                var fallbackBytes = TrySerializePropertyValue(property);
+                if (fallbackBytes is not null)
+                {
+                    return Leaf(exportIndex, path, name,
+                        $"Hex · {property.PropertyType?.ToString() ?? property.GetType().Name.Replace("PropertyData", string.Empty)}",
+                        $"{fallbackBytes.Length} byte(s)", UAssetValueKinds.Raw, true,
+                        rawValue: UAssetRoundTripGuard.FormatHex(fallbackBytes),
+                        hint: "Raw hex fallback for a property type without a structured editor. Edit as hex bytes, for example 01 02 FF (spaces optional). The type tag is kept; save a copy and read it back to verify.");
+                }
+
                 return Leaf(exportIndex, path, name, property.PropertyType?.ToString() ?? property.GetType().Name.Replace("PropertyData", string.Empty),
                     property.RawValue?.ToString() ?? property.ToString() ?? "(value)", UAssetValueKinds.Raw, false,
-                    hint: "This property type has no structured editor in Onyx Studio and is kept unchanged on save. The value is preserved byte-for-byte and shown in the JSON export.");
+                    hint: "This property type could not be serialized for a hex fallback and is kept unchanged on save. The value is preserved byte-for-byte and shown in the JSON export.");
         }
 
         UAssetTreeNode Leaf(
@@ -966,13 +976,24 @@ public sealed class UAssetWorkbench
         var input = newValue ?? string.Empty;
         try
         {
-            ApplyLeafValue(property, input, path);
-            VerifyReadBack(property, path, displayName, input);
+            if (IsHexFallbackProperty(property))
+            {
+                var bytes = UAssetRoundTripGuard.ParseHex(input);
+                var replacement = CreateHexFallbackProperty(property, bytes);
+                ReplacePropertyAtPath(exportIndex, path, replacement);
+                property = replacement;
+                VerifyReadBack(property, path, displayName, input);
+            }
+            else
+            {
+                ApplyLeafValue(property, input, path);
+                VerifyReadBack(property, path, displayName, input);
+            }
         }
-        catch (NotSupportedException)
+        catch (NotSupportedException exception)
         {
             RestorePropertyValue(exportIndex, path, original);
-            throw;
+            throw new NotSupportedException($"Asset '{SourceFileName}', property '{displayName}', value '{input}': {exception.Message}", exception);
         }
         catch (Exception exception) when (exception is FormatException or OverflowException or InvalidOperationException or InvalidDataException)
         {
@@ -1100,9 +1121,76 @@ public sealed class UAssetWorkbench
             case "Elements" when parent is ArrayPropertyData array && array.Value is not null:
                 array.Value[index] = replacement;
                 return;
+            case "Elements" when parent is SetPropertyData set && set.Value is not null:
+                set.Value[index] = replacement;
+                return;
             default:
                 throw new InvalidOperationException($"Cannot restore '{path}' into {parent.GetType().Name}.");
         }
+    }
+
+    private bool IsHexFallbackProperty(PropertyData property)
+    {
+        if (property is FloatPropertyData or DoublePropertyData or Int8PropertyData or Int16PropertyData or IntPropertyData
+            or Int64PropertyData or UInt16PropertyData or UInt32PropertyData or UInt64PropertyData or BoolPropertyData
+            or BytePropertyData or EnumPropertyData or NamePropertyData or StrPropertyData or TextPropertyData
+            or SoftObjectPropertyData or SoftObjectPathPropertyData or AssetObjectPropertyData or RawStructPropertyData
+            or DelegatePropertyData or MulticastDelegatePropertyData or FieldPathPropertyData or GameplayTagContainerPropertyData
+            or UnknownPropertyData or ObjectPropertyData or StructPropertyData or ArrayPropertyData or MapPropertyData
+            or SetPropertyData)
+        {
+            return false;
+        }
+
+        return !StructuredValueCodec.TryDescribe(property, out _, out _);
+    }
+
+    private byte[]? TrySerializePropertyValue(PropertyData property)
+    {
+        try
+        {
+            using var stream = new MemoryStream();
+            using (var writer = new AssetBinaryWriter(stream, _asset))
+            {
+                property.Write(writer, includeHeader: false);
+            }
+
+            return stream.ToArray();
+        }
+        catch (Exception exception) when (exception is not OutOfMemoryException)
+        {
+            return null;
+        }
+    }
+
+    private PropertyData CreateHexFallbackProperty(PropertyData property, byte[] bytes)
+    {
+        if (property is StructPropertyData structure)
+        {
+            return new RawStructPropertyData(structure.Name)
+            {
+                StructType = structure.StructType,
+                StructGUID = structure.StructGUID,
+                SerializeNone = structure.SerializeNone,
+                Value = bytes,
+            };
+        }
+
+        var typeName = property.PropertyType?.ToString() ?? property.GetType().Name.Replace("PropertyData", string.Empty);
+        if (typeName.Equals("StructProperty", StringComparison.Ordinal) || property.GetType().Namespace?.Contains("Structs", StringComparison.Ordinal) == true)
+        {
+            return new RawStructPropertyData(property.Name)
+            {
+                StructType = FName.DefineDummy(_asset, typeName),
+                Value = bytes,
+            };
+        }
+
+        return new UnknownPropertyData(property.Name)
+        {
+            SerializingPropertyType = property.PropertyType ?? new FString(typeName),
+            Value = bytes,
+        };
     }
 
     private void ApplyLeafValue(PropertyData property, string input, string path)

@@ -426,6 +426,23 @@ public sealed class ModInstallerService
             }
         }
 
+        // Validate every backup before deleting anything, so a missing or corrupt backup cannot leave the mod removed.
+        foreach (var backup in manifest.Backups.Where(entry => entry.Existed))
+        {
+            if (!File.Exists(backup.BackupPath))
+            {
+                throw new FileNotFoundException(
+                    $"Backup file for '{backup.FileName}' is missing: {backup.BackupPath}. Rollback stopped before removing any installed file; inspect the backup folder.",
+                    backup.BackupPath);
+            }
+
+            if (!ComputeSha256(backup.BackupPath).Equals(backup.Sha256, StringComparison.OrdinalIgnoreCase))
+            {
+                throw new InvalidDataException(
+                    $"Backup file for '{backup.FileName}' failed SHA-256 verification. Rollback stopped before removing any installed file.");
+            }
+        }
+
         foreach (var installed in manifest.Installed)
         {
             var destination = Path.Combine(destinationFolder, installed.FileName);

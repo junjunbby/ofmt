@@ -118,6 +118,7 @@ public static class ModPackagePreflight
         // Reference / readability check for every staged .uasset.
         var stagedAssets = stagedFiles.Where(file => file.EndsWith(".uasset", StringComparison.OrdinalIgnoreCase)).ToList();
         var assetErrors = new List<string>();
+        var detectedEngines = new List<(string File, EngineVersion Version)>();
         var readableAssets = 0;
         foreach (var asset in stagedAssets)
         {
@@ -145,6 +146,10 @@ public static class ModPackagePreflight
                 else
                 {
                     readableAssets++;
+                    if (workbench.DetectedEngineVersion != EngineVersion.UNKNOWN)
+                    {
+                        detectedEngines.Add((Path.GetFileName(asset), workbench.DetectedEngineVersion));
+                    }
                 }
             }
             catch (Exception exception) when (exception is not OutOfMemoryException and not OperationCanceledException)
@@ -166,6 +171,23 @@ public static class ModPackagePreflight
         else
         {
             Add(checks, "staged-assets", "Staged assets readable", true, $"{readableAssets} staged .uasset file(s) opened and parsed.");
+        }
+
+        if (stagedAssets.Count > 0)
+        {
+            var mismatched = detectedEngines.Where(entry => entry.Version != EngineVersion.VER_UE4_26).ToList();
+            if (mismatched.Count > 0)
+            {
+                Add(checks, "staged-engine", "Staged asset engine version", false,
+                    $"{mismatched.Count} staged asset(s) are not UE 4.26: " +
+                    string.Join(", ", mismatched.Take(3).Select(entry => $"{entry.File}={entry.Version}")) +
+                    ". Fortnite 14.60 needs UE 4.26 assets.");
+            }
+            else if (detectedEngines.Count > 0)
+            {
+                Add(checks, "staged-engine", "Staged asset engine version", true,
+                    $"{detectedEngines.Count} staged asset(s) detected as UE 4.26.");
+            }
         }
 
         // Required references for the planned changes.

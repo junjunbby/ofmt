@@ -226,7 +226,7 @@ public sealed class WeaponModBuilder
 
             if (weaponChanges.Count > 0)
             {
-                StagePropertyEdits(target, weaponChanges, stagingDirectory, verification);
+                StagePropertyEdits(target, weaponChanges, stagingDirectory, verification, request.MappingsPath);
             }
 
             if (statChanges.Count > 0)
@@ -238,7 +238,7 @@ public sealed class WeaponModBuilder
                 RecordOriginalHash(statTablePath, originalHashes);
                 backups.AddRange(BackupCompanions(statTablePath, backupDirectory, tableRelative));
                 verification.Add($"Original stat table backed up: {Path.GetFileName(statTablePath)}");
-                StagePropertyEdits(target, statChanges, stagingDirectory, verification);
+                StagePropertyEdits(target, statChanges, stagingDirectory, verification, request.MappingsPath);
             }
         }
         else if (request.Mode is WeaponReplaceMode.ReplaceWithExisting or WeaponReplaceMode.CustomAsset)
@@ -248,7 +248,7 @@ public sealed class WeaponModBuilder
             backups.AddRange(BackupCompanions(target.FilePath, backupDirectory, target.ContentRelativePath));
             backups.AddRange(BackupCompanions(sourcePath!, backupDirectory, null, "Source"));
 
-            StageReplacement(target, replacementFresh!, stagingDirectory, verification, warnings);
+            StageReplacement(target, replacementFresh!, stagingDirectory, verification, warnings, request.MappingsPath);
 
             if (!replacementFresh!.ClassName.Equals(target.ClassName, StringComparison.Ordinal))
             {
@@ -282,7 +282,7 @@ public sealed class WeaponModBuilder
                 verification.Add($"Original weapon backed up: {Path.GetFileName(target.FilePath)}");
                 verification.Add($"Edited weapon source copied to backup: {Path.GetFileName(editedWeaponPath!)}");
 
-                StageEditedWeapon(target, editedWeaponPath!, editedWeaponFresh, stagingDirectory, verification);
+                StageEditedWeapon(target, editedWeaponPath!, editedWeaponFresh, stagingDirectory, verification, request.MappingsPath);
                 warnings.AddRange(WeaponEditedAssetInspector.CollectWarnings(target, editedWeaponFresh, editedTableProperties is not null));
             }
 
@@ -300,7 +300,7 @@ public sealed class WeaponModBuilder
                 verification.Add($"Original stat table backed up: {Path.GetFileName(tablePath)}");
                 verification.Add($"Edited stat table source copied to backup: {Path.GetFileName(editedTablePath!)}");
 
-                StageEditedDataTable(target, editedTablePath!, tableRelative, stagingDirectory, verification);
+                StageEditedDataTable(target, editedTablePath!, tableRelative, stagingDirectory, verification, request.MappingsPath);
             }
 
             foreach (var editedSource in new[] { editedWeaponPath, editedTablePath }.Where(path => path is not null))
@@ -330,6 +330,7 @@ public sealed class WeaponModBuilder
             request.ContainerOutput,
             changes,
             Target: target,
+            MappingsPath: request.MappingsPath,
             PakLoadOrder: request.PakLoadOrder));
         if (!preflight.Passed)
         {
@@ -655,7 +656,8 @@ public sealed class WeaponModBuilder
         WeaponRecord target,
         List<WeaponChange> changes,
         string stagingDirectory,
-        List<string> verification)
+        List<string> verification,
+        string? mappingsPath = null)
     {
         var isStats = changes[0].AssetRole == WeaponRoles.Stats;
         var itemNoun = target.ItemKind == ItemKind.Weapon ? "weapon" : "item";
@@ -672,7 +674,7 @@ public sealed class WeaponModBuilder
         {
             sourcePath = target.StatTablePath
                 ?? throw new InvalidOperationException("Target has no linked stat table file.");
-            session = UAssetSession.OpenDataTable(sourcePath);
+            session = UAssetSession.OpenDataTable(sourcePath, mappingsPath);
             var row = session.FindRow(target.StatRowName)
                 ?? throw new InvalidOperationException(
                     $"Row '{target.StatRowName}' was not found in '{Path.GetFileName(sourcePath)}'.");
@@ -684,7 +686,7 @@ public sealed class WeaponModBuilder
         else
         {
             sourcePath = target.FilePath;
-            session = UAssetSession.OpenItem(sourcePath);
+            session = UAssetSession.OpenItem(sourcePath, mappingsPath);
             properties = session.NormalExport.Data;
             contentRelative = target.ContentRelativePath;
         }
@@ -702,7 +704,7 @@ public sealed class WeaponModBuilder
 
         if (isStats)
         {
-            var staged = UAssetSession.OpenDataTable(stagePath);
+            var staged = UAssetSession.OpenDataTable(stagePath, mappingsPath);
             var stagedRow = staged.FindRow(target.StatRowName)
                 ?? throw new InvalidDataException($"Verification failed: row '{target.StatRowName}' is missing after rewrite.");
             foreach (var change in changes)
@@ -729,7 +731,7 @@ public sealed class WeaponModBuilder
         }
         else
         {
-            var staged = UAssetSession.OpenItem(stagePath);
+            var staged = UAssetSession.OpenItem(stagePath, mappingsPath);
             if (staged.PrimaryExport.ObjectName.ToString() != target.Id)
             {
                 throw new InvalidDataException(
@@ -769,9 +771,10 @@ public sealed class WeaponModBuilder
         string expectedId,
         string expectedClass,
         string contentRelativePath,
-        string stagingDirectory)
+        string stagingDirectory,
+        string? mappingsPath = null)
     {
-        var session = UAssetSession.OpenItem(sourcePath);
+        var session = UAssetSession.OpenItem(sourcePath, mappingsPath);
         var oldObjectName = session.PrimaryExport.ObjectName.ToString();
         var renamed = !oldObjectName.Equals(expectedId, StringComparison.Ordinal);
         if (renamed)
@@ -785,7 +788,7 @@ public sealed class WeaponModBuilder
         var stagePath = GetStagePath(stagingDirectory, contentRelativePath);
         WriteSplit(session, stagePath);
 
-        var staged = UAssetSession.OpenItem(stagePath);
+        var staged = UAssetSession.OpenItem(stagePath, mappingsPath);
         var stagedName = staged.PrimaryExport.ObjectName.ToString();
         if (!stagedName.Equals(expectedId, StringComparison.Ordinal))
         {
@@ -814,10 +817,11 @@ public sealed class WeaponModBuilder
         WeaponRecord source,
         string stagingDirectory,
         List<string> verification,
-        List<string> warnings)
+        List<string> warnings,
+        string? mappingsPath = null)
     {
         var stagePath = GetStagePath(stagingDirectory, target.ContentRelativePath);
-        var staged = StageWeaponPackage(source.FilePath, target.Id, source.ClassName, target.ContentRelativePath, stagingDirectory);
+        var staged = StageWeaponPackage(source.FilePath, target.Id, source.ClassName, target.ContentRelativePath, stagingDirectory, mappingsPath);
         verification.Add(
             $"Replacement staged: '{Path.GetFileName(source.FilePath)}' → '{Path.GetFileName(stagePath)}'; " +
             $"export name '{staged.OldObjectName}' → '{staged.NewObjectName}'; class '{staged.ClassName}' preserved; " +
@@ -833,11 +837,12 @@ public sealed class WeaponModBuilder
         string sourcePath,
         WeaponRecord sourceRecord,
         string stagingDirectory,
-        List<string> verification)
+        List<string> verification,
+        string? mappingsPath = null)
     {
         var itemNoun = target.ItemKind == ItemKind.Weapon ? "weapon" : "item";
         var stagePath = GetStagePath(stagingDirectory, target.ContentRelativePath);
-        var staged = StageWeaponPackage(sourcePath, target.Id, sourceRecord.ClassName, target.ContentRelativePath, stagingDirectory);
+        var staged = StageWeaponPackage(sourcePath, target.Id, sourceRecord.ClassName, target.ContentRelativePath, stagingDirectory, mappingsPath);
         verification.Add(
             $"UAssetGUI {itemNoun} staged: '{Path.GetFileName(sourcePath)}' → '{Path.GetFileName(stagePath)}'; " +
             $"export name '{staged.OldObjectName}' → '{staged.NewObjectName}'{(staged.Renamed ? " (renamed)" : string.Empty)}; class '{staged.ClassName}' preserved; " +
@@ -850,7 +855,8 @@ public sealed class WeaponModBuilder
         string sourcePath,
         string tableContentRelativePath,
         string stagingDirectory,
-        List<string> verification)
+        List<string> verification,
+        string? mappingsPath = null)
     {
         var expectedTableName = !string.IsNullOrWhiteSpace(target.StatTableName)
             ? target.StatTableName!
@@ -858,7 +864,7 @@ public sealed class WeaponModBuilder
                 ?? throw new InvalidOperationException("Target has no linked stat table file."));
         var rowName = target.StatRowName
             ?? throw new InvalidOperationException("Target has no stat row name.");
-        var session = UAssetSession.OpenDataTable(sourcePath);
+        var session = UAssetSession.OpenDataTable(sourcePath, mappingsPath);
         var oldObjectName = session.PrimaryExport.ObjectName.ToString();
         var rowBefore = session.FindRow(rowName)
             ?? throw new InvalidDataException(
@@ -876,7 +882,7 @@ public sealed class WeaponModBuilder
         var stagePath = GetStagePath(stagingDirectory, tableContentRelativePath);
         WriteSplit(session, stagePath);
 
-        var staged = UAssetSession.OpenDataTable(stagePath);
+        var staged = UAssetSession.OpenDataTable(stagePath, mappingsPath);
         var stagedName = staged.PrimaryExport.ObjectName.ToString();
         if (!stagedName.Equals(expectedTableName, StringComparison.Ordinal))
         {

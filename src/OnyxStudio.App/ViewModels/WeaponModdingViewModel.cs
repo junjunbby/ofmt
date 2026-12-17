@@ -2038,6 +2038,8 @@ public sealed class WeaponModdingViewModel : ObservableObject
             ContainerOutput = ContainerIndex == 1 ? WeaponContainerOutput.IoStore : WeaponContainerOutput.ClassicPak,
             BuildFolderPath = string.IsNullOrWhiteSpace(BuildFolderPath) ? null : BuildFolderPath,
             RepakPath = _settings.RepakPath,
+            MappingsPath = MappingsPath,
+            UnrealPakPath = _settings.UnrealPakPath,
             RetocPath = _settings.RetocPath,
             RawAssets = InsertedRawAssets.Select(asset => new RawAssetInsertion
             {
