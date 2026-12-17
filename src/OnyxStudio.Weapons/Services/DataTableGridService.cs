@@ -10,10 +10,13 @@ namespace OnyxStudio.Weapons.Services;
 public sealed class DataTableGridEditor
 {
     private readonly UAssetWorkbench _workbench;
+    private readonly string? _mappingsPath;
+    private readonly Dictionary<(string Row, string Column), string> _editedCells = new();
 
-    private DataTableGridEditor(UAssetWorkbench workbench, DataTableGrid grid)
+    private DataTableGridEditor(UAssetWorkbench workbench, DataTableGrid grid, string? mappingsPath)
     {
         _workbench = workbench;
+        _mappingsPath = mappingsPath;
         Grid = grid;
     }
 
@@ -32,7 +35,8 @@ public sealed class DataTableGridEditor
             throw new FileNotFoundException($"DataTable asset not found: {full}", full);
         }
 
-        var workbench = UAssetWorkbench.Open(full, EngineVersion.UNKNOWN, string.IsNullOrWhiteSpace(mappingsPath) ? null : mappingsPath.Trim().Trim('"'));
+        var resolvedMappings = string.IsNullOrWhiteSpace(mappingsPath) ? null : Path.GetFullPath(mappingsPath.Trim().Trim('"'));
+        var workbench = UAssetWorkbench.Open(full, EngineVersion.UNKNOWN, resolvedMappings);
         if (exportIndex < 0 || exportIndex >= workbench.ExportCount)
         {
             throw new InvalidOperationException($"Export index {exportIndex} is outside '{Path.GetFileName(full)}' ({workbench.ExportCount} export(s)).");
@@ -44,7 +48,7 @@ public sealed class DataTableGridEditor
             .Select(row => new DataTableGridRow(row.Name, new Dictionary<string, string>(row.Values, StringComparer.Ordinal)))
             .ToList();
         var grid = new DataTableGrid(full, exportIndex, document.RowStruct, columns, rows);
-        return new DataTableGridEditor(workbench, grid);
+        return new DataTableGridEditor(workbench, grid, resolvedMappings);
     }
 
     public string SetCell(string rowName, string column, string newValue)
@@ -76,6 +80,7 @@ public sealed class DataTableGridEditor
                 : candidate)
             .ToList();
         Grid = Grid with { Rows = updatedRows };
+        _editedCells[(row.Name, actualColumn)] = newValue ?? string.Empty;
         return summary;
     }
 
@@ -92,15 +97,42 @@ public sealed class DataTableGridEditor
             saved.Summary,
             $"SHA-256: {saved.Sha256}",
         };
-        var reopened = Open(saved.OutputAssetPath, mappingsPath: null, exportIndex: Grid.ExportIndex);
-        if (reopened.Grid.Rows.Count != Grid.Rows.Count)
+        var reopened = Open(saved.OutputAssetPath, _mappingsPath, Grid.ExportIndex);
+        if (reopened.Grid.Rows.Count != Grid.Rows.Count || reopened.Grid.Columns.Count != Grid.Columns.Count)
         {
-            throw new InvalidDataException($"DataTable read-back row count differs ({reopened.Grid.Rows.Count} vs {Grid.Rows.Count}).");
+            throw new InvalidDataException($"DataTable read-back shape differs ({reopened.Grid.Rows.Count}x{reopened.Grid.Columns.Count} vs {Grid.Rows.Count}x{Grid.Columns.Count}).");
         }
 
-        verification.Add($"Read-back verified: {reopened.Grid.Rows.Count} row(s) x {reopened.Grid.Columns.Count} column(s).");
+        foreach (var edit in _editedCells)
+        {
+            var actualRow = reopened.Grid.Rows.FirstOrDefault(row => row.Name.Equals(edit.Key.Row, StringComparison.OrdinalIgnoreCase))
+                ?? throw new InvalidDataException($"DataTable read-back is missing row '{edit.Key.Row}'.");
+            actualRow.Cells.TryGetValue(edit.Key.Column, out var readBack);
+            if (!CellMatches(edit.Value, readBack))
+            {
+                throw new InvalidDataException($"DataTable read-back mismatch for {edit.Key.Row}.{edit.Key.Column}: '{readBack}' vs '{edit.Value}'.");
+            }
+        }
+
+        verification.Add($"Read-back verified: {reopened.Grid.Rows.Count} row(s) x {reopened.Grid.Columns.Count} column(s), {_editedCells.Count} edited cell(s).");
         return new DataTableGridSaveResult(saved.OutputAssetPath, verification,
             $"Saved DataTable copy '{Path.GetFileName(saved.OutputAssetPath)}' ({Grid.Rows.Count} row(s), {Grid.Columns.Count} column(s)). Original untouched.");
+    }
+
+    private static bool CellMatches(string expected, string? actual)
+    {
+        if (string.Equals(expected, actual, StringComparison.Ordinal))
+        {
+            return true;
+        }
+
+        if (double.TryParse(expected, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var expectedNumber) &&
+            double.TryParse(actual, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var actualNumber))
+        {
+            return Math.Abs(expectedNumber - actualNumber) <= 1e-6;
+        }
+
+        return false;
     }
 
     public static DataTableGridSaveResult EditCell(

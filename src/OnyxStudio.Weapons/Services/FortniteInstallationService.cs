@@ -100,10 +100,20 @@ public static class FortniteInstallationLocator
                 ? fortniteGame.Parent?.FullName ?? fortniteGame.FullName
                 : fortniteGame?.FullName ?? full;
         }
-        else if (Directory.EnumerateFiles(full, "*.pak", SearchOption.TopDirectoryOnly).Any())
+        else
         {
-            paks = full;
-            gameRoot = full;
+            try
+            {
+                if (Directory.EnumerateFiles(full, "*.pak", SearchOption.TopDirectoryOnly).Any())
+                {
+                    paks = full;
+                    gameRoot = full;
+                }
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+            {
+                return null;
+            }
         }
 
         if (paks is null || gameRoot is null)

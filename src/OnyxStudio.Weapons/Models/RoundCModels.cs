@@ -25,7 +25,10 @@ public sealed record LocresWriteResult(
     IReadOnlyList<string> Verification,
     string Summary);
 
-public sealed record DataTableGridRow(string Name, IReadOnlyDictionary<string, string> Cells);
+public sealed record DataTableGridRow(string Name, IReadOnlyDictionary<string, string> Cells)
+{
+    public string Preview => string.Join("  ·  ", Cells.Select(pair => $"{pair.Key}={pair.Value}"));
+}
 
 public sealed record DataTableGrid(
     string SourcePath,

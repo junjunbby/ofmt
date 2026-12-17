@@ -258,13 +258,29 @@ public static class LocresService
             }
         }
 
+        var changedCount = document.Entries.Count;
+        try
+        {
+            if (File.Exists(source))
+            {
+                var original = Load(source);
+                var originalValues = original.Entries.ToDictionary(entry => (entry.Namespace, entry.Key), entry => entry.Value);
+                changedCount = document.Entries.Count(entry =>
+                    !originalValues.TryGetValue((entry.Namespace, entry.Key), out var oldValue) || oldValue != entry.Value);
+            }
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidDataException)
+        {
+            // Changed count is informational only; saving already verified the output.
+        }
+
         var verification = new List<string>
         {
             $"Read-back verified: {document.Entries.Count} entries, version {document.Version}.",
             $"SHA-256: {Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(File.ReadAllBytes(full))).ToLowerInvariant()}",
         };
-        return new LocresWriteResult(full, document.Entries.Count, verification,
-            $"Saved Locres copy '{Path.GetFileName(full)}' ({document.Entries.Count} entries, version {document.Version}). Original untouched.");
+        return new LocresWriteResult(full, changedCount, verification,
+            $"Saved Locres copy '{Path.GetFileName(full)}' ({document.Entries.Count} entries, {changedCount} changed, version {document.Version}). Original untouched.");
     }
 
     public static byte[] Serialize(LocresDocument document)

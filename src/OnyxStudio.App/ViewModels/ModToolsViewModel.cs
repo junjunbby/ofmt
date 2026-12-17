@@ -108,6 +108,11 @@ public sealed class ModToolsViewModel : ObservableObject
         _mappingsPath = settings.MappingsPath ?? string.Empty;
         Presets = new ObservableCollection<ModPreset>(ModPresetLibrary.All);
         _selectedPreset = Presets.FirstOrDefault();
+        var oodle = ToolAutoLocator.FindOodle();
+        if (oodle is not null)
+        {
+            _toolsSummary = $"repak and retoc are bundled; Oodle DLL found: {oodle}. UnrealPak, Blender and vgmstream are auto-detected.";
+        }
     }
 
     public ObservableCollection<ModPreset> Presets { get; }
@@ -639,32 +644,59 @@ public sealed class ModToolsViewModel : ObservableObject
     private DataTableGridEditor? _tableEditor;
     private FortniteInstallation? _fortniteInstallation;
 
+    private string _locresPath = string.Empty;
+    private string _locresQuery = string.Empty;
+    private string _locresNewValue = string.Empty;
+    private string _locresSummary = "Choose a .locres file, search a key and save an edited copy.";
+    private LocresEntry? _selectedLocresEntry;
+    private string _tablePath = string.Empty;
+    private string _tableRowName = string.Empty;
+    private string _tableColumnName = string.Empty;
+    private string _tableCellValue = string.Empty;
+    private string _tableSummary = "Load a DataTable .uasset as a grid, edit a cell and save a verified copy.";
+    private string _textureInputPath = string.Empty;
+    private string _textureOutputPath = string.Empty;
+    private bool _textureNormalFlip;
+    private string _textureSummary = "PNG/TGA/JPG/BMP/DDS in and out, optional DirectX/OpenGL normal green flip.";
+    private string _diffLeftPath = string.Empty;
+    private string _diffRightPath = string.Empty;
+    private string _diffSummary = "Compare two assets or two build folders.";
+    private string _fortniteSummary = "Detect Fortnite/Retrac folders and use them as Paks folder.";
+    private string _blenderPskPath = string.Empty;
+    private string _blenderPsaPath = string.Empty;
+    private string _blenderOutputPath = string.Empty;
+    private string _blenderSummary = "Convert PSK (+ optional PSA) to FBX with Blender CLI (skinned, baked animation).";
+    private string _physicsJsonPath = string.Empty;
+    private string _physicsSummary = "Create a PhysicsAsset from JSON (bodies + constraints).";
+    private string _toolsSummary = "repak and retoc are bundled; UnrealPak, Blender, vgmstream and Oodle are auto-detected.";
+
     public ObservableCollection<LocresEntry> LocresResults { get; } = [];
-    public string LocresPath { get; set; } = string.Empty;
-    public string LocresQuery { get; set; } = string.Empty;
-    public string LocresNewValue { get; set; } = string.Empty;
-    public string LocresSummary { get; private set; } = "Choose a .locres file, search a key and save an edited copy.";
-    public LocresEntry? SelectedLocresEntry { get; set; }
-    public string TablePath { get; set; } = string.Empty;
-    public string TableRowName { get; set; } = string.Empty;
-    public string TableColumnName { get; set; } = string.Empty;
-    public string TableCellValue { get; set; } = string.Empty;
-    public string TableSummary { get; private set; } = "Load a DataTable .uasset as a grid, edit a cell and save a verified copy.";
-    public string TextureInputPath { get; set; } = string.Empty;
-    public string TextureOutputPath { get; set; } = string.Empty;
-    public bool TextureNormalFlip { get; set; }
-    public string TextureSummary { get; private set; } = "PNG/TGA/JPG/BMP/DDS in and out, optional DirectX/OpenGL normal green flip.";
-    public string DiffLeftPath { get; set; } = string.Empty;
-    public string DiffRightPath { get; set; } = string.Empty;
-    public string DiffSummary { get; private set; } = "Compare two assets or two build folders.";
-    public string FortniteSummary { get; private set; } = "Detect Fortnite/Retrac folders and use them as Paks folder.";
-    public string BlenderPskPath { get; set; } = string.Empty;
-    public string BlenderPsaPath { get; set; } = string.Empty;
-    public string BlenderOutputPath { get; set; } = string.Empty;
-    public string BlenderSummary { get; private set; } = "Convert PSK (+ optional PSA) to FBX with Blender CLI (skinned, baked animation).";
-    public string PhysicsJsonPath { get; set; } = string.Empty;
-    public string PhysicsSummary { get; private set; } = "Create a PhysicsAsset from JSON (bodies + constraints).";
-    public string ToolsSummary { get; private set; } = "repak and retoc are bundled; UnrealPak, Blender, vgmstream and Oodle are auto-detected.";
+    public ObservableCollection<DataTableGridRow> TableRows { get; } = [];
+    public string LocresPath { get => _locresPath; set => Set(ref _locresPath, value ?? string.Empty); }
+    public string LocresQuery { get => _locresQuery; set => Set(ref _locresQuery, value ?? string.Empty); }
+    public string LocresNewValue { get => _locresNewValue; set => Set(ref _locresNewValue, value ?? string.Empty); }
+    public string LocresSummary { get => _locresSummary; private set => Set(ref _locresSummary, value ?? string.Empty); }
+    public LocresEntry? SelectedLocresEntry { get => _selectedLocresEntry; set => Set(ref _selectedLocresEntry, value); }
+    public string TablePath { get => _tablePath; set => Set(ref _tablePath, value ?? string.Empty); }
+    public string TableRowName { get => _tableRowName; set => Set(ref _tableRowName, value ?? string.Empty); }
+    public string TableColumnName { get => _tableColumnName; set => Set(ref _tableColumnName, value ?? string.Empty); }
+    public string TableCellValue { get => _tableCellValue; set => Set(ref _tableCellValue, value ?? string.Empty); }
+    public string TableSummary { get => _tableSummary; private set => Set(ref _tableSummary, value ?? string.Empty); }
+    public string TextureInputPath { get => _textureInputPath; set => Set(ref _textureInputPath, value ?? string.Empty); }
+    public string TextureOutputPath { get => _textureOutputPath; set => Set(ref _textureOutputPath, value ?? string.Empty); }
+    public bool TextureNormalFlip { get => _textureNormalFlip; set => Set(ref _textureNormalFlip, value); }
+    public string TextureSummary { get => _textureSummary; private set => Set(ref _textureSummary, value ?? string.Empty); }
+    public string DiffLeftPath { get => _diffLeftPath; set => Set(ref _diffLeftPath, value ?? string.Empty); }
+    public string DiffRightPath { get => _diffRightPath; set => Set(ref _diffRightPath, value ?? string.Empty); }
+    public string DiffSummary { get => _diffSummary; private set => Set(ref _diffSummary, value ?? string.Empty); }
+    public string FortniteSummary { get => _fortniteSummary; private set => Set(ref _fortniteSummary, value ?? string.Empty); }
+    public string BlenderPskPath { get => _blenderPskPath; set => Set(ref _blenderPskPath, value ?? string.Empty); }
+    public string BlenderPsaPath { get => _blenderPsaPath; set => Set(ref _blenderPsaPath, value ?? string.Empty); }
+    public string BlenderOutputPath { get => _blenderOutputPath; set => Set(ref _blenderOutputPath, value ?? string.Empty); }
+    public string BlenderSummary { get => _blenderSummary; private set => Set(ref _blenderSummary, value ?? string.Empty); }
+    public string PhysicsJsonPath { get => _physicsJsonPath; set => Set(ref _physicsJsonPath, value ?? string.Empty); }
+    public string PhysicsSummary { get => _physicsSummary; private set => Set(ref _physicsSummary, value ?? string.Empty); }
+    public string ToolsSummary { get => _toolsSummary; private set => Set(ref _toolsSummary, value ?? string.Empty); }
 
     public Task LoadLocresAsync() => RunAsync("Loading Locres…", async () =>
     {
@@ -718,10 +750,20 @@ public sealed class ModToolsViewModel : ObservableObject
             TableCellValue = value;
         }
 
+        FillTableRows(editor.Grid);
         TableSummary = editor.Grid.Summary + " Columns: " + string.Join(", ", editor.Grid.Columns);
         Log(TableSummary);
         return TableSummary;
     });
+
+    private void FillTableRows(DataTableGrid grid)
+    {
+        TableRows.Clear();
+        foreach (var row in grid.Rows)
+        {
+            TableRows.Add(row);
+        }
+    }
 
     public Task SaveTableCellAsync() => RunAsync("Saving DataTable cell…", async () =>
     {
@@ -729,6 +771,7 @@ public sealed class ModToolsViewModel : ObservableObject
         var output = Path.Combine(WorkspaceRoot, "Research", Path.GetFileNameWithoutExtension(editor.Grid.SourcePath) + "_edited.uasset");
         await Task.Run(() => editor.SetCell(TableRowName, TableColumnName, TableCellValue));
         var result = await Task.Run(() => editor.Save(output, splitExports: true, overwrite: true));
+        FillTableRows(editor.Grid);
         TableSummary = result.Summary + " " + string.Join(" ", result.Verification);
         Log(TableSummary);
         return TableSummary;
@@ -801,7 +844,8 @@ public sealed class ModToolsViewModel : ObservableObject
         var output = string.IsNullOrWhiteSpace(BlenderOutputPath)
             ? Path.Combine(WorkspaceRoot, "Research", Path.GetFileNameWithoutExtension(BlenderPskPath) + ".fbx")
             : BlenderOutputPath;
-        var result = await new BlenderCliService().ConvertToFbxAsync(BlenderPskPath, output, string.IsNullOrWhiteSpace(BlenderPsaPath) ? null : BlenderPsaPath);
+        var configuredBlender = string.IsNullOrWhiteSpace(_settings.BlenderPath) ? null : _settings.BlenderPath;
+        var result = await new BlenderCliService().ConvertToFbxAsync(BlenderPskPath, output, string.IsNullOrWhiteSpace(BlenderPsaPath) ? null : BlenderPsaPath, configuredBlender);
         BlenderSummary = result.Summary;
         Log(BlenderSummary);
         return BlenderSummary;
@@ -825,6 +869,12 @@ public sealed class ModToolsViewModel : ObservableObject
         ToolsSummary = $"Bundled repak + retoc ready in {directory} (licenses included). Blender: {blender?.ExecutablePath ?? "not found"} · Oodle: {oodle ?? "not found"} · vgmstream: {vgmstream ?? "not found"}.";
         Log(ToolsSummary);
         return ToolsSummary;
+    });
+
+    public Task OpenToolSetupAsync(string url) => RunAsync("Opening setup page…", () =>
+    {
+        ToolSetupService.OpenUrl(url);
+        return Task.FromResult("Opened setup page: " + url);
     });
 
     private string? MappingsPathOrNull() => string.IsNullOrWhiteSpace(MappingsPath) ? null : MappingsPath.Trim().Trim('"');

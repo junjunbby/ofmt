@@ -14,7 +14,7 @@ public static class SoundService
     public const string VgmstreamSetupUrl = "https://github.com/vgmstream/vgmstream/releases";
     public const string VgmstreamHint =
         "vgmstream-cli is not bundled with Onyx Studio. Install vgmstream and add vgmstream-cli.exe to PATH, " +
-        "set ONYXSTUDIO_VGMSTREAM, or set the path in Settings → PATHS & TOOLS. WAV/OGG/MP3/FLAC work without it.";
+        "set ONYXSTUDIO_VGMSTREAM, or pass --vgmstream <path>. WAV/OGG/MP3/FLAC work without it.";
 
     public static IReadOnlyList<string> NativeFormats { get; } = [".wav", ".ogg", ".mp3", ".flac"];
 

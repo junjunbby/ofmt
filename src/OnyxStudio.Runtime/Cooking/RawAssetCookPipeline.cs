@@ -195,10 +195,20 @@ public sealed class RawAssetCookPipeline
             {
                 if (string.IsNullOrWhiteSpace(request.BlenderPath))
                 {
-                    throw new InvalidOperationException("PSK/PSA files need Blender. Set BLENDER.EXE in Settings → PATHS & TOOLS or in the Raw Assets / Cooking tab.");
+                    var detected = ToolAutoLocator.FindBlender();
+                    if (detected is null)
+                    {
+                        throw new InvalidOperationException(
+                            $"PSK/PSA files need Blender. {BlenderCliService.BlenderSetupHint} Setup: {BlenderCliService.BlenderSetupUrl}");
+                    }
+
+                    blenderPath = detected.ExecutablePath;
+                }
+                else
+                {
+                    blenderPath = Path.GetFullPath(request.BlenderPath.Trim().Trim('"'));
                 }
 
-                blenderPath = Path.GetFullPath(request.BlenderPath.Trim().Trim('"'));
                 if (!File.Exists(blenderPath))
                 {
                     throw new FileNotFoundException($"Blender executable not found: {blenderPath}", blenderPath);

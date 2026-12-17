@@ -51,30 +51,31 @@ if extension == ".psk":
 else:
     raise RuntimeError("Unsupported mesh source for Blender conversion: " + source)
 
-if animation:
-    result = call_operator([("import_scene", "psa"), ("psa", "import_file")], animation)
-    if result is not True:
-        raise RuntimeError("Blender PSA add-on is not installed (bpy.ops.import_scene.psa / bpy.ops.psa.import_file missing): " + str(result))
-
 for obj in list(bpy.context.scene.objects):
     obj.select_set(True)
     if obj.type == "ARMATURE":
         bpy.context.view_layer.objects.active = obj
 
-if hasattr(bpy.ops, "better_export") and hasattr(bpy.ops.better_export, "fbx"):
-    bpy.ops.better_export.fbx(filepath=output, my_scale=0.01, use_optimize_for_game_engine=False, use_edge_crease=False)
-else:
-    bpy.ops.export_scene.fbx(
-        filepath=output,
-        global_scale=0.01,
-        object_types={"ARMATURE", "MESH"},
-        add_leaf_bones=False,
-        bake_anim=bool(animation),
-        bake_anim_use_all_actions=True,
-        bake_anim_use_nla_strips=False,
-        path_mode="COPY",
-        embed_textures=False,
-    )
+if animation:
+    result = call_operator([("import_scene", "psa"), ("psa", "import_file")], animation)
+    if result is not True:
+        raise RuntimeError("Blender PSA add-on is not installed (bpy.ops.import_scene.psa / bpy.ops.psa.import_file missing): " + str(result))
+    for obj in list(bpy.context.scene.objects):
+        obj.select_set(True)
+        if obj.type == "ARMATURE":
+            bpy.context.view_layer.objects.active = obj
+
+bpy.ops.export_scene.fbx(
+    filepath=output,
+    global_scale=0.01,
+    object_types={"ARMATURE", "MESH"},
+    add_leaf_bones=False,
+    bake_anim=bool(animation),
+    bake_anim_use_all_actions=True,
+    bake_anim_use_nla_strips=False,
+    path_mode="COPY",
+    embed_textures=False,
+)
 print("ONYX_BLENDER_OK " + output)
 """;
 

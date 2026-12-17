@@ -216,6 +216,25 @@ public static class BundledTools
     }
 }
 
+/// <summary>Opens a setup/download page in the user's browser (for tools that cannot be bundled).</summary>
+public static class ToolSetupService
+{
+    public static void OpenUrl(string url)
+    {
+        if (string.IsNullOrWhiteSpace(url) || !Uri.TryCreate(url, UriKind.Absolute, out var uri) ||
+            (uri.Scheme != Uri.UriSchemeHttps && uri.Scheme != Uri.UriSchemeHttp))
+        {
+            throw new InvalidOperationException($"Invalid setup URL: {url}");
+        }
+
+        System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo
+        {
+            FileName = uri.AbsoluteUri,
+            UseShellExecute = true,
+        });
+    }
+}
+
 /// <summary>Automatic discovery for tools that cannot be bundled (UnrealPak, Blender) and the Oodle DLL.</summary>
 public static class ToolAutoLocator
 {

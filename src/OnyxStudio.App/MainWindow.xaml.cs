@@ -1076,6 +1076,12 @@ public sealed partial class MainWindow : Window
 
     private async void ModExtractTools_Click(object sender, RoutedEventArgs e) => await ModToolsViewModel.ExtractBundledToolsAsync();
 
+    private async void ModOpenBlenderSetup_Click(object sender, RoutedEventArgs e) => await ModToolsViewModel.OpenToolSetupAsync(BlenderCliService.BlenderSetupUrl);
+
+    private async void ModOpenOodleSetup_Click(object sender, RoutedEventArgs e) => await ModToolsViewModel.OpenToolSetupAsync(ToolAutoLocator.OodleSetupUrl);
+
+    private async void ModOpenVgmstreamSetup_Click(object sender, RoutedEventArgs e) => await ModToolsViewModel.OpenToolSetupAsync(SoundService.VgmstreamSetupUrl);
+
     private async void ModChooseLocres_Click(object sender, RoutedEventArgs e)
     {
         var path = await PickResearchFileAsync(".locres");

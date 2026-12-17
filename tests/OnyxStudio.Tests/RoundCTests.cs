@@ -95,6 +95,50 @@ public sealed class RoundCTests
         return stream.ToArray();
     }
 
+    private static byte[] WrapLz4LiteralCompressed(byte[] body, bool blockChecksum = false)
+    {
+        using var block = new MemoryStream();
+        using (var writer = new BinaryWriter(block, Encoding.UTF8, leaveOpen: true))
+        {
+            if (body.Length >= 15)
+            {
+                writer.Write((byte)0xF0);
+                var remaining = body.Length - 15;
+                while (remaining >= 255)
+                {
+                    writer.Write((byte)255);
+                    remaining -= 255;
+                }
+
+                writer.Write((byte)remaining);
+            }
+            else
+            {
+                writer.Write((byte)(body.Length << 4));
+            }
+
+            writer.Write(body);
+        }
+
+        var compressed = block.ToArray();
+        using var stream = new MemoryStream();
+        using var frame = new BinaryWriter(stream, Encoding.UTF8, leaveOpen: true);
+        frame.Write(new byte[] { 0x04, 0x22, 0x4D, 0x18 });
+        frame.Write((byte)(0x60 | (blockChecksum ? 0x10 : 0)));
+        frame.Write((byte)0x70);
+        frame.Write((byte)0x00);
+        frame.Write((uint)compressed.Length);
+        frame.Write(compressed);
+        if (blockChecksum)
+        {
+            frame.Write(0u);
+        }
+
+        frame.Write(0u);
+        frame.Flush();
+        return stream.ToArray();
+    }
+
     [Fact]
     public void BundledTools_AreEmbedded_ExtractWithVerifiedHashesAndLicenses()
     {
@@ -197,6 +241,7 @@ public sealed class RoundCTests
         var edited = LocresService.WithValue(loaded, "Weapons::Rifle_Name", "Onyx Rifle");
         var output = Path.Combine(temp.Root, "Game_edited.locres");
         var result = LocresService.Save(edited, output);
+        Assert.Equal(1, result.ChangedCount);
         Assert.Contains(result.Verification, line => line.Contains("Read-back verified", StringComparison.OrdinalIgnoreCase));
         var reloaded = LocresService.Load(output);
         Assert.Equal("Onyx Rifle", reloaded.Entries.Single(entry => entry.Key == "Rifle_Name").Value);
@@ -238,6 +283,12 @@ public sealed class RoundCTests
         var lz4Entries = AssetRegistrySearchService.Load(lz4);
         Assert.Equal(2, lz4Entries.Count);
         Assert.Equal(plainEntries.Select(entry => entry.PackagePath), lz4Entries.Select(entry => entry.PackagePath));
+
+        var compressed = Path.Combine(temp.Root, "literal-compressed.fbkp");
+        File.WriteAllBytes(compressed, WrapLz4LiteralCompressed(body, blockChecksum: true));
+        var compressedEntries = AssetRegistrySearchService.Load(compressed);
+        Assert.Equal(2, compressedEntries.Count);
+        Assert.Equal(plainEntries.Select(entry => entry.PackagePath), compressedEntries.Select(entry => entry.PackagePath));
 
         var json = Path.Combine(temp.Root, "list.fbkp");
         File.WriteAllText(json, """{"paths":["/Game/Athena/Items/Weapons/WID_JsonRifle.uasset","FortniteGame/Content/Athena/Items/Weapons/SM_Rock.uasset"]}""");

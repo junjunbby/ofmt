@@ -550,6 +550,7 @@ internal static class Lz4Frame
                 7 => 4 * 1024 * 1024,
                 _ => 4 * 1024 * 1024,
             };
+            var blockChecksum = (flags & 0x10) != 0;
             using var result = new MemoryStream();
             while (true)
             {
@@ -582,6 +583,10 @@ internal static class Lz4Frame
                 }
 
                 offset += size;
+                if (blockChecksum)
+                {
+                    offset += 4; // block checksum
+                }
             }
 
             if ((flags & 0x04) != 0)

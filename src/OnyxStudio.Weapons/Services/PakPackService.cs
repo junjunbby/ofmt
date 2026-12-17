@@ -54,6 +54,14 @@ public static class PakPackService
             unrealPak = FindUnrealPak(configuredUnrealPakPath)
                 ?? throw new FileNotFoundException(
                     $"UnrealPak was not found at '{configuredUnrealPakPath}'. Set UnrealPakPath to a valid UnrealPak.exe (UE 4.26) or clear it to use the built-in packer.");
+        }
+        else
+        {
+            unrealPak = ToolAutoLocator.FindUnrealPak(null, Environment.GetEnvironmentVariable("ONYXSTUDIO_UNREAL_EDITOR"));
+        }
+
+        if (unrealPak is not null)
+        {
             BuildWithUnrealPak(unrealPak, stagingRoot, pakFilePath, entries, verification);
         }
         else

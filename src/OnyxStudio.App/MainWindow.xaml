@@ -2509,6 +2509,12 @@
                             <TextBlock Text="RESEARCH TOOLS (LOCRES · TABLE · TEXTURE · DIFF · FORTNITE · BLENDER · PHYSICS)" Style="{StaticResource SectionLabelStyle}" Margin="0" TextWrapping="Wrap" />
                             <TextBlock Text="{Binding ToolsSummary, Mode=OneWay}" Style="{StaticResource MutedCaptionStyle}" TextWrapping="Wrap" />
                             <Button Content="EXTRACT BUNDLED REPAK + RETOC / LOCATE TOOLS" Click="ModExtractTools_Click" Style="{StaticResource SecondaryButtonStyle}" Padding="10,8" FontSize="9" AutomationProperties.AutomationId="ModExtractToolsButton" />
+                            <Grid ColumnSpacing="6">
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="*" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                                <Button Content="BLENDER DOWNLOAD" Click="ModOpenBlenderSetup_Click" Style="{StaticResource QuietButtonStyle}" Padding="6,7" FontSize="8" AutomationProperties.AutomationId="ModBlenderSetupButton" />
+                                <Button Grid.Column="1" Content="OODLE SETUP" Click="ModOpenOodleSetup_Click" Style="{StaticResource QuietButtonStyle}" Padding="6,7" FontSize="8" AutomationProperties.AutomationId="ModOodleSetupButton" />
+                                <Button Grid.Column="2" Content="VGMSTREAM" Click="ModOpenVgmstreamSetup_Click" Style="{StaticResource QuietButtonStyle}" Padding="6,7" FontSize="8" AutomationProperties.AutomationId="ModVgmstreamSetupButton" />
+                            </Grid>
 
                             <TextBlock Text="LOCRES FILE (.LOCRES)" Style="{StaticResource FieldLabelStyle}" />
                             <Grid ColumnSpacing="6">
@@ -2553,6 +2559,16 @@
                                 <Button Grid.Column="1" Content="SAVE CELL COPY" Click="ModTableSave_Click" Style="{StaticResource PrimaryButtonStyle}" Padding="8,8" FontSize="9" AutomationProperties.AutomationId="ModTableSaveButton" />
                             </Grid>
                             <TextBlock Text="{Binding TableSummary, Mode=OneWay}" Style="{StaticResource MutedCaptionStyle}" TextWrapping="Wrap" AutomationProperties.AutomationId="ModTableSummary" />
+                            <ListView ItemsSource="{Binding TableRows, Mode=OneWay}" SelectionMode="None" MaxHeight="150" AutomationProperties.AutomationId="ModTableRowsList">
+                                <ListView.ItemTemplate>
+                                    <DataTemplate x:DataType="models:DataTableGridRow">
+                                        <StackPanel Spacing="1" Margin="0,2">
+                                            <TextBlock Text="{x:Bind Name}" FontSize="10" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                                            <TextBlock Text="{x:Bind Preview}" FontSize="9" Foreground="{StaticResource TextTertiaryBrush}" TextTrimming="CharacterEllipsis" />
+                                        </StackPanel>
+                                    </DataTemplate>
+                                </ListView.ItemTemplate>
+                            </ListView>
 
                             <TextBlock Text="TEXTURE EDITOR (PNG / DDS · NORMAL FLIP)" Style="{StaticResource FieldLabelStyle}" />
                             <Grid ColumnSpacing="6">

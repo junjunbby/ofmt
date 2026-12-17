@@ -158,7 +158,7 @@ public sealed class PhysicsAssetJsonService
         builder.AppendLine("spec = json.loads(r'''" + specJson.Replace("'''", "\\'\\'\\'") + "''')");
         builder.AppendLine("asset_path = spec['packagePath'].rstrip('/') + '/' + spec['name']");
         builder.AppendLine("if unreal.EditorAssetLibrary.does_asset_exist(asset_path):");
-        builder.AppendLine("    unreal.EditorAssetLibrary.delete_asset(asset_path)");
+        builder.AppendLine("    raise RuntimeError('PhysicsAsset already exists (not overwritten): ' + asset_path + '. Choose another name/packagePath or remove it in Unreal Editor first.')");
         builder.AppendLine("factory = unreal.PhysicsAssetFactory()");
         builder.AppendLine("mesh = unreal.load_asset(spec['skeletalMesh']) if spec.get('skeletalMesh') else None");
         builder.AppendLine("if mesh is not None:");
@@ -239,7 +239,7 @@ public sealed class PhysicsAssetJsonService
             assetPath,
             executed,
             executed
-                ? $"Physics asset script executed for {assetPath} ({spec.Bodies.Count} bodies, {spec.Constraints.Count} constraints)."
+                ? $"Physics asset script executed for {assetPath}: asset created and {spec.Bodies.Count} body / {spec.Constraints.Count} constraint specs logged for Unreal Editor review."
                 : $"Physics asset script written for {assetPath} ({spec.Bodies.Count} bodies, {spec.Constraints.Count} constraints). Pass --editor and --project to run it in Unreal.");
     }
 }
