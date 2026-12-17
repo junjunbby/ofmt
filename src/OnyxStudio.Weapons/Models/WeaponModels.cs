@@ -309,6 +309,9 @@ public sealed record WeaponModRequest
 
     public string ModName { get; init; } = string.Empty;
 
+    /// <summary>Optional pakchunk load order (0-9999). When set, Onyx builds pakchunk&lt;n&gt;_&lt;name&gt;_P.pak.</summary>
+    public int? PakLoadOrder { get; init; }
+
     public required string WorkspaceRoot { get; init; }
 
     public WeaponContainerOutput ContainerOutput { get; init; } = WeaponContainerOutput.ClassicPak;
@@ -316,6 +319,9 @@ public sealed record WeaponModRequest
     public string? BuildFolderPath { get; init; }
 
     public string? RepakPath { get; init; }
+
+    /// <summary>Optional UnrealPak.exe (UE 4.26). When set, it creates classic paks instead of the built-in packer.</summary>
+    public string? UnrealPakPath { get; init; }
 
     public string? RetocPath { get; init; }
 

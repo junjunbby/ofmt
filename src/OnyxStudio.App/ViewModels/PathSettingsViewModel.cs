@@ -147,6 +147,7 @@ public sealed class PathSettingsViewModel : ObservableObject
             Add("BlenderPath", "BLENDER.EXE", "Used for FBX export and verification. Empty = auto-detect.", PathFieldKind.File, [".exe"], File.Exists, settings.BlenderPath),
             Add("RetocPath", "RETOC.EXE", "Needed for IoStore output (.utoc/.ucas). Empty = auto-detect.", PathFieldKind.File, [".exe"], File.Exists, settings.RetocPath),
             Add("RepakPath", "REPAK.EXE", "Optional independent check for classic .pak files. Empty = auto-detect.", PathFieldKind.File, [".exe"], File.Exists, settings.RepakPath),
+            Add("UnrealPakPath", "UNREALPAK.EXE (OPTIONAL)", "Optional UnrealPak.exe from UE 4.26. Empty = built-in packer.", PathFieldKind.File, [".exe"], File.Exists, settings.UnrealPakPath),
             Add("MappingsPath", "MAPPINGS (.USMAP, OPTIONAL)", "Default mappings file for the UAsset Workbench. Empty = choose per asset.", PathFieldKind.File, [".usmap"], File.Exists, settings.MappingsPath),
             Add("RawAssetsFolder", "RAW ASSETS FOLDER", "Source folder for textures, sounds and meshes edited and cooked in the Raw Assets / Cooking tab. Empty = %LOCALAPPDATA%\\OnyxStudio\\cook\\RawAssets.", PathFieldKind.Folder, [], Directory.Exists, settings.RawAssetsFolder),
         ];
@@ -357,6 +358,7 @@ public sealed class PathSettingsViewModel : ObservableObject
         "BlenderPath" => _settings.BlenderPath,
         "RetocPath" => _settings.RetocPath,
         "RepakPath" => _settings.RepakPath,
+        "UnrealPakPath" => _settings.UnrealPakPath,
         "MappingsPath" => _settings.MappingsPath,
         "RawAssetsFolder" => _settings.RawAssetsFolder,
         _ => null,
@@ -378,6 +380,7 @@ public sealed class PathSettingsViewModel : ObservableObject
             case "BlenderPath": _settings.BlenderPath = value; break;
             case "RetocPath": _settings.RetocPath = value; break;
             case "RepakPath": _settings.RepakPath = value; break;
+            case "UnrealPakPath": _settings.UnrealPakPath = value; break;
             case "MappingsPath": _settings.MappingsPath = value; break;
             case "RawAssetsFolder": _settings.RawAssetsFolder = value; break;
         }

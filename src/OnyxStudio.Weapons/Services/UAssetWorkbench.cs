@@ -32,6 +32,8 @@ public sealed class UAssetWorkbench
     private readonly Dictionary<string, string> _mapStructTypeOverrides = new(StringComparer.Ordinal);
     private readonly ZenPackage? _zen;
     private readonly ZenBinding? _zenBinding;
+    private Dictionary<string, byte[]> _baselineFiles = new(StringComparer.OrdinalIgnoreCase);
+    private Dictionary<string, string> _baselineLeaves = new(StringComparer.Ordinal);
 
     private UAssetWorkbench(
         UAsset asset,
@@ -59,6 +61,8 @@ public sealed class UAssetWorkbench
         AssetBytes = new FileInfo(sourceAssetPath).Length;
         UexpBytes = sourceUexpPath is not null && File.Exists(sourceUexpPath) ? new FileInfo(sourceUexpPath).Length : 0;
         SourceSha256 = Sha256OfFile(sourceAssetPath);
+        _baselineFiles = new Dictionary<string, byte[]>(UAssetRoundTripGuard.Capture(sourceAssetPath), StringComparer.OrdinalIgnoreCase);
+        _baselineLeaves = CaptureLeafState();
     }
 
     public string SourceAssetPath { get; }
@@ -844,10 +848,30 @@ public sealed class UAssetWorkbench
                 return Leaf(exportIndex, path, name, "FieldPath", FormatFieldPath(fieldPathData.Value), UAssetValueKinds.FieldPath, true, rawValue: formatted,
                     hint: "Field path. Edit as Owner=<packageIndex>; InnerField:OuterField (field names from inner to outer, colon separated; leave the names empty for an empty path).");
             }
+            case UnknownPropertyData unknown:
+            {
+                var bytes = unknown.Value ?? [];
+                return Leaf(exportIndex, path, name, $"Unknown · {unknown.SerializingPropertyType}", $"{bytes.Length} byte(s)", UAssetValueKinds.Raw, true,
+                    rawValue: UAssetRoundTripGuard.FormatHex(bytes),
+                    hint: "Unknown or unsupported property type. Edit the raw value as hex bytes, for example 01 02 FF (spaces optional). The type tag is kept unchanged; save a copy and read it back to verify.");
+            }
             default:
+                if (StructuredValueCodec.TryDescribe(property, out var structuredType, out var structuredText))
+                {
+                    var isHex = structuredType == "Raw bytes";
+                    return Leaf(exportIndex, path, name,
+                        $"{property.PropertyType?.ToString() ?? property.GetType().Name.Replace("PropertyData", string.Empty)} · {structuredType}",
+                        isHex ? $"{structuredText.Split(' ', StringSplitOptions.RemoveEmptyEntries).Length} byte(s)" : structuredText,
+                        UAssetValueKinds.Raw, true, isHex: false,
+                        rawValue: structuredText,
+                        hint: isHex
+                            ? "Raw byte fallback. Edit as hex bytes, for example 01 02 FF (spaces optional)."
+                            : "Structured value. Edit as Name=Value pairs separated by commas (for example X=1, Y=2, Z=3) or as positional values in field order.");
+                }
+
                 return Leaf(exportIndex, path, name, property.PropertyType?.ToString() ?? property.GetType().Name.Replace("PropertyData", string.Empty),
                     property.RawValue?.ToString() ?? property.ToString() ?? "(value)", UAssetValueKinds.Raw, false,
-                    hint: "This property type has no structured editor in Onyx Studio and is kept unchanged on save. Use UAssetGUI or JSON for it.");
+                    hint: "This property type has no structured editor in Onyx Studio and is kept unchanged on save. The value is preserved byte-for-byte and shown in the JSON export.");
         }
 
         UAssetTreeNode Leaf(
@@ -861,11 +885,28 @@ public sealed class UAssetWorkbench
             bool isNumeric = false,
             string? rawValue = null,
             string hint = "",
-            List<UAssetTreeNode>? children = null)
+            List<UAssetTreeNode>? children = null,
+            bool isHex = false)
         {
+            var rule = WeaponPropertyCatalog.RuleFor(nodeName);
+            var label = rule is not null && !string.Equals(rule.Label, nodeName, StringComparison.Ordinal) ? rule.Label : string.Empty;
+            var unit = rule?.Unit ?? string.Empty;
+            if (!string.IsNullOrWhiteSpace(label) && !string.IsNullOrWhiteSpace(unit) && !hint.Contains(unit, StringComparison.Ordinal))
+            {
+                hint = string.IsNullOrWhiteSpace(hint) ? $"{label} · unit: {unit}" : $"{label} · unit: {unit}. {hint}";
+            }
+            else if (!string.IsNullOrWhiteSpace(label) && string.IsNullOrWhiteSpace(hint))
+            {
+                hint = label;
+            }
+
             return new UAssetTreeNode(
                 exportIndex, nodePath, nodeName, type, value, rawValue ?? value, kind, editable, isNumeric,
-                UAssetAddKinds.None, true, true, hint, children ?? []);
+                UAssetAddKinds.None, true, true, hint, children ?? [])
+            {
+                Label = label,
+                Unit = unit,
+            };
         }
     }
 
@@ -921,17 +962,147 @@ public sealed class UAssetWorkbench
         var property = ResolveProperty(exportIndex, path);
         var displayName = PropertyDisplayName(path, property);
         var before = ShortDisplay(property);
+        var original = DeepClone(property);
+        var input = newValue ?? string.Empty;
         try
         {
-            ApplyLeafValue(property, newValue ?? string.Empty, path);
+            ApplyLeafValue(property, input, path);
+            VerifyReadBack(property, path, displayName, input);
         }
-        catch (Exception exception) when (exception is FormatException or OverflowException)
+        catch (NotSupportedException)
         {
-            throw new InvalidOperationException($"'{newValue}' is not a valid value for {displayName}: {exception.Message}", exception);
+            RestorePropertyValue(exportIndex, path, original);
+            throw;
+        }
+        catch (Exception exception) when (exception is FormatException or OverflowException or InvalidOperationException or InvalidDataException)
+        {
+            RestorePropertyValue(exportIndex, path, original);
+            var context = $"Asset '{SourceFileName}', property '{displayName}', value '{input}': ";
+            if (exception is InvalidDataException)
+            {
+                throw new InvalidDataException(context + exception.Message, exception);
+            }
+
+            throw new InvalidOperationException(context + exception.Message, exception);
         }
 
         IsDirty = true;
         return $"{displayName}: {before} → {ShortDisplay(property)}";
+    }
+
+    /// <summary>
+    /// Re-serializes the edited property to JSON and reads it back into a fresh PropertyData.
+
+    /// Any difference between the written and read-back value blocks the edit and restores the old value.
+
+    /// </summary>
+    private void VerifyReadBack(PropertyData property, string path, string displayName, string input)
+    {
+        var expected = ShortDisplay(property);
+        string json;
+        PropertyData? readBack;
+        try
+        {
+            EnsureSerializationNames(_asset);
+            json = _asset.SerializeJsonObject(property, false);
+            readBack = _asset.DeserializeJsonObject<PropertyData>(json);
+        }
+        catch (Exception exception) when (exception is not OutOfMemoryException)
+        {
+            throw new InvalidDataException(
+                $"read-back failed for property '{displayName}' after writing '{input}': {exception.Message}", exception);
+        }
+
+        if (readBack is null)
+        {
+            throw new InvalidDataException($"read-back returned no property for '{displayName}' after writing '{input}'.");
+        }
+
+        var actual = ShortDisplay(readBack);
+        if (!string.Equals(expected, actual, StringComparison.Ordinal))
+        {
+            throw new InvalidDataException(
+                $"read-back mismatch (wrote '{expected}', read '{actual}').");
+        }
+    }
+
+    private void RestorePropertyValue(int exportIndex, string path, PropertyData original)
+    {
+        try
+        {
+            ReplacePropertyAtPath(exportIndex, path, original);
+        }
+        catch (Exception exception) when (exception is not OutOfMemoryException)
+        {
+            // Keep the original error path; the restore is best-effort only.
+        }
+    }
+
+    private void ReplacePropertyAtPath(int exportIndex, string path, PropertyData replacement)
+    {
+        var tokens = path.Split('/', StringSplitOptions.RemoveEmptyEntries);
+        if (tokens.Length == 0 || !TryParseIndexedToken(tokens[0], out var rootKind, out var rootIndex))
+        {
+            throw new InvalidOperationException($"'{path}' is not a property path.");
+        }
+
+        if (tokens.Length == 1)
+        {
+            ReplaceLeafProperty(exportIndex, path, replacement);
+            return;
+        }
+
+        if (tokens.Length >= 2 && (tokens[^1] == "Key" || tokens[^1] == "Value") &&
+            TryParseIndexedToken(tokens[^2], out var entryKind, out var entryIndex) && entryKind == "Entries")
+        {
+            var map = ResolveProperty(exportIndex, string.Join('/', tokens[..^2])) as MapPropertyData
+                ?? throw new InvalidOperationException($"'{path}' does not point into a map.");
+            var keys = map.Value.Keys.ToList();
+            if (entryIndex < 0 || entryIndex >= keys.Count)
+            {
+                throw new InvalidOperationException($"Map entry {entryIndex} no longer exists for '{path}'.");
+            }
+
+            var key = keys[entryIndex];
+            if (tokens[^1] == "Value")
+            {
+                map.Value[key] = replacement;
+                return;
+            }
+
+            var value = map.Value[key];
+            map.Value.Remove(key);
+            map.Value.Add(replacement, value);
+            return;
+        }
+
+        PropertyData parent;
+        try
+        {
+            parent = ResolveProperty(exportIndex, string.Join('/', tokens[..^1]));
+        }
+        catch (Exception)
+        {
+            ReplaceLeafProperty(exportIndex, path, replacement);
+            return;
+        }
+
+        if (!TryParseIndexedToken(tokens[^1], out var kind, out var index))
+        {
+            throw new InvalidOperationException($"'{path}' does not end in Fields[], Elements[] or Entries[].");
+        }
+
+        switch (kind)
+        {
+            case "Fields" when parent is StructPropertyData structure && structure.Value is not null:
+                structure.Value[index] = replacement;
+                return;
+            case "Elements" when parent is ArrayPropertyData array && array.Value is not null:
+                array.Value[index] = replacement;
+                return;
+            default:
+                throw new InvalidOperationException($"Cannot restore '{path}' into {parent.GetType().Name}.");
+        }
     }
 
     private void ApplyLeafValue(PropertyData property, string input, string path)
@@ -1044,11 +1215,24 @@ public sealed class UAssetWorkbench
                     ? []
                     : text.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Select(NewName).ToArray();
                 break;
+            case UnknownPropertyData unknown:
+                unknown.Value = UAssetRoundTripGuard.ParseHex(text);
+                break;
             case StructPropertyData:
             case ArrayPropertyData:
             case MapPropertyData:
                 throw new NotSupportedException($"'{path}' is a container. Edit its fields or elements instead of the container itself.");
             default:
+                if (StructuredValueCodec.TryApply(property, input, out var structuredError))
+                {
+                    break;
+                }
+
+                if (!string.IsNullOrWhiteSpace(structuredError))
+                {
+                    throw new FormatException(structuredError);
+                }
+
                 throw new NotSupportedException($"'{property.PropertyType}' has no editable value in Onyx Studio ({path}). The value stays unchanged on save; use UAssetGUI or edit the JSON export for this property type.");
         }
     }
@@ -2317,6 +2501,74 @@ public sealed class UAssetWorkbench
         return slash > 0 ? path[..slash] : string.Empty;
     }
 
+    /// <summary>Lists all property values that differ from the state at open or the last save.</summary>
+    public IReadOnlyList<UAssetPendingChange> GetPendingChanges()
+    {
+        var current = CaptureLeafState();
+        var keys = _baselineLeaves.Keys.Concat(current.Keys).Distinct(StringComparer.Ordinal).OrderBy(key => key, StringComparer.Ordinal);
+        var changes = new List<UAssetPendingChange>();
+        foreach (var key in keys)
+        {
+            _baselineLeaves.TryGetValue(key, out var oldValue);
+            current.TryGetValue(key, out var newValue);
+            if (string.Equals(oldValue, newValue, StringComparison.Ordinal))
+            {
+                continue;
+            }
+
+            var separator = key.IndexOf('|');
+            var exportIndex = separator > 0 && int.TryParse(key[..separator], NumberStyles.Integer, CultureInfo.InvariantCulture, out var parsed) ? parsed : 0;
+            var path = separator >= 0 ? key[(separator + 1)..] : key;
+            var name = path.Contains('/') ? path[(path.LastIndexOf('/') + 1)..] : path;
+            var type = "Value";
+            try
+            {
+                var property = ResolveProperty(exportIndex, path);
+                name = property.Name?.ToString() ?? name;
+                type = property.PropertyType?.ToString() ?? property.GetType().Name;
+            }
+            catch (Exception exception) when (exception is not OutOfMemoryException)
+            {
+                // Added or removed path; keep the path-derived name.
+            }
+
+            changes.Add(new UAssetPendingChange(exportIndex, path, name, type, oldValue ?? string.Empty, newValue ?? string.Empty));
+        }
+
+        return changes;
+    }
+
+    private Dictionary<string, string> CaptureLeafState()
+    {
+        var state = new Dictionary<string, string>(StringComparer.Ordinal);
+        for (var exportIndex = 0; exportIndex < ExportCount; exportIndex++)
+        {
+            foreach (var node in FlattenNodes(BuildExportTree(exportIndex, filter: null, hideReadOnly: false)))
+            {
+                if (node.ValueKind is UAssetValueKinds.Struct or UAssetValueKinds.Array or UAssetValueKinds.Set or UAssetValueKinds.Map or UAssetValueKinds.MapEntry or UAssetValueKinds.Row)
+                {
+                    continue;
+                }
+
+                state[$"{exportIndex}|{node.Path}"] = node.RawValue ?? node.Value;
+            }
+        }
+
+        return state;
+    }
+
+    private static IEnumerable<UAssetTreeNode> FlattenNodes(IEnumerable<UAssetTreeNode> nodes)
+    {
+        foreach (var node in nodes)
+        {
+            yield return node;
+            foreach (var child in FlattenNodes(node.Children))
+            {
+                yield return child;
+            }
+        }
+    }
+
     /// <summary>Captures the complete asset state as JSON for the undo/redo history.</summary>
     public UAssetUndoSnapshot CaptureUndoSnapshot(string description)
     {
@@ -2560,6 +2812,28 @@ public sealed class UAssetWorkbench
         var stagedFull = Path.Combine(stagingDir, Path.GetFileName(full));
         try
         {
+            var unchangedLeaves = _baselineLeaves.Count > 0 && GetPendingChanges().Count == 0;
+            if (!IsDirty && unchangedLeaves && _baselineFiles.Count > 0 && (IsZenIoStore || splitExports == UAssetRoundTripGuard.BaselineHasUexp(_baselineFiles)))
+            {
+                UAssetRoundTripGuard.WriteBaseline(_baselineFiles, stagedFull);
+                var roundTripSummary = UAssetRoundTripGuard.VerifyStaged(_baselineFiles, stagedFull);
+                CommitStagedAsset(stagingDir, full, overwrite);
+                _baselineFiles = new Dictionary<string, byte[]>(UAssetRoundTripGuard.Capture(full), StringComparer.OrdinalIgnoreCase);
+                _baselineLeaves = CaptureLeafState();
+                IsDirty = false;
+                LastSavedPath = full;
+                var verifiedOutputs = new[] { full, uexp, ubulk, uptnl }.Where(File.Exists).ToList();
+                var verifiedAssetBytes = new FileInfo(full).Length;
+                return new UAssetBinarySaveResult(
+                    full,
+                    verifiedOutputs.Contains(uexp),
+                    verifiedOutputs,
+                    verifiedAssetBytes,
+                    verifiedOutputs.Sum(file => new FileInfo(file).Length),
+                    Sha256OfFile(full),
+                    $"Saved {Path.GetFileName(full)} (unchanged asset, engine {UAssetEngineVersions.Label(DetectedEngineVersion)}, {ContainerFormat}): {string.Join(", ", verifiedOutputs.Select(Path.GetFileName))}. {roundTripSummary}");
+            }
+
             if (_zen is not null)
             {
                 EnsureSerializationNames(_asset);
@@ -2597,6 +2871,8 @@ public sealed class UAssetWorkbench
                 }
 
                 CommitStagedAsset(stagingDir, full, overwrite);
+                _baselineFiles = new Dictionary<string, byte[]>(UAssetRoundTripGuard.Capture(full), StringComparer.OrdinalIgnoreCase);
+                _baselineLeaves = CaptureLeafState();
                 IsDirty = false;
                 LastSavedPath = full;
                 var zenAssetBytes = new FileInfo(full).Length;
@@ -2647,6 +2923,8 @@ public sealed class UAssetWorkbench
         }
 
         var outputs = new[] { full, uexp, ubulk, uptnl }.Where(File.Exists).ToList();
+        _baselineFiles = new Dictionary<string, byte[]>(UAssetRoundTripGuard.Capture(full), StringComparer.OrdinalIgnoreCase);
+        _baselineLeaves = CaptureLeafState();
         IsDirty = false;
         LastSavedPath = full;
         var assetBytes = new FileInfo(full).Length;
@@ -3863,8 +4141,15 @@ public sealed class UAssetWorkbench
             case MapPropertyData data:
                 return $"{data.Value?.Count ?? 0} entry/entries";
             case RawStructPropertyData data:
-                return $"{data.Value?.Length ?? 0} byte(s)";
+                return UAssetRoundTripGuard.FormatHex(data.Value);
+            case UnknownPropertyData unknown:
+                return UAssetRoundTripGuard.FormatHex(unknown.Value);
             default:
+                if (StructuredValueCodec.TryDescribe(property, out var structuredType, out var structuredText))
+                {
+                    return structuredType == "Raw bytes" ? structuredText : $"{structuredType}: {structuredText}";
+                }
+
                 return property.PropertyType?.ToString() ?? property.GetType().Name;
         }
 

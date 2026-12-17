@@ -100,6 +100,11 @@
                               AutomationProperties.AutomationId="AssetToggle"
                               AutomationProperties.Name="Toggle UAsset workbench"
                               Click="AssetToggle_Click" />
+                <ToggleButton x:Name="ModToolsToggle" Content="Mod Tools"
+                              Style="{StaticResource NavTabToggleStyle}" MinWidth="96" MinHeight="30" Padding="12,5" FontSize="11"
+                              AutomationProperties.AutomationId="ModToolsToggle"
+                              AutomationProperties.Name="Toggle mod tools"
+                              Click="ModToolsToggle_Click" />
             </StackPanel>
         </Border>
 
@@ -1670,6 +1675,9 @@
                                     ToolTipService.ToolTip="Create a new empty UE4.26 DataTable file with one row and one column, then open it in the workbench. Use it when a table file is missing." />
                             <TextBlock Text="{Binding SourcePathText, Mode=OneWay}" Style="{StaticResource MutedCaptionStyle}"
                                        TextWrapping="Wrap" MaxLines="3" />
+                            <TextBlock Text="{Binding PendingChangesSummary, Mode=OneWay}" Style="{StaticResource MutedCaptionStyle}"
+                                       Foreground="{StaticResource TextSecondaryBrush}" TextWrapping="Wrap"
+                                       AutomationProperties.AutomationId="AssetPendingChangesText" />
                             <StackPanel Spacing="6">
                                 <TextBlock Text="ENGINE VERSION" Style="{StaticResource FieldLabelStyle}" />
                                 <ComboBox ItemsSource="{Binding EngineOptions, Mode=OneWay}" SelectedItem="{Binding SelectedEngine, Mode=TwoWay}"
@@ -1983,7 +1991,7 @@
                                                         MinHeight="24" MinWidth="22" FontSize="11" Margin="{x:Bind Indent}"
                                                         IsEnabled="{x:Bind HasChildren}" Click="AssetRowToggle_Click"
                                                         AutomationProperties.Name="Expand or collapse" />
-                                                <TextBlock Grid.Column="1" Text="{x:Bind Name}" FontSize="11" FontWeight="SemiBold"
+                                                <TextBlock Grid.Column="1" Text="{x:Bind DisplayName}" FontSize="11" FontWeight="SemiBold"
                                                            VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
                                                            ToolTipService.ToolTip="{x:Bind Path}" />
                                                 <TextBlock Grid.Column="2" Text="{x:Bind Type}" FontSize="9"
@@ -2310,6 +2318,252 @@
                                 </ItemsControl>
                             </ScrollViewer>
                         </Expander>
+                    </Border>
+                </StackPanel>
+            </ScrollViewer>
+        </Grid>
+
+        <!-- ============================================================ -->
+        <!-- Mod Tools workspace (stat editor, presets, registry, install) -->
+        <!-- ============================================================ -->
+        <Grid x:Name="ModToolsOverlay" Grid.Row="1" Margin="24,52,24,16" Visibility="Collapsed"
+              DataContext="{x:Bind ModToolsViewModel, Mode=OneWay}" ColumnSpacing="16">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="372" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="388" />
+            </Grid.ColumnDefinitions>
+
+            <ScrollViewer Grid.Column="0" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                <StackPanel Spacing="12">
+                    <Border Style="{StaticResource CardStyle}" Padding="16,14">
+                        <StackPanel Spacing="9">
+                            <TextBlock Text="WEAPON + STAT EDITOR" Style="{StaticResource SectionLabelStyle}" Margin="0" />
+                            <TextBlock Text="{Binding StatSummary, Mode=OneWay}" Style="{StaticResource MutedCaptionStyle}" TextWrapping="Wrap" />
+                            <TextBlock Text="WEAPON .UASSET (WID)" Style="{StaticResource FieldLabelStyle}" />
+                            <Grid ColumnSpacing="6">
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                                <TextBox Text="{Binding WeaponPath, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource InputTextBoxStyle}"
+                                         FontSize="10" PlaceholderText="Weapon WID .uasset" AutomationProperties.AutomationId="ModWeaponPathBox" />
+                                <Button Grid.Column="1" Content="…" Click="ModChooseWeapon_Click" Style="{StaticResource SecondaryButtonStyle}" Padding="9,6" MinWidth="36" />
+                            </Grid>
+                            <TextBlock Text=".USMAP MAPPINGS (OPTIONAL)" Style="{StaticResource FieldLabelStyle}" />
+                            <Grid ColumnSpacing="6">
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                                <TextBox Text="{Binding MappingsPath, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource InputTextBoxStyle}"
+                                         FontSize="10" PlaceholderText="usmap for unversioned assets" AutomationProperties.AutomationId="ModMappingsBox" />
+                                <Button Grid.Column="1" Content="…" Click="ModChooseMappings_Click" Style="{StaticResource SecondaryButtonStyle}" Padding="9,6" MinWidth="36" />
+                            </Grid>
+                            <Button Content="LOAD WEAPON / STAT TABLE" Click="ModLoadWeapon_Click" Style="{StaticResource SecondaryButtonStyle}" Padding="10,8" FontSize="9"
+                                    AutomationProperties.AutomationId="ModLoadWeaponButton" />
+                            <TextBlock Text="STAT VALUES (EDIT RAW VALUE)" Style="{StaticResource FieldLabelStyle}" />
+                            <ListView ItemsSource="{Binding StatRows, Mode=OneWay}" MaxHeight="320" SelectionMode="None"
+                                      AutomationProperties.AutomationId="ModStatList">
+                                <ListView.ItemTemplate>
+                                    <DataTemplate x:DataType="vm:StatEditRow">
+                                        <Grid ColumnSpacing="6" Margin="0,3">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="92" />
+                                                <ColumnDefinition Width="118" />
+                                            </Grid.ColumnDefinitions>
+                                            <StackPanel Spacing="1">
+                                                <TextBlock Text="{x:Bind DisplayLabel}" FontSize="10" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                                                <TextBlock Text="{x:Bind CurrentValue}" FontSize="9" Foreground="{StaticResource TextTertiaryBrush}" TextTrimming="CharacterEllipsis" />
+                                            </StackPanel>
+                                            <TextBox Grid.Column="1" Text="{x:Bind NewValue, Mode=TwoWay}" Style="{StaticResource InputTextBoxStyle}"
+                                                     FontSize="9" IsEnabled="{x:Bind Editable}" MinHeight="28" Padding="6,4" />
+                                            <TextBlock Grid.Column="2" Text="{x:Bind StateText}" FontSize="8" Foreground="{StaticResource TextTertiaryBrush}"
+                                                       VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                                        </Grid>
+                                    </DataTemplate>
+                                </ListView.ItemTemplate>
+                            </ListView>
+                            <TextBlock Text="{Binding PendingChangesText, Mode=OneWay}" Style="{StaticResource MutedCaptionStyle}" TextWrapping="Wrap"
+                                       AutomationProperties.AutomationId="ModStatPendingText" />
+                            <Button Content="SAVE TABLE OVERRIDE" Click="ModSaveStatOverride_Click" Style="{StaticResource PrimaryButtonStyle}" Padding="10,8" FontSize="9"
+                                    AutomationProperties.AutomationId="ModSaveStatButton" />
+                            <TextBlock Text="Changes are written as a read-back-verified DataTable override copy; the original table is never overwritten."
+                                       Style="{StaticResource MutedCaptionStyle}" TextWrapping="Wrap" />
+                        </StackPanel>
+                    </Border>
+
+                    <Border Style="{StaticResource CardStyle}" Padding="14,12">
+                        <StackPanel Spacing="8">
+                            <TextBlock Text="BATCH EDIT (MULTIPLE ASSETS)" Style="{StaticResource SectionLabelStyle}" Margin="0" />
+                            <TextBlock Text="{Binding BatchSummary, Mode=OneWay}" Style="{StaticResource MutedCaptionStyle}" TextWrapping="Wrap" />
+                            <TextBox Text="{Binding BatchPathsText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource InputTextBoxStyle}"
+                                     FontSize="10" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="70"
+                                     PlaceholderText="One weapon .uasset path per line" AutomationProperties.AutomationId="ModBatchPathsBox" />
+                            <Grid ColumnSpacing="6">
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                                <Button Content="PREVIEW BATCH PRESET" Click="ModBatch_Click" Style="{StaticResource SecondaryButtonStyle}" Padding="8,8" FontSize="9"
+                                        AutomationProperties.AutomationId="ModBatchButton" />
+                                <Button Grid.Column="1" Content="BUILD + INSTALL BATCH" Click="ModBatchBuild_Click" Style="{StaticResource PrimaryButtonStyle}" Padding="8,8" FontSize="9"
+                                        AutomationProperties.AutomationId="ModBatchBuildButton" />
+                            </Grid>
+                            <TextBlock Text="Batch build makes one package per asset (Mod name + weapon ID, _P and load order automatic) and installs when a Paks folder is set."
+                                       Style="{StaticResource MutedCaptionStyle}" TextWrapping="Wrap" />
+                            <ListView ItemsSource="{Binding BatchResults, Mode=OneWay}" MaxHeight="140" SelectionMode="None">
+                                <ListView.ItemTemplate>
+                                    <DataTemplate x:DataType="vm:BatchResultRow">
+                                        <TextBlock Text="{x:Bind StatusLine}" FontSize="9" TextWrapping="Wrap" Margin="0,2" />
+                                    </DataTemplate>
+                                </ListView.ItemTemplate>
+                            </ListView>
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+            </ScrollViewer>
+
+            <ScrollViewer Grid.Column="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                <StackPanel Spacing="12">
+                    <Border Style="{StaticResource CardStyle}" Padding="16,14">
+                        <StackPanel Spacing="9">
+                            <TextBlock Text="PRESETS" Style="{StaticResource SectionLabelStyle}" Margin="0" />
+                            <ComboBox ItemsSource="{Binding Presets, Mode=OneWay}" SelectedItem="{Binding SelectedPreset, Mode=TwoWay}"
+                                      DisplayMemberPath="Name" Style="{StaticResource InputComboBoxStyle}" FontSize="11"
+                                      AutomationProperties.AutomationId="ModPresetCombo" />
+                            <TextBlock Text="{Binding PresetHint, Mode=OneWay}" Style="{StaticResource MutedCaptionStyle}" TextWrapping="Wrap" />
+                            <TextBlock Text="RARITY VALUE (FOR CHANGE RARITY)" Style="{StaticResource FieldLabelStyle}" />
+                            <TextBox Text="{Binding RarityParameter, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource InputTextBoxStyle}"
+                                     FontSize="10" PlaceholderText="Legendary" AutomationProperties.AutomationId="ModRarityBox" />
+                            <Button Content="APPLY PRESET / PREVIEW DIFF" Click="ModApplyPreset_Click" Style="{StaticResource SecondaryButtonStyle}" Padding="10,8" FontSize="9"
+                                    AutomationProperties.AutomationId="ModApplyPresetButton" />
+                            <TextBlock Text="{Binding PresetSummary, Mode=OneWay}" Style="{StaticResource MutedCaptionStyle}" TextWrapping="Wrap"
+                                       AutomationProperties.AutomationId="ModPresetSummary" />
+                        </StackPanel>
+                    </Border>
+
+                    <Border Style="{StaticResource CardStyle}" Padding="16,14">
+                        <StackPanel Spacing="9">
+                            <TextBlock Text="ASSET REGISTRY SEARCH + REFERENCE PICKER" Style="{StaticResource SectionLabelStyle}" Margin="0" />
+                            <TextBlock Text="{Binding RegistrySummary, Mode=OneWay}" Style="{StaticResource MutedCaptionStyle}" TextWrapping="Wrap" />
+                            <TextBlock Text="ASSETREGISTRY.BIN" Style="{StaticResource FieldLabelStyle}" />
+                            <Grid ColumnSpacing="6">
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                                <TextBox Text="{Binding RegistryPath, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource InputTextBoxStyle}"
+                                         FontSize="10" PlaceholderText="AssetRegistry.bin or folder" AutomationProperties.AutomationId="ModRegistryPathBox" />
+                                <Button Grid.Column="1" Content="…" Click="ModChooseRegistry_Click" Style="{StaticResource SecondaryButtonStyle}" Padding="9,6" MinWidth="36" />
+                            </Grid>
+                            <Grid ColumnSpacing="6">
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="120" /></Grid.ColumnDefinitions>
+                                <TextBox Text="{Binding RegistryQuery, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource InputTextBoxStyle}"
+                                         FontSize="10" PlaceholderText="Name search" AutomationProperties.AutomationId="ModRegistryQueryBox" />
+                                <ComboBox Grid.Column="1" ItemsSource="{Binding ReferenceCategories, Mode=OneWay}" SelectedItem="{Binding ReferenceCategory, Mode=TwoWay}"
+                                          Style="{StaticResource InputComboBoxStyle}" FontSize="10" AutomationProperties.AutomationId="ModReferenceCategoryCombo" />
+                            </Grid>
+                            <Grid ColumnSpacing="6">
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                                <Button Content="SEARCH REGISTRY" Click="ModSearchRegistry_Click" Style="{StaticResource SecondaryButtonStyle}" Padding="8,8" FontSize="9"
+                                        AutomationProperties.AutomationId="ModSearchRegistryButton" />
+                                <Button Grid.Column="1" Content="PICK REFERENCES" Click="ModPickReferences_Click" Style="{StaticResource SecondaryButtonStyle}" Padding="8,8" FontSize="9"
+                                        AutomationProperties.AutomationId="ModPickReferencesButton" />
+                            </Grid>
+                            <TextBlock Text="{Binding ReferenceSummary, Mode=OneWay}" Style="{StaticResource MutedCaptionStyle}" TextWrapping="Wrap" />
+                            <ListView ItemsSource="{Binding RegistryResults, Mode=OneWay}" SelectedItem="{Binding SelectedReference, Mode=TwoWay}"
+                                      SelectionMode="Single" MaxHeight="170" AutomationProperties.AutomationId="ModRegistryResultsList">
+                                <ListView.ItemTemplate>
+                                    <DataTemplate x:DataType="models:AssetRegistryEntry">
+                                        <StackPanel Spacing="1" Margin="0,2">
+                                            <TextBlock Text="{x:Bind AssetName}" FontSize="10" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                                            <TextBlock Text="{x:Bind PackagePath}" FontSize="9" Foreground="{StaticResource TextTertiaryBrush}" TextTrimming="CharacterEllipsis" />
+                                        </StackPanel>
+                                    </DataTemplate>
+                                </ListView.ItemTemplate>
+                            </ListView>
+                            <TextBlock Text="{Binding SelectedReferencePath, Mode=OneWay}" Style="{StaticResource MutedCaptionStyle}" TextWrapping="Wrap"
+                                       FontFamily="{StaticResource MonoFontFamily}" FontSize="9" />
+                        </StackPanel>
+                    </Border>
+
+                    <Border Style="{StaticResource CardStyle}" Padding="16,14">
+                        <StackPanel Spacing="9">
+                            <TextBlock Text="SWAP REFERENCE (MESH / MATERIAL / TEXTURE / SOUND)" Style="{StaticResource SectionLabelStyle}" Margin="0" />
+                            <TextBlock Text="{Binding SwapSummary, Mode=OneWay}" Style="{StaticResource MutedCaptionStyle}" TextWrapping="Wrap" />
+                            <Button Content="USE UASSET WORKBENCH SELECTION" Click="ModUseUAssetSelection_Click" Style="{StaticResource QuietButtonStyle}" Padding="8,8" FontSize="9"
+                                    AutomationProperties.AutomationId="ModUseUAssetSelectionButton" />
+                            <TextBlock Text="TARGET ASSET .UASSET" Style="{StaticResource FieldLabelStyle}" />
+                            <TextBox Text="{Binding SwapAssetPath, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource InputTextBoxStyle}"
+                                     FontSize="10" AutomationProperties.AutomationId="ModSwapAssetBox" />
+                            <Grid ColumnSpacing="6">
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="110" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                                <StackPanel Spacing="4">
+                                    <TextBlock Text="EXPORT (0-BASED)" Style="{StaticResource FieldLabelStyle}" />
+                                    <TextBox Text="{Binding SwapExportIndexText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource InputTextBoxStyle}"
+                                             FontSize="10" AutomationProperties.AutomationId="ModSwapExportBox" />
+                                </StackPanel>
+                                <StackPanel Grid.Column="1" Spacing="4">
+                                    <TextBlock Text="PROPERTY PATH" Style="{StaticResource FieldLabelStyle}" />
+                                    <TextBox Text="{Binding SwapPropertyPath, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource InputTextBoxStyle}"
+                                             FontSize="10" PlaceholderText="Example: Data[4]" AutomationProperties.AutomationId="ModSwapPathBox" />
+                                </StackPanel>
+                            </Grid>
+                            <Button Content="SWAP REFERENCE WITH READ-BACK" Click="ModSwapReference_Click" Style="{StaticResource PrimaryButtonStyle}" Padding="10,8" FontSize="9"
+                                    AutomationProperties.AutomationId="ModSwapReferenceButton" />
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+            </ScrollViewer>
+
+            <ScrollViewer Grid.Column="2" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                <StackPanel Spacing="12">
+                    <Border Style="{StaticResource CardStyle}" Padding="16,14">
+                        <StackPanel Spacing="9">
+                            <TextBlock Text="ONE-CLICK: LOAD -> CHANGE -> BUILD -> INSTALL" Style="{StaticResource SectionLabelStyle}" Margin="0" />
+                            <TextBlock Text="Onyx sets the _P ending, the optional pakchunk load order and renames an existing .sig for the package."
+                                       Style="{StaticResource MutedCaptionStyle}" TextWrapping="Wrap" />
+                            <TextBlock Text="MOD NAME" Style="{StaticResource FieldLabelStyle}" />
+                            <TextBox Text="{Binding ModName, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource InputTextBoxStyle}"
+                                     FontSize="10" PlaceholderText="MeinMod" AutomationProperties.AutomationId="ModNameBox" />
+                            <TextBlock Text="PAK LOAD ORDER (PAKCHUNK NUMBER, EMPTY = NO PREFIX)" Style="{StaticResource FieldLabelStyle}" />
+                            <TextBox Text="{Binding LoadOrderText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource InputTextBoxStyle}"
+                                     FontSize="10" PlaceholderText="99" AutomationProperties.AutomationId="ModLoadOrderBox" />
+                            <TextBlock Text="WORKSPACE (BACKUPS + BUILDS)" Style="{StaticResource FieldLabelStyle}" />
+                            <Grid ColumnSpacing="6">
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                                <TextBox Text="{Binding WorkspaceRoot, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource InputTextBoxStyle}"
+                                         FontSize="10" AutomationProperties.AutomationId="ModWorkspaceBox" />
+                                <Button Grid.Column="1" Content="…" Click="ModChooseWorkspace_Click" Style="{StaticResource SecondaryButtonStyle}" Padding="9,6" MinWidth="36" />
+                            </Grid>
+                            <TextBlock Text="PAKS FOLDER (LOCAL 14.60 BUILD)" Style="{StaticResource FieldLabelStyle}" />
+                            <Grid ColumnSpacing="6">
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                                <TextBox Text="{Binding PaksFolder, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource InputTextBoxStyle}"
+                                         FontSize="10" PlaceholderText="...FortniteGame\Content\Paks" AutomationProperties.AutomationId="ModPaksFolderBox" />
+                                <Button Grid.Column="1" Content="…" Click="ModChoosePaks_Click" Style="{StaticResource SecondaryButtonStyle}" Padding="9,6" MinWidth="36" />
+                            </Grid>
+                            <Button Content="ONE-CLICK BUILD + INSTALL" Click="ModOneClick_Click" Style="{StaticResource PrimaryButtonStyle}" Padding="12,10" FontSize="10"
+                                    AutomationProperties.AutomationId="ModOneClickButton" />
+                            <Button Content="UNINSTALL / ROLLBACK" Click="ModUninstall_Click" Style="{StaticResource SecondaryButtonStyle}" Padding="10,8" FontSize="9"
+                                    AutomationProperties.AutomationId="ModUninstallButton" />
+                        </StackPanel>
+                    </Border>
+
+                    <Border Style="{StaticResource CardStyle}" Padding="14,12">
+                        <StackPanel Spacing="7">
+                            <TextBlock Text="INSTALL RESULT" Style="{StaticResource SectionLabelStyle}" Margin="0" />
+                            <TextBlock Text="{Binding InstallSummary, Mode=OneWay}" Style="{StaticResource CaptionStyle}" TextWrapping="Wrap"
+                                       AutomationProperties.AutomationId="ModInstallSummary" />
+                        </StackPanel>
+                    </Border>
+
+                    <Border Style="{StaticResource CardStyle}" Padding="14,12">
+                        <StackPanel Spacing="7">
+                            <TextBlock Text="BUILD RESULT" Style="{StaticResource SectionLabelStyle}" Margin="0" />
+                            <TextBlock Text="{Binding BuildSummary, Mode=OneWay}" Style="{StaticResource CaptionStyle}" TextWrapping="Wrap"
+                                       AutomationProperties.AutomationId="ModBuildSummary" />
+                        </StackPanel>
+                    </Border>
+
+                    <Border Style="{StaticResource CardStyle}" Padding="14,12">
+                        <StackPanel Spacing="7">
+                            <TextBlock Text="ACTIVITY LOG" Style="{StaticResource SectionLabelStyle}" Margin="0" />
+                            <ScrollViewer MaxHeight="180" VerticalScrollBarVisibility="Auto">
+                                <TextBlock Text="{Binding LogText, Mode=OneWay}" FontFamily="{StaticResource MonoFontFamily}" FontSize="9"
+                                           Foreground="{StaticResource TextSecondaryBrush}" TextWrapping="Wrap" />
+                            </ScrollViewer>
+                        </StackPanel>
                     </Border>
                 </StackPanel>
             </ScrollViewer>
@@ -3055,6 +3309,22 @@
                        VerticalAlignment="Center" Margin="12,0,0,0" TextTrimming="CharacterEllipsis" />
             <TextBlock Grid.Column="3" Text="LOCAL FILES ONLY · ONYX STUDIO · 0.5.0" FontSize="9"
                        CharacterSpacing="80" Foreground="{StaticResource TextTertiaryBrush}" VerticalAlignment="Center" />
+        </Grid>
+
+        <Grid x:Name="ModToolsStatusBar" Grid.Row="2" Padding="24,0" Visibility="Collapsed"
+              Background="{StaticResource WindowBackgroundBrush}"
+              BorderBrush="{StaticResource LineBrush}" BorderThickness="0,1,0,0"
+              DataContext="{x:Bind ModToolsViewModel, Mode=OneWay}">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <TextBlock Text="{Binding StatusText, Mode=OneWay}" FontSize="10" FontWeight="SemiBold"
+                       MaxWidth="1100" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"
+                       AutomationProperties.AutomationId="ModToolsStatusText"
+                       ToolTipService.ToolTip="{Binding StatusText, Mode=OneWay}" />
+            <TextBlock Grid.Column="1" Text="MOD TOOLS · ONYX STUDIO" FontSize="9" CharacterSpacing="80"
+                       Foreground="{StaticResource TextTertiaryBrush}" VerticalAlignment="Center" />
         </Grid>
 
         <Grid x:Name="UAssetStatusBar" Grid.Row="2" Padding="24,0" Visibility="Collapsed"

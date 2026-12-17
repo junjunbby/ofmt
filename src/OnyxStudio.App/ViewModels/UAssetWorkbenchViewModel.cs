@@ -160,6 +160,26 @@ public sealed class UAssetWorkbenchViewModel : ObservableObject
     }
 
     public bool HasAsset => _workbench is not null;
+
+    public string PendingChangesSummary
+    {
+        get
+        {
+            if (_workbench is null)
+            {
+                return "No asset open.";
+            }
+
+            var pending = _workbench.GetPendingChanges();
+            if (pending.Count == 0)
+            {
+                return "No pending changes since open/last save.";
+            }
+
+            var preview = string.Join("; ", pending.Take(4).Select(change => $"{change.Name}: {change.OldValue} → {change.NewValue}"));
+            return $"Pending diff before save ({pending.Count}): {preview}" + (pending.Count > 4 ? " …" : string.Empty);
+        }
+    }
     public Visibility EmptyVisibility => HasAsset ? Visibility.Collapsed : Visibility.Visible;
     public Visibility ContentVisibility => HasAsset ? Visibility.Visible : Visibility.Collapsed;
     public Visibility HeaderTabVisibility => TabIs("HEADER") ? Visibility.Visible : Visibility.Collapsed;
@@ -989,8 +1009,11 @@ public sealed class UAssetWorkbenchViewModel : ObservableObject
     {
         if (_workbench is null)
         {
+            Raise(nameof(PendingChangesSummary));
             return;
         }
+
+        Raise(nameof(PendingChangesSummary));
 
         if (plan.Includes(UAssetRefreshCoordinator.Collections))
         {

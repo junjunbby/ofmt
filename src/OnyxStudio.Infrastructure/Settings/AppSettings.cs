@@ -28,6 +28,9 @@ public sealed class AppSettings
 
     public string? RepakPath { get; set; }
 
+    /// <summary>Optional path to UnrealPak.exe from UE 4.26. Empty = built-in classic pak packer.</summary>
+    public string? UnrealPakPath { get; set; }
+
     public string? MappingsPath { get; set; }
 
     /// <summary>Folder with raw source assets (textures, sounds, meshes) edited in the Raw Assets tab.</summary>
@@ -125,6 +128,7 @@ public sealed class AppSettings
         BlenderPath = CleanPath(BlenderPath);
         RetocPath = CleanPath(RetocPath);
         RepakPath = CleanPath(RepakPath);
+        UnrealPakPath = CleanPath(UnrealPakPath);
         MappingsPath = CleanPath(MappingsPath);
         RawAssetsFolder = CleanPath(RawAssetsFolder);
         MapStructTypeOverrides ??= new(StringComparer.Ordinal);
@@ -173,6 +177,7 @@ public sealed class UiSettings
     public const string WorkspaceLibrary = "Library";
     public const string WorkspaceItemStudio = "ItemStudio";
     public const string WorkspaceUAsset = "UAsset";
+    public const string WorkspaceModTools = "ModTools";
     public const string WorkspaceRawCooking = "RawCooking";
     public const int MinSidebarWidth = 220;
     public const int MaxSidebarWidth = 360;
@@ -183,7 +188,7 @@ public sealed class UiSettings
     public static readonly IReadOnlyList<string> Densities = ["Compact", "Normal", "Comfortable"];
     public static readonly IReadOnlyList<string> NumberColors = ["Ice", "Gold", "Mint", "Rose", "White"];
     public static readonly IReadOnlyList<string> LightingProfiles = ["Studio", "Soft", "Contrast"];
-    public static readonly IReadOnlyList<string> Workspaces = [WorkspaceLibrary, WorkspaceItemStudio, WorkspaceUAsset, WorkspaceRawCooking];
+    public static readonly IReadOnlyList<string> Workspaces = [WorkspaceLibrary, WorkspaceItemStudio, WorkspaceUAsset, WorkspaceModTools, WorkspaceRawCooking];
     public const string UAssetExpandDefault = "Default";
     public const string UAssetExpandAll = "All";
     public const string UAssetExpandCollapsed = "Collapsed";

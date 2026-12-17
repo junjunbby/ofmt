@@ -24,6 +24,8 @@ public sealed class UAssetTreeRow
 
     public string Name => Node.Name;
 
+    public string DisplayName => Node.DisplayName;
+
     public string Type => Node.Type;
 
     public string Value => Node.Value;

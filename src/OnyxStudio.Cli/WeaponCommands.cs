@@ -217,6 +217,8 @@ public static class WeaponCommands
         string? editedTable = null;
         string? itemJson = null;
         string? name = null;
+        int? pakLoadOrder = null;
+        string? unrealPakPath = null;
         string? outputRoot = null;
         string? containerOption = null;
         string? buildFolder = null;
@@ -262,6 +264,17 @@ public static class WeaponCommands
                     break;
                 case "--name":
                     name = Next();
+                    break;
+                case "--load-order":
+                    if (!int.TryParse(Next(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var parsedOrder))
+                    {
+                        throw new InvalidOperationException("--load-order must be a number between 0 and 9999.");
+                    }
+
+                    pakLoadOrder = parsedOrder;
+                    break;
+                case "--unrealpak":
+                    unrealPakPath = Next();
                     break;
                 case "--out":
                     outputRoot = Next();
@@ -515,10 +528,12 @@ public static class WeaponCommands
             EditedWeaponPath = editedWid,
             EditedDataTablePath = editedTable,
             ModName = name ?? $"Onyx_{target.Id}",
+            PakLoadOrder = pakLoadOrder,
             WorkspaceRoot = workspace,
             ContainerOutput = containerOutput,
             BuildFolderPath = buildFolder,
             RepakPath = settings.RepakPath,
+            UnrealPakPath = unrealPakPath ?? settings.UnrealPakPath,
             RetocPath = settings.RetocPath,
         };
 
@@ -608,6 +623,8 @@ public static class WeaponCommands
                 --replace-weapon <idOrFile>       insert another scanned/existing weapon WID at the target slot
                 --replace-custom <file.uasset>    insert your own weapon WID at the target slot
                 --name <modName>                  output name; *_P is appended once (default Onyx_<weaponId>)
+                --load-order <n>                  optional pakchunk number 0-9999 -> pakchunk<n>_<name>_P.pak
+                --unrealpak <UnrealPak.exe>       optional UE 4.26 UnrealPak instead of the built-in packer
                 --out <workspaceDir>              workspace root (default artifacts/phase4/weapon_mods)
                 --container classic|iostore       classic V8B .pak (default) or retoc IoStore container
                 --build-folder <path>             optional build folder to check container type and warn on mismatch

@@ -338,6 +338,24 @@ dotnet src/OnyxStudio.Cli/bin/Release/net10.0-windows/OnyxStudio.Cli.dll items c
 5. Starte deinen lokalen 14.60-Testbuild und prüfe das Item im Inventar/Locker: Modell, Icon, Name, Beschreibung, Seltenheit und Werte (z. B. Schaden im Vergleich zum Original).
 6. Wenn das Item nicht erscheint: Prüfe, ob die `*_P.pak` direkt im `Paks`-Ordner liegt, ob der Name mit `_P` endet, ob eine ältere Datei gleichen Namens vorhanden ist (wird nicht überschrieben), ob der Container zum Build passt und ob das Log/Manifest Fehler zeigt. Entferne die neue Datei wieder, um den Testbuild auf den Ausgangszustand zurückzusetzen.
 
+### 9.1 Mod Tools (Runde B): Werte, Stats, Presets, Install/Rollback
+
+Im Item-Studio-Unterbereich **MOD TOOLS** (vierter Schalter neben Items, Waffen, UAsset) liegen die neuen Werkzeuge:
+
+- **Vollständiger Property-Editor (UAsset Workbench):** Alle Export-Gruppen und Property-Typen werden als Baum gezeigt, inklusive unbekannter Typen als editierbarer Hex-Wert. Bekannte Werte zeigen Bezeichnung und Einheit (z. B. `Damage`, `FireRate`, `Magazin`). Der Filter sucht in Name, Typ, Wert, Bezeichnung und Einheit. Vor dem Speichern zeigt die linke Karte die ausstehenden Änderungen (`PendingChangesSummary`). Jedes `SetValue` prüft den Wert per Read-back und macht bei Fehlern die Änderung rückgängig; die Meldung nennt Asset, Property und Wert.
+- **Round-trip-Schutz:** Ein unverändertes Asset wird beim Speichern bytegleich kopiert (Baseline aller Companion-Dateien `.uasset/.uexp/.ubulk/.uptnl`) und danach mit `UAssetRoundTripGuard.VerifyStaged` geprüft. Jede Abweichung blockiert das Speichern mit Diff-Meldung. Bei geändertem Layout (split ↔ single) wird normal geschrieben.
+- **usmap:** Unter **MAPPINGS (.USMAP)** bzw. im Mod-Tools-Feld lässt sich eine `.usmap` wählen; ohne Mappings bleibt der bisherige lesbare Modus aktiv.
+- **Stat-Editor:** Wählt man ein WID-`.uasset`, liest Onyx `WeaponStatHandle` und löst die passende DataTable-Zeile auf (auch unversioniert mit usmap). Die Werte erscheinen als Tabelle und werden als editierbare Werte angeboten. **SAVE TABLE OVERRIDE** schreibt eine neue DataTable-Kopie (nie das Original) und prüft sie per Read-back. Fehlt Handle, Tabelle oder Zeile, kommt eine klare Meldung.
+- **Presets:** `OP weapon` (Schaden, Feuerrate, Magazin, Reload, Streuung), `Infinite ammo` (Magazin, Reserve, Reload) und `Change rarity` (Seltenheit, Parameter z. B. `Legendary`). **APPLY PRESET / PREVIEW DIFF** zeigt die Änderungen vor dem Schreiben.
+- **Massen-Bearbeitung:** Mehrere WID-Pfade (eine Zeile pro Pfad) mit einem Preset: **PREVIEW BATCH PRESET** zeigt die Änderungen je Asset, **BUILD + INSTALL BATCH** baut pro Asset ein eigenes Paket (`<ModName>_<WeaponId>`, `_P` und Ladereihenfolge automatisch) und installiert es, wenn ein Paks-Ordner gesetzt ist.
+- **AssetRegistry-Suche und Referenz-Picker:** `AssetRegistry.bin` (Datei oder Paks-Ordner) wird direkt gelesen, ohne Pakete zu entpacken. Die Suche filtert nach Text; der Picker bietet Mesh, Material, Textur, Sound und Weapon. Ein Eintrag lässt sich als Referenz in eine Ziel-Property tauschen (**SWAP REFERENCE**, mit Read-back; das Original bleibt unangetastet).
+- **Ein-Klick:** **ONE-CLICK BUILD + INSTALL** lädt das Item, wendet Preset/Änderungen an, baut das Paket mit `_P`, optionaler Ladereihenfolge (`pakchunk<n>_<Name>_P`) und installiert es. Onyx nimmt eine vorhandene `.sig` aus dem Paks-Ordner, benennt sie passend um, legt ein Backup an und schreibt ein Manifest. **UNINSTALL / ROLLBACK** entfernt die installierten Dateien und stellt Backups wieder her (Hash-Schutz, falls Dateien nachträglich geändert wurden).
+- **Preflight vor dem Packen:** Mod-Name mit `_P`, kein leerer Mod, Staging-Layout `FortniteGame/Content/...`, Engine-Version (4.26), Mappings lesbar, gestagte Assets lesbar und Referenzen vorhanden. Bei einem Fehler wird nichts gepackt.
+- **Packer:** Standard ist der eingebaute Classic-Packer (V8B, Zlib, Mount `../../../`), optional mit `repak`-Gegenprüfung. Ist unter **SETTINGS → PATHS & TOOLS** ein `UnrealPak.exe` (UE 4.26) gesetzt, wird stattdessen UnrealPak benutzt und das Ergebnis mit dem eingebauten PakReader gelesen. Ist kein Pfad gesetzt, bleibt der eingebaute Packer aktiv.
+- **CLI:** `mod help` zeigt `stat show/set`, `preset list/apply`, `batch` (mit `--build`), `registry`, `refs`, `preflight`, `install`, `uninstall` und `oneclick`. `weapons build` kennt zusätzlich `--load-order` und `--unrealpak`.
+
+Nicht in der App/CLI enthalten (bewusst offen): Locres-Editor, eigener DDS-Textur-Editor mit Normal-Flip und 3D-Vorschau. Der Raw-Asset-Editor unterstützt weiterhin PNG/TGA/JPG/BMP sowie Sound-Vorschau für PCM-WAV.
+
 ---
 
 ## 10. CLI-Überblick

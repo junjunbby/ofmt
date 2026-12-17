@@ -43,6 +43,8 @@ public static class UAssetTreeFilter
                || Contains(node.Type, text)
                || Contains(node.Value, text)
                || Contains(node.RawValue, text)
+               || Contains(node.Label, text)
+               || Contains(node.Unit, text)
                || Contains(node.Path, text);
     }
 

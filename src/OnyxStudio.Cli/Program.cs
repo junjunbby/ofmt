@@ -38,6 +38,7 @@ try
         "asset" or "assets" or "uasset" => OnyxStudio.Cli.AssetCommands.Run(args.Skip(1).ToArray()),
         "raw" or "cooking" => await OnyxStudio.Cli.RawCommands.RunAsync(args.Skip(1).ToArray()),
         "retoc" => OnyxStudio.Cli.RetocCommands.Run(args.Skip(1).ToArray()),
+        "mod" or "mods" => await OnyxStudio.Cli.ModCommands.RunAsync(args.Skip(1).ToArray()),
         "selftest" or "self-test" => OnyxStudio.Cli.SelfTestCommands.Run(args.Skip(1).ToArray()),
         _ => Unknown(args[0]),
     };
@@ -300,6 +301,10 @@ void PrintHelp()
             import-json, viewport, build, export-model, pak*, retoc <info|pack|unpack|to-zen|to-legacy>,
             raw <info|list|cook|library>, open-uassetgui, fmodel.
 
+        mod <command> [options]
+            Round B mod tools: mod help for stat show/set, preset list/apply, batch,
+            registry, refs, preflight, install, uninstall, oneclick. Saves copies only.
+
         asset <command> [options]
             UAsset workbench (UAssetGUI counterpart): asset help for header, tree, set,
             add-property, add-field, add-element, add-map-entry, add-row, duplicate,
@@ -318,7 +323,7 @@ void PrintHelp()
         weapons build <source> [--weapon <id>] [--set <[Role.]Property=Value> ...]
                       [--replace-weapon <idOrFile> | --replace-custom <file.uasset>]
                       [--name <modName>] [--out <workspaceDir>] [--container classic|iostore]
-                      [--build-folder <path>] [--paks <PaksFolder>]
+                      [--load-order <n>] [--build-folder <path>] [--paks <PaksFolder>]
             Show the diff, write a new mod package, verify the roundtrip, and optionally deploy
             the new *_P files without overwriting anything.
 

@@ -92,7 +92,18 @@ public sealed record UAssetTreeNode(
     bool CanDelete,
     bool CanDuplicate,
     string Hint,
-    IReadOnlyList<UAssetTreeNode> Children);
+    IReadOnlyList<UAssetTreeNode> Children)
+{
+    /// <summary>Human-readable label when the property name is known (for example Damage (close range)).</summary>
+    public string Label { get; init; } = string.Empty;
+
+    /// <summary>Unit of a known property (for example damage, shots/s, rounds).</summary>
+    public string Unit { get; init; } = string.Empty;
+
+    public string DisplayName => string.IsNullOrWhiteSpace(Label)
+        ? Name
+        : string.IsNullOrWhiteSpace(Unit) ? $"{Name} · {Label}" : $"{Name} · {Label} ({Unit})";
+}
 
 public sealed record UAssetBinarySaveResult(
     string OutputAssetPath,

@@ -71,6 +71,7 @@ public sealed partial class MainWindow : Window
         WeaponViewModel = new WeaponModdingViewModel(_itemViewport, _settings);
         UAssetViewModel = new UAssetWorkbenchViewModel();
         RawCookingViewModel = new RawCookingViewModel(_settings);
+        ModToolsViewModel = new ModToolsViewModel(_settings);
         RawCookingViewModel.AddToItemModRequested = asset =>
         {
             WeaponViewModel.AddCookedRawAsset(asset);
@@ -146,6 +147,8 @@ public sealed partial class MainWindow : Window
     public WeaponModdingViewModel WeaponViewModel { get; }
 
     public UAssetWorkbenchViewModel UAssetViewModel { get; }
+
+    public ModToolsViewModel ModToolsViewModel { get; }
 
     public RawCookingViewModel RawCookingViewModel { get; }
 
@@ -358,16 +361,19 @@ public sealed partial class MainWindow : Window
         BrowserWorkspace.Visibility = Visibility.Collapsed;
         WeaponOverlay.Visibility = Visibility.Collapsed;
         UAssetOverlay.Visibility = Visibility.Collapsed;
+        ModToolsOverlay.Visibility = Visibility.Collapsed;
         RawCookingOverlay.Visibility = Visibility.Collapsed;
         ItemSubNav.Visibility = Visibility.Collapsed;
         SettingsOverlay.Visibility = Visibility.Visible;
         BrowserStatusBar.Visibility = Visibility.Collapsed;
         ItemStatusBar.Visibility = Visibility.Collapsed;
         UAssetStatusBar.Visibility = Visibility.Collapsed;
+        ModToolsStatusBar.Visibility = Visibility.Collapsed;
         RawStatusBar.Visibility = Visibility.Collapsed;
         LibraryToggle.IsChecked = false;
         WeaponsToggle.IsChecked = false;
         AssetToggle.IsChecked = false;
+        ModToolsToggle.IsChecked = false;
         ItemModdingToggle.IsChecked = false;
         RawCookingToggle.IsChecked = false;
         SettingsToggle.IsChecked = true;
@@ -611,6 +617,9 @@ public sealed partial class MainWindow : Window
             case "uasset":
                 await ShowAssetWorkspaceAsync();
                 break;
+            case "modtools":
+                await ShowModToolsAsync();
+                break;
             default:
                 ShowBrowserWorkspace();
                 break;
@@ -625,6 +634,9 @@ public sealed partial class MainWindow : Window
         LibraryToggle.IsChecked = false;
         WeaponsToggle.IsChecked = false;
         AssetToggle.IsChecked = false;
+        ModToolsToggle.IsChecked = false;
+        ModToolsOverlay.Visibility = Visibility.Collapsed;
+        ModToolsStatusBar.Visibility = Visibility.Collapsed;
         BrowserWorkspace.Visibility = Visibility.Collapsed;
         WeaponOverlay.Visibility = Visibility.Collapsed;
         UAssetOverlay.Visibility = Visibility.Collapsed;
@@ -905,6 +917,7 @@ public sealed partial class MainWindow : Window
         BrowserWorkspace.Visibility = Visibility.Visible;
         WeaponOverlay.Visibility = Visibility.Collapsed;
         UAssetOverlay.Visibility = Visibility.Collapsed;
+        ModToolsOverlay.Visibility = Visibility.Collapsed;
         RawCookingOverlay.Visibility = Visibility.Collapsed;
         ItemSubNav.Visibility = Visibility.Visible;
         ItemModdingToggle.IsChecked = true;
@@ -912,10 +925,12 @@ public sealed partial class MainWindow : Window
         BrowserStatusBar.Visibility = Visibility.Visible;
         ItemStatusBar.Visibility = Visibility.Collapsed;
         UAssetStatusBar.Visibility = Visibility.Collapsed;
+        ModToolsStatusBar.Visibility = Visibility.Collapsed;
         RawStatusBar.Visibility = Visibility.Collapsed;
         LibraryToggle.IsChecked = true;
         WeaponsToggle.IsChecked = false;
         AssetToggle.IsChecked = false;
+        ModToolsToggle.IsChecked = false;
         ModeLabel.Text = "ITEM MODDING · LIBRARY";
         Title = "Onyx Studio — Asset Library";
         _currentItemWorkspace = UiSettings.WorkspaceLibrary;
@@ -931,6 +946,9 @@ public sealed partial class MainWindow : Window
                 break;
             case "uasset":
                 await ShowAssetWorkspaceAsync();
+                break;
+            case "modtools":
+                await ShowModToolsAsync();
                 break;
             case "rawcooking":
                 await ShowRawCookingWorkspaceAsync();
@@ -986,16 +1004,19 @@ public sealed partial class MainWindow : Window
         LibraryToggle.IsChecked = false;
         WeaponsToggle.IsChecked = false;
         AssetToggle.IsChecked = true;
+        ModToolsToggle.IsChecked = false;
         ItemModdingToggle.IsChecked = true;
         RawCookingToggle.IsChecked = false;
         BrowserWorkspace.Visibility = Visibility.Collapsed;
         WeaponOverlay.Visibility = Visibility.Collapsed;
         UAssetOverlay.Visibility = Visibility.Visible;
+        ModToolsOverlay.Visibility = Visibility.Collapsed;
         RawCookingOverlay.Visibility = Visibility.Collapsed;
         ItemSubNav.Visibility = Visibility.Visible;
         BrowserStatusBar.Visibility = Visibility.Collapsed;
         ItemStatusBar.Visibility = Visibility.Collapsed;
         UAssetStatusBar.Visibility = Visibility.Visible;
+        ModToolsStatusBar.Visibility = Visibility.Collapsed;
         RawStatusBar.Visibility = Visibility.Collapsed;
         ModeLabel.Text = "ITEM MODDING · UASSET WORKBENCH";
         Title = "Onyx Studio — UAsset Workbench";
@@ -1007,6 +1028,145 @@ public sealed partial class MainWindow : Window
             await UAssetViewModel.OpenAsync(path!);
         }
     }
+
+    private async void ModToolsToggle_Click(object sender, RoutedEventArgs e)
+    {
+        if (ModToolsToggle.IsChecked == true)
+        {
+            if (!await ConfirmLeaveSettingsAsync())
+            {
+                ModToolsToggle.IsChecked = false;
+                return;
+            }
+
+            await ShowModToolsAsync();
+        }
+        else
+        {
+            ShowBrowserWorkspace();
+        }
+    }
+
+    private async Task ShowModToolsAsync()
+    {
+        HideSettingsOverlay();
+        LibraryToggle.IsChecked = false;
+        WeaponsToggle.IsChecked = false;
+        AssetToggle.IsChecked = false;
+        ModToolsToggle.IsChecked = true;
+        ItemModdingToggle.IsChecked = true;
+        RawCookingToggle.IsChecked = false;
+        BrowserWorkspace.Visibility = Visibility.Collapsed;
+        WeaponOverlay.Visibility = Visibility.Collapsed;
+        UAssetOverlay.Visibility = Visibility.Collapsed;
+        ModToolsOverlay.Visibility = Visibility.Visible;
+        RawCookingOverlay.Visibility = Visibility.Collapsed;
+        ItemSubNav.Visibility = Visibility.Visible;
+        BrowserStatusBar.Visibility = Visibility.Collapsed;
+        ItemStatusBar.Visibility = Visibility.Collapsed;
+        UAssetStatusBar.Visibility = Visibility.Collapsed;
+        ModToolsStatusBar.Visibility = Visibility.Visible;
+        RawStatusBar.Visibility = Visibility.Collapsed;
+        ModeLabel.Text = "ITEM MODDING · MOD TOOLS";
+        Title = "Onyx Studio — Mod Tools";
+        _currentItemWorkspace = UiSettings.WorkspaceModTools;
+        RecordWorkspace(UiSettings.WorkspaceModTools);
+        await Task.CompletedTask;
+    }
+
+    private async void ModChooseWeapon_Click(object sender, RoutedEventArgs e)
+    {
+        var path = await PickWorkbenchUAssetFileAsync();
+        if (path is not null)
+        {
+            ModToolsViewModel.WeaponPath = path;
+        }
+    }
+
+    private async void ModLoadWeapon_Click(object sender, RoutedEventArgs e)
+    {
+        ModToolsViewModel.PendingChangesText = "Loading stat table…";
+        await ModToolsViewModel.LoadWeaponAsync();
+        ModToolsViewModel.PendingChangesText = ModToolsViewModel.GetPendingChangesPreview();
+    }
+
+    private async void ModChooseMappings_Click(object sender, RoutedEventArgs e)
+    {
+        var path = await PickWorkbenchOpenFileAsync(".usmap");
+        if (path is not null)
+        {
+            ModToolsViewModel.MappingsPath = path;
+        }
+    }
+
+    private async void ModChoosePaks_Click(object sender, RoutedEventArgs e)
+    {
+        var folder = await PickFolderAsync();
+        if (folder is not null)
+        {
+            ModToolsViewModel.PaksFolder = folder;
+        }
+    }
+
+    private async void ModChooseWorkspace_Click(object sender, RoutedEventArgs e)
+    {
+        var folder = await PickFolderAsync();
+        if (folder is not null)
+        {
+            ModToolsViewModel.WorkspaceRoot = folder;
+        }
+    }
+
+    private async void ModApplyPreset_Click(object sender, RoutedEventArgs e) =>
+        await ModToolsViewModel.ApplyPresetAsync();
+
+    private async void ModSaveStatOverride_Click(object sender, RoutedEventArgs e)
+    {
+        ModToolsViewModel.PendingChangesText = ModToolsViewModel.GetPendingChangesPreview();
+        await ModToolsViewModel.SaveStatOverrideAsync();
+    }
+
+    private async void ModOneClick_Click(object sender, RoutedEventArgs e) =>
+        await ModToolsViewModel.RunOneClickAsync();
+
+    private async void ModUninstall_Click(object sender, RoutedEventArgs e) =>
+        await ModToolsViewModel.UninstallAsync();
+
+    private async void ModBatch_Click(object sender, RoutedEventArgs e) =>
+        await ModToolsViewModel.RunBatchAsync();
+
+    private async void ModBatchBuild_Click(object sender, RoutedEventArgs e) =>
+        await ModToolsViewModel.RunBatchBuildAsync();
+
+    private async void ModChooseRegistry_Click(object sender, RoutedEventArgs e)
+    {
+        var path = await PickWorkbenchOpenFileAsync(".bin");
+        if (path is not null)
+        {
+            ModToolsViewModel.RegistryPath = path;
+        }
+    }
+
+    private async void ModSearchRegistry_Click(object sender, RoutedEventArgs e) =>
+        await ModToolsViewModel.SearchRegistryAsync();
+
+    private async void ModPickReferences_Click(object sender, RoutedEventArgs e) =>
+        await ModToolsViewModel.PickReferencesAsync();
+
+    private void ModUseUAssetSelection_Click(object sender, RoutedEventArgs e)
+    {
+        if (!UAssetViewModel.HasAsset || UAssetViewModel.SelectedRow is null)
+        {
+            ModToolsViewModel.SwapSummary = "Open an asset in the UAsset workbench and select a soft object/reference property first.";
+            return;
+        }
+
+        var row = UAssetViewModel.SelectedRow;
+        ModToolsViewModel.SetSwapFromUAsset(UAssetViewModel.SourcePathText, row.ExportIndex, row.Path);
+    }
+
+    private async void ModSwapReference_Click(object sender, RoutedEventArgs e) =>
+        await ModToolsViewModel.SwapReferenceAsync();
 
     private async void WeaponsToggle_Click(object sender, RoutedEventArgs e)
     {
@@ -1032,17 +1192,20 @@ public sealed partial class MainWindow : Window
         LibraryToggle.IsChecked = false;
         WeaponsToggle.IsChecked = true;
         AssetToggle.IsChecked = false;
+        ModToolsToggle.IsChecked = false;
         ItemModdingToggle.IsChecked = true;
         RawCookingToggle.IsChecked = false;
 
         BrowserWorkspace.Visibility = Visibility.Collapsed;
         WeaponOverlay.Visibility = Visibility.Visible;
         UAssetOverlay.Visibility = Visibility.Collapsed;
+        ModToolsOverlay.Visibility = Visibility.Collapsed;
         RawCookingOverlay.Visibility = Visibility.Collapsed;
         ItemSubNav.Visibility = Visibility.Visible;
         BrowserStatusBar.Visibility = Visibility.Collapsed;
         ItemStatusBar.Visibility = Visibility.Visible;
         UAssetStatusBar.Visibility = Visibility.Collapsed;
+        ModToolsStatusBar.Visibility = Visibility.Collapsed;
         RawStatusBar.Visibility = Visibility.Collapsed;
         ModeLabel.Text = "ITEM MODDING · ITEM STUDIO";
         Title = "Onyx Studio — Item Studio";

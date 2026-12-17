@@ -16,6 +16,7 @@ public static class WorkspaceTabs
     public const string WorkspaceLibrary = "Library";
     public const string WorkspaceItemStudio = "ItemStudio";
     public const string WorkspaceUAsset = "UAsset";
+    public const string WorkspaceModTools = "ModTools";
     public const string WorkspaceRawCooking = "RawCooking";
 
     public static MainTab TabForWorkspace(string? workspace) =>
@@ -26,7 +27,8 @@ public static class WorkspaceTabs
     public static bool IsItemSubWorkspace(string? workspace) =>
         string.Equals(workspace, WorkspaceLibrary, StringComparison.OrdinalIgnoreCase) ||
         string.Equals(workspace, WorkspaceItemStudio, StringComparison.OrdinalIgnoreCase) ||
-        string.Equals(workspace, WorkspaceUAsset, StringComparison.OrdinalIgnoreCase);
+        string.Equals(workspace, WorkspaceUAsset, StringComparison.OrdinalIgnoreCase) ||
+        string.Equals(workspace, WorkspaceModTools, StringComparison.OrdinalIgnoreCase);
 
     public static string LastItemWorkspace(string? current) =>
         IsItemSubWorkspace(current) ? current! : WorkspaceLibrary;
@@ -35,6 +37,7 @@ public static class WorkspaceTabs
     {
         "itemstudio" => "ITEM MODDING · ITEM STUDIO",
         "uasset" => "ITEM MODDING · UASSET WORKBENCH",
+        "modtools" => "ITEM MODDING · MOD TOOLS",
         "rawcooking" => "RAW ASSETS · COOKING",
         _ => "ITEM MODDING · LIBRARY",
     };

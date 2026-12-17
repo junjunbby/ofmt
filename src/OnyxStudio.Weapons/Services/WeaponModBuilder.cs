@@ -54,7 +54,7 @@ public sealed class WeaponModBuilder
         }
 
         var cleanModName = NormalizeModName(request.ModName, $"Onyx_{target.Id}");
-        var pakBaseName = cleanModName + "_P";
+        var pakBaseName = BuildPakBaseName(cleanModName, request.PakLoadOrder);
 
         var warnings = new List<string>();
         var verification = new List<string>();
@@ -324,6 +324,19 @@ public sealed class WeaponModBuilder
 
         StageRawAssets(request.RawAssets, stagingDirectory, verification, warnings, changes);
 
+        var preflight = ModPackagePreflight.Run(new ModPreflightRequest(
+            cleanModName,
+            stagingDirectory,
+            request.ContainerOutput,
+            changes,
+            Target: target,
+            PakLoadOrder: request.PakLoadOrder));
+        if (!preflight.Passed)
+        {
+            throw new InvalidOperationException($"Preflight failed before packing: {preflight.Summary} Nothing was packed.");
+        }
+
+        verification.Add(preflight.Summary);
         string? pakPath = null;
         string? utocPath = null;
         string? ucasPath = null;
@@ -347,7 +360,7 @@ public sealed class WeaponModBuilder
         else
         {
             var pakOutput = Path.Combine(outputDirectory, pakBaseName + ".pak");
-            var classic = PakPackService.CreateClassicPak(stagingDirectory, pakOutput, request.RepakPath);
+            var classic = PakPackService.CreateClassicPak(stagingDirectory, pakOutput, request.RepakPath, request.UnrealPakPath);
             pakPath = classic.PakPath;
             outputFiles = [classic.PakPath];
             repakPath = classic.RepakPath;
@@ -566,6 +579,33 @@ public sealed class WeaponModBuilder
                 $"{raw.ContentPath} ({staged.Count} file(s))",
                 $"Merged from raw library: {raw.LibraryRoot}"));
         }
+    }
+
+    /// <summary>
+    /// Builds the pak base name. Without a load order it keeps the classic &lt;Name&gt;_P form;
+    /// with a load order Onyx prefixes pakchunk&lt;n&gt;_ and always ends with _P.
+    /// </summary>
+    public static string BuildPakBaseName(string? requestedModName, int? loadOrder)
+    {
+        var clean = NormalizeModName(requestedModName, "Onyx_WeaponMod");
+        if (loadOrder is int order)
+        {
+            if (order is < 0 or > 9999)
+            {
+                throw new InvalidOperationException("Pak load order must be between 0 and 9999 (for example 99).");
+            }
+
+            var withoutPrefix = System.Text.RegularExpressions.Regex.Replace(clean, @"^pakchunk\d+_?", string.Empty, System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+            withoutPrefix = withoutPrefix.Trim('_');
+            if (withoutPrefix.Length == 0)
+            {
+                withoutPrefix = "Onyx_WeaponMod";
+            }
+
+            return $"pakchunk{order}_{withoutPrefix}_P";
+        }
+
+        return clean + "_P";
     }
 
     public static string NormalizeModName(string? requested, string fallback)

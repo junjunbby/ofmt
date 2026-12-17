@@ -10,7 +10,11 @@ public static class PakPackService
 {
     public const string MountPoint = "../../../";
 
-    public static ClassicPakBuildResult CreateClassicPak(string stagingRoot, string pakFilePath, string? configuredRepakPath = null)
+    public static ClassicPakBuildResult CreateClassicPak(
+        string stagingRoot,
+        string pakFilePath,
+        string? configuredRepakPath = null,
+        string? configuredUnrealPakPath = null)
     {
         if (!Directory.Exists(stagingRoot))
         {
@@ -43,20 +47,32 @@ public static class PakPackService
             throw new IOException($"Pak output already exists: {pakFilePath}");
         }
 
-        using (var stream = new FileStream(pakFilePath, FileMode.CreateNew, FileAccess.ReadWrite, FileShare.None))
+        var verification = new List<string>();
+        ExternalTool? unrealPak = null;
+        if (!string.IsNullOrWhiteSpace(configuredUnrealPakPath))
         {
-            var builder = new PakBuilder().Compression([PakCompression.Zlib]);
-            var writer = builder.Writer(stream, PakVersion.V8B, MountPoint, 0);
-            foreach (var entry in entries)
+            unrealPak = FindUnrealPak(configuredUnrealPakPath)
+                ?? throw new FileNotFoundException(
+                    $"UnrealPak was not found at '{configuredUnrealPakPath}'. Set UnrealPakPath to a valid UnrealPak.exe (UE 4.26) or clear it to use the built-in packer.");
+            BuildWithUnrealPak(unrealPak, stagingRoot, pakFilePath, entries, verification);
+        }
+        else
+        {
+            using (var stream = new FileStream(pakFilePath, FileMode.CreateNew, FileAccess.ReadWrite, FileShare.None))
             {
-                writer.WriteFile(entry.EntryPath, File.ReadAllBytes(entry.FilePath));
+                var builder = new PakBuilder().Compression([PakCompression.Zlib]);
+                var writer = builder.Writer(stream, PakVersion.V8B, MountPoint, 0);
+                foreach (var entry in entries)
+                {
+                    writer.WriteFile(entry.EntryPath, File.ReadAllBytes(entry.FilePath));
+                }
+
+                writer.WriteIndex();
             }
 
-            writer.WriteIndex();
+            VerifyWithBuiltInReader(pakFilePath, entries, verification, allowV8A: false);
         }
 
-        var verification = new List<string>();
-        VerifyWithBuiltInReader(pakFilePath, entries, verification);
         var repak = FindRepak(configuredRepakPath);
         if (repak is not null)
         {
@@ -68,6 +84,41 @@ public static class PakPackService
         }
 
         return new ClassicPakBuildResult(Path.GetFullPath(pakFilePath), entries.Select(entry => entry.EntryPath).ToList(), verification, repak?.ExecutablePath);
+    }
+
+    public static ExternalTool? FindUnrealPak(string? configuredPath = null)
+    {
+        if (string.IsNullOrWhiteSpace(configuredPath))
+        {
+            return null;
+        }
+
+        try
+        {
+            var full = Path.GetFullPath(configuredPath.Trim().Trim('"'));
+            if (File.Exists(full))
+            {
+                return new ExternalTool("UnrealPak", full);
+            }
+
+            if (Directory.Exists(full))
+            {
+                foreach (var name in new[] { "UnrealPak.exe", "UnrealPak" })
+                {
+                    var candidate = Path.Combine(full, name);
+                    if (File.Exists(candidate))
+                    {
+                        return new ExternalTool("UnrealPak", candidate);
+                    }
+                }
+            }
+        }
+        catch (Exception exception) when (exception is ArgumentException or NotSupportedException or PathTooLongException)
+        {
+            return null;
+        }
+
+        return null;
     }
 
     public static ExternalTool? FindRepak(string? configuredPath = null)
@@ -94,7 +145,67 @@ public static class PakPackService
             Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".cargo", "bin"));
     }
 
-    private static void VerifyWithBuiltInReader(string pakFilePath, List<PakEntry> entries, List<string> verification)
+    private static void BuildWithUnrealPak(
+        ExternalTool unrealPak,
+        string stagingRoot,
+        string pakFilePath,
+        List<PakEntry> entries,
+        List<string> verification)
+    {
+        var responseFile = Path.Combine(Path.GetTempPath(), $"onyx_unrealpak_{Guid.NewGuid():N}.txt");
+        try
+        {
+            var lines = entries.Select(entry =>
+                $"\"{entry.FilePath}\" \"{MountPoint}{entry.EntryPath}\"");
+            File.WriteAllLines(responseFile, lines, new System.Text.UTF8Encoding(false));
+            try
+            {
+                var run = ExternalToolLocator.Run(
+                    unrealPak.ExecutablePath,
+                    [pakFilePath, $"-Create={responseFile}", "-compress"],
+                    TimeSpan.FromMinutes(5));
+                if (!run.Success || !File.Exists(pakFilePath))
+                {
+                    if (File.Exists(pakFilePath))
+                    {
+                        File.Delete(pakFilePath);
+                    }
+
+                    var output = run.CombinedOutput.Trim();
+                    if (output.Length > 600)
+                    {
+                        output = output[^600..];
+                    }
+
+                    throw new InvalidDataException(
+                        $"UnrealPak failed (exit code {run.ExitCode}) while packing {Path.GetFileName(pakFilePath)}: {(output.Length == 0 ? "no output" : output)}");
+                }
+            }
+            catch (Exception exception) when (exception is not InvalidDataException and not OutOfMemoryException)
+            {
+                throw new InvalidDataException($"UnrealPak could not be started ({unrealPak.ExecutablePath}): {exception.Message}", exception);
+            }
+
+            VerifyWithBuiltInReader(pakFilePath, entries, verification, allowV8A: true);
+            verification.Insert(0, $"UnrealPak ({unrealPak.ExecutablePath}): created {entries.Count} entry package with {MountPoint} mount point.");
+        }
+        finally
+        {
+            try
+            {
+                if (File.Exists(responseFile))
+                {
+                    File.Delete(responseFile);
+                }
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+            {
+                // Temp response cleanup is best effort.
+            }
+        }
+    }
+
+    private static void VerifyWithBuiltInReader(string pakFilePath, List<PakEntry> entries, List<string> verification, bool allowV8A)
     {
         using var stream = new FileStream(pakFilePath, FileMode.Open, FileAccess.Read, FileShare.Read);
         var reader = new PakBuilder().Reader(stream);
@@ -105,9 +216,9 @@ public static class PakPackService
             throw new InvalidDataException($"Pak verification failed: mount point is '{mountPoint}', expected '{MountPoint}'.");
         }
 
-        if (version != PakVersion.V8B)
+        if (allowV8A ? version is not (PakVersion.V8A or PakVersion.V8B) : version != PakVersion.V8B)
         {
-            throw new InvalidDataException($"Pak verification failed: version is {version}, expected V8B.");
+            throw new InvalidDataException($"Pak verification failed: version is {version}, expected {(allowV8A ? "V8A or V8B" : "V8B")}.");
         }
 
         var packedFiles = reader.Files().OrderBy(path => path, StringComparer.Ordinal).ToList();
